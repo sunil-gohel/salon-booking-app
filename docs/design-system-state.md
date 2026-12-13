@@ -29,8 +29,23 @@ _Last updated: 2026-12-14_
 - [x] Rule 7: Components → `03.1 Components` (section renamed "Button"), Icons → `03.2 Icons`
 - [x] Rule 9: Foundations, Button and Icons sections locked
 
+## Wireframes (page 04 Wireframes, low-fi greyscale, built from tokens)
+- [x] Customer booking flow (360): C2 Salon page, C3 Services, C4 Stylist, C5 Date & time, C6 Details, C7 Review & pay, C9 Confirmed — each with a "Why this layout" note (research + inspiration source)
+- [x] Owner Today: O3 mobile 360 + O3 desktop 1440 (per-stylist columns, stats strip, walk-in, live toast, drag + "Move to…")
+- Inspiration used: Tressnook (two-week strip, grouped slots, summary card, per-chair columns, stats strip), Sheikh Naeem (stepper), Fade UI kit ("Any available · fastest"), pws.coding (open-now line, no-OTP booking link), ELPOIR (instant alert, walk-in, pay at salon), Branja (breaks as grey blocks), smartrevenue (reminder with Confirm/Cancel), BARBR/Sentobar (owner sidebar)
+
+## Components the wireframes need (build next, only these)
+- [ ] ServiceCard (checkbox pattern) — C3
+- [ ] Stepper (4 steps + labels) — C3–C6
+- [ ] DateStrip day item (selected / full / x free) — C5
+- [ ] StatCard + BookingCard + Status pill (In chair / Waiting / Check in) — O3
+- [ ] Toast (new booking, aria-live) — O3
+- [ ] Sticky footer (summary + CTA) — C2–C7
+- Not needed yet: Tabs (only category pills on C2), Badge (= status pill), Slot placeholder (later with cards)
+
 ## Next
-- [ ] ServiceCard (multi-select, checkbox pattern), Stepper, Badge, Toast, Tabs, Slot placeholder
+- [ ] Review wireframes with Sunil → changes
+- [ ] Remaining wireframes: C1 Home, C10 Manage booking, O2 Onboarding, O4 Booking drawer, O5 Walk-in, O7 Services, O8 Staff
 
 ## Working notes
 - Button examples row: intentionally skipped (demo only; Button props are verified). Usage examples will appear in real screens on 05 UI instead.
