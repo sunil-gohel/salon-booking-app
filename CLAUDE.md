@@ -68,3 +68,6 @@ salon-booking-app/
 - [ ] Phase 3 — Build plan: architecture, DB schema, API design, weekly roadmap
 - [ ] Phase 4 — Build (backend → frontend → payments → PWA → deploy)
 - [ ] Phase 5 — Case study + README polish
+
+## Design system rules (always)
+Before ANY Figma or UI work, read `docs/04-design-system-rules.md` (12 rules) and `docs/design-system-state.md` (current state, IDs, next step). Update the state file after every step.
