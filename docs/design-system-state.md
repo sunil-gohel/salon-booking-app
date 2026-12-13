@@ -6,7 +6,7 @@ _Last updated: 2026-12-14_
 - File: Salon Booking App (Drafts, free Starter plan)
 - URL: https://www.figma.com/design/hDFGQbdL5nYEoBPFKgrUL5/Salon-Booking-App
 - File key: `hDFGQbdL5nYEoBPFKgrUL5`
-- Pages: `0:1` 01 Screen Inventory · `1:2` 02 Moodboard · `1:3` 03 Design System · `1:4` 04 Wireframes · `1:5` 05 UI · `1:6` 06 Prototype
+- Pages: `0:1` 01 Screen Inventory · `1:2` 02 Moodboard · `1:3` 03 Design System (Foundations) · 03.1 Components · 03.2 Icons · `1:4` 04 Wireframes · `1:5` 05 UI · `1:6` 06 Prototype
 - Note: Figma MCP Starter plan call limit was hit on 2026-12-14.
 
 ## Decisions
@@ -19,16 +19,20 @@ _Last updated: 2026-12-14_
 - [x] 01 Screen Inventory — 25 frames in 4 sections (Customer booking flow, Customer account, Owner dashboard, Common)
 - [x] Variables: Primitives (37), Color semantic (28, Light mode), Spacing & Radius (11 + 5)
 - [x] Text styles: 10 (Display, Heading/H1–H3, Body/Large, Body/Default, Body/Strong, Label/Button, Caption, Price)
-- [x] Foundations specimen sheet + Accessibility (WCAG 2.2 AA) section — node `4:93`
-- [x] Button — component set `6:43`, 18 variants (Style × State), props: Label, Leading icon, Icon (instance swap). Section `6:44`
-- [x] Icons — 38 Lucide components, section `7:2`
+- [x] Foundations specimen sheet + Accessibility (WCAG 2.2 AA) section — node `4:93` (locked)
+- [x] Button — component set `6:43`, 18 variants (Style × State), props: Label, Leading icon, Icon (instance swap). Section `6:44` (named "Button", page 03.1 Components, locked)
+- [x] Icons — 38 Lucide components, section `7:2` (page 03.2 Icons, locked)
 
 ## Pending fixes (from rules audit)
-- [ ] Rule 7: move Components → new page `03.1 Components`, Icons → `03.2 Icons`
-- [ ] Rule 9: lock Foundations, Button and Icons sections after review
+- [x] Rule 7: Components → `03.1 Components` (section renamed "Button"), Icons → `03.2 Icons`
+- [x] Rule 9: Foundations, Button and Icons sections locked
 - [ ] Button examples row (failed due to MCP limit) — build manually
 
 ## Next
 - [ ] Input (label, helper, error, focus, disabled)
 - [ ] TimeSlotChip (available, selected, taken, focus) — radio group pattern
 - [ ] ServiceCard (multi-select, checkbox pattern), Stepper, Badge, Toast, Tabs, Slot placeholder
+
+## Working notes
+- Each new component goes in its own section on `03.1 Components` (rule 7).
+- Figma MCP limit hit → Figma edits currently done via computer use on the desktop app.
