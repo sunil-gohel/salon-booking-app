@@ -29,10 +29,12 @@ _Last updated: 2026-12-14_
 - [x] Rule 9: Foundations, Button and Icons sections locked
 
 ## Next
+- [ ] Input fixes: add `State=Hover` (desktop pointer; new token `border/hover` → neutral/600) and move Focus caret right after the value text
 - [ ] TimeSlotChip (available, selected, taken, focus) — radio group pattern
 - [ ] ServiceCard (multi-select, checkbox pattern), Stepper, Badge, Toast, Tabs, Slot placeholder
 
 ## Working notes
+- Button examples row: intentionally skipped (demo only; Button props are verified). Usage examples will appear in real screens on 05 UI instead.
 - Each new component goes in its own section on `03.1 Components` (rule 7).
 - Figma MCP: Starter = 20 calls/month, used up on 2026-12-14. Now: Scripter plugin in Figma desktop app (code paste + run). Note: `figma.createAutoLayout` does not exist in Scripter; use createFrame + layoutMode.
 - Known nit: Input Focus caret sits at the right edge (value is Fill); fine for spec, fix if it bothers.

@@ -31,7 +31,7 @@ These 12 rules are non-negotiable for any work on the design system or screens â
 ## 5. Accessibility & Contrast (WCAG 2.2 AA)
 - Text 4.5:1, large text and UI boundaries 3:1. Every new token pair is tested before use.
 - Touch targets 44â€“48px (AA minimum is 24px; we choose more for one-handed use).
-- Every interactive component has Default, Hover, Focus, Pressed, Disabled (+ Loading / Error where relevant). Focus ring: 2px `border/focus`, 2px gap.
+- Every interactive component has Default, Hover, Focus, Disabled. **Pressed** only where a tap triggers an action (buttons, chips, cards); text inputs go straight to Focus, so no Pressed. Add Loading / Error / Filled where relevant. Hover is required because 1440 desktop users have a pointer. Focus ring: 2px `border/focus`, 2px gap.
 - Never color alone (taken slot = strike-through + "Booked"; error = icon + text). Visible labels on inputs. Follow WAI-ARIA APG pattern per component.
 
 ## 6. Step-by-Step Execution & Context (Workflow)
