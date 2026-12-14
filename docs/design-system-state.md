@@ -39,6 +39,7 @@ _Last updated: 2026-12-14_
 - [x] Owner Setup & manage (360): O2 Onboarding step 2 of 4 (services), O4 Booking drawer (bottom sheet, one primary action per status, "Move to…"), O5 Add walk-in (who's free now, phone optional), O7 Services (shown-online toggle + empty state), O8 Staff (hours, breaks, leave chip)
 - [x] Customer Payment (360): C8 Pay (10-min hold timer as live status, advance / full / pay at salon from O9 settings, cancel + refund rule before paying), C8 Payment failed (no money taken + auto-refund line, hold continues, retry / other method / pay at salon), C8 Payment cancelled (Razorpay dismissed = amber not error, hold kept), C8 Hold expired (slot released, same time offered again if free, else nearest)
 - [x] Owner Account, bookings & settings (360): O1 Log in (generic error, show password, rate-limit told up front), O1 Sign up (only go-live fields, helper says why), O6 Bookings list (search name/phone, date + stylist + status filters, status as word, empty state, row → O4 drawer), O9 Salon settings (single source for cancellation / advance / pay at salon / hours; hold fixed 10 min), O10 Share link + QR (copy, wa.me share, QR poster PDF, Instagram bio tip, 'Link copied' toast)
+- [x] 4-step flow (14 Dec): C8 Pay became **C7 · Confirm & pay** (details + review + payment on one screen, Step 4 of 4); old C6 Details and C7 Review frames kept but dimmed with a "Merged into C7" tag; new state **C8 · Paid after hold ended** (late UPI: re-book nearest time with same payment or one-tap refund). Section renamed "Wireframes · Customer · Confirm & pay + payment states (360)". 01 Screen Inventory (Sunil's page) not edited: C6/C7/C8 rows there still show the old split
 - Inspiration used: Tressnook (two-week strip, grouped slots, summary card, per-chair columns, stats strip), Sheikh Naeem (stepper), Fade UI kit ("Any available · fastest"), pws.coding (open-now line, no-OTP booking link), ELPOIR (instant alert, walk-in, pay at salon), Branja (breaks as grey blocks), smartrevenue (reminder with Confirm/Cancel), BARBR/Sentobar (owner sidebar)
 
 ## Components the wireframes need (built 14 Dec, page 03.1 Components, each in its own locked section with A11y notes; version saved before each batch)
@@ -47,13 +48,14 @@ _Last updated: 2026-12-14_
 - [x] Banner — 4 variants (Style=Info/Success/Warning/Error), props Title, Message, Show message; error = role="alert"
 - [x] Toast — 3 variants (Style=Default/Success/Error), props Message, Action label, Show action; aria-live polite, auto-hide 6s paused on hover/focus
 - [x] ServiceCard — 10 variants (Selected=No/Yes × State=Default/Hover/Focus/Pressed/Disabled), props Service name, Meta, Price, Show meta; APG Checkbox
-- [x] Stepper — 5 variants (Current=1–5: Services, Stylist, Date & time, Details, Pay); text carries meaning, segments decorative
+- [x] Stepper — 4 variants (Current=1–4: Services, Stylist, Date & time, Confirm & pay); text carries meaning, segments decorative. (Was 5 steps by mistake; fixed 14 Dec to match UX goal ≤ 4 steps and the wireframes)
 - [x] DateChip — 7 variants (State=Available/Hover/Focus/Pressed/Selected/Full/Closed), props Day, Date, Free slots; APG Radio group; 360 example strip
 - [x] StatCard — 2 variants (Tone=Neutral/Brand), props Label, Value, Hint, Show hint; 2×2 stats strip example (360)
 - [x] BookingCard — 4 variants (State=Default/Hover/Focus/Pressed), props Time, Customer, Service, Payment; nested StatusPill exposed; status examples
 - [x] StickyFooter — 2 variants (State=Default/Disabled), props Summary, Total; nested Button exposed; WCAG 2.4.11 note
 - Build notes: all spacing/radius bound to space/* and radius/* tokens; all text/background pairs ≥ 4.5:1 (lowest status/info on info-subtle 4.56); focus ring = absolute 2px border/focus rectangle, parent clipsContent off
 - Gotcha (Scripter): binding several variants' text to one TEXT property makes them all show the property default → keep variant-specific words out of shared properties (StatusPill has no Label prop for this reason)
+- Gotcha (Scripter): a bound colour on a RECTANGLE rendered as its raw fallback (black) → set the paint colour to the token's resolved value AND bind the variable
 - Not needed yet: Tabs, Badge (= StatusPill), Slot placeholder, Checkbox/Radio as standalone (inside ServiceCard / TimeSlotChip / DateChip)
 
 ## Next

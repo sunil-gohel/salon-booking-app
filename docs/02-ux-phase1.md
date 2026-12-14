@@ -31,9 +31,10 @@ Secondary persona: **Stylist** (no separate login in MVP).
 Salon link / QR / search → Salon page → Select service(s)
 → Select stylist or "Any (fastest)" → Date (2-week strip, free-count per day)
 → Time (Morning / Afternoon / Evening chips; only slots that fit)
-→ Name + phone (+ email) — no OTP → Review (total ₹, duration, deposit, cancellation rule)
-→ Pay (Razorpay) OR Pay at salon → Confirmation + "Manage booking" link
+→ Confirm & pay: name + phone (+ email, no OTP) + review (total ₹, duration, deposit, cancellation rule)
+  + Pay (Razorpay) OR Pay at salon — all on one screen → Confirmation + "Manage booking" link
 ```
+Stepper = 4 steps: **Services → Stylist → Date & time → Confirm & pay** (meets the "≤ 4 steps" goal for Priya). Details, review and payment were merged on 14 Dec because name + phone are only 2 required fields.
 
 **B. Owner onboarding**
 ```
@@ -55,6 +56,7 @@ Email link → Booking details → Confirm / Cancel (within cutoff) → Slot rel
 ### Edge cases (must be designed)
 - Two customers pick the same slot → first to hold wins; second sees "Just booked — here are nearby times".
 - Payment fails / times out (10 min) → slot auto-released, retry option.
+- Payment confirms late (UPI) after the hold ended → same slot still free: just confirm; slot taken: offer nearest free time using the same payment, or one-tap refund (C8 · Paid after hold ended).
 - Customer cancels after cutoff → rule shown upfront; owner decides fee (MVP: no online fee).
 - Salon cancels → full refund + apology message.
 - Salon closed / stylist on leave → day disabled, not shown as empty.
