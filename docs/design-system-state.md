@@ -32,6 +32,8 @@ _Last updated: 2026-12-14_
 ## Wireframes (page 04 Wireframes, low-fi greyscale, built from tokens)
 - [x] Customer booking flow (360): C2 Salon page, C3 Services, C4 Stylist, C5 Date & time, C6 Details, C7 Review & pay, C9 Confirmed — each with a "Why this layout" note (research + inspiration source)
 - [x] Owner Today: O3 mobile 360 + O3 desktop 1440 (per-stylist columns, stats strip, walk-in, live toast, drag + "Move to…")
+- [x] Customer Home & manage booking (360): C1 Home (upcoming card, next-free time on salon cards, no map in MVP), C10 Manage booking (no-login link, "Yes, I'm coming", cancel cutoff + past-cutoff state)
+- [x] Owner Setup & manage (360): O2 Onboarding step 2 of 4 (services), O4 Booking drawer (bottom sheet, one primary action per status, "Move to…"), O5 Add walk-in (who's free now, phone optional), O7 Services (shown-online toggle + empty state), O8 Staff (hours, breaks, leave chip)
 - Inspiration used: Tressnook (two-week strip, grouped slots, summary card, per-chair columns, stats strip), Sheikh Naeem (stepper), Fade UI kit ("Any available · fastest"), pws.coding (open-now line, no-OTP booking link), ELPOIR (instant alert, walk-in, pay at salon), Branja (breaks as grey blocks), smartrevenue (reminder with Confirm/Cancel), BARBR/Sentobar (owner sidebar)
 
 ## Components the wireframes need (build next, only these)
@@ -45,7 +47,6 @@ _Last updated: 2026-12-14_
 
 ## Next
 - [ ] Review wireframes with Sunil → changes
-- [ ] Remaining wireframes: C1 Home, C10 Manage booking, O2 Onboarding, O4 Booking drawer, O5 Walk-in, O7 Services, O8 Staff
 
 ## Working notes
 - Button examples row: intentionally skipped (demo only; Button props are verified). Usage examples will appear in real screens on 05 UI instead.
