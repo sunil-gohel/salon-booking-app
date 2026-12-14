@@ -41,17 +41,24 @@ _Last updated: 2026-12-14_
 - [x] Owner Account, bookings & settings (360): O1 Log in (generic error, show password, rate-limit told up front), O1 Sign up (only go-live fields, helper says why), O6 Bookings list (search name/phone, date + stylist + status filters, status as word, empty state, row → O4 drawer), O9 Salon settings (single source for cancellation / advance / pay at salon / hours; hold fixed 10 min), O10 Share link + QR (copy, wa.me share, QR poster PDF, Instagram bio tip, 'Link copied' toast)
 - Inspiration used: Tressnook (two-week strip, grouped slots, summary card, per-chair columns, stats strip), Sheikh Naeem (stepper), Fade UI kit ("Any available · fastest"), pws.coding (open-now line, no-OTP booking link), ELPOIR (instant alert, walk-in, pay at salon), Branja (breaks as grey blocks), smartrevenue (reminder with Confirm/Cancel), BARBR/Sentobar (owner sidebar)
 
-## Components the wireframes need (build next, only these)
-- [ ] ServiceCard (checkbox pattern) — C3
-- [ ] Stepper (4 steps + labels) — C3–C6
-- [ ] DateStrip day item (selected / full / x free) — C5
-- [ ] StatCard + BookingCard + Status pill (In chair / Waiting / Check in) — O3
-- [ ] Toast (new booking, aria-live) — O3
-- [ ] Sticky footer (summary + CTA) — C2–C7
-- Not needed yet: Tabs (only category pills on C2), Badge (= status pill), Slot placeholder (later with cards)
+## Components the wireframes need (built 14 Dec, page 03.1 Components, each in its own locked section with A11y notes; version saved before each batch)
+- [x] StatusPill — 6 variants (Status=Booked/Waiting/In chair/Completed/Cancelled/No-show), icon + word, non-interactive
+- [x] Toggle — 8 variants (Checked=On/Off × State=Default/Hover/Focus/Disabled), props Label, Description, Show description; APG Switch; whole row 328×48
+- [x] Banner — 4 variants (Style=Info/Success/Warning/Error), props Title, Message, Show message; error = role="alert"
+- [x] Toast — 3 variants (Style=Default/Success/Error), props Message, Action label, Show action; aria-live polite, auto-hide 6s paused on hover/focus
+- [x] ServiceCard — 10 variants (Selected=No/Yes × State=Default/Hover/Focus/Pressed/Disabled), props Service name, Meta, Price, Show meta; APG Checkbox
+- [x] Stepper — 5 variants (Current=1–5: Services, Stylist, Date & time, Details, Pay); text carries meaning, segments decorative
+- [x] DateChip — 7 variants (State=Available/Hover/Focus/Pressed/Selected/Full/Closed), props Day, Date, Free slots; APG Radio group; 360 example strip
+- [x] StatCard — 2 variants (Tone=Neutral/Brand), props Label, Value, Hint, Show hint; 2×2 stats strip example (360)
+- [x] BookingCard — 4 variants (State=Default/Hover/Focus/Pressed), props Time, Customer, Service, Payment; nested StatusPill exposed; status examples
+- [x] StickyFooter — 2 variants (State=Default/Disabled), props Summary, Total; nested Button exposed; WCAG 2.4.11 note
+- Build notes: all spacing/radius bound to space/* and radius/* tokens; all text/background pairs ≥ 4.5:1 (lowest status/info on info-subtle 4.56); focus ring = absolute 2px border/focus rectangle, parent clipsContent off
+- Gotcha (Scripter): binding several variants' text to one TEXT property makes them all show the property default → keep variant-specific words out of shared properties (StatusPill has no Label prop for this reason)
+- Not needed yet: Tabs, Badge (= StatusPill), Slot placeholder, Checkbox/Radio as standalone (inside ServiceCard / TimeSlotChip / DateChip)
 
 ## Next
-- [ ] Review wireframes with Sunil → changes
+- [ ] Review wireframes + components with Sunil → changes
+- [ ] Next phase: 05 UI — rebuild key screens (C3, C5, C7, O3) from component instances in brand colours
 - [x] All MVP wireframes done (20 screens/states). Deferred to v2 (optional customer account): C11 My bookings, C12 Customer login
 
 ## Working notes
