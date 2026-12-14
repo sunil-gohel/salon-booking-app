@@ -20,7 +20,7 @@ _Last updated: 2026-12-14_
 - [x] Foundations sheet now inside section "Foundations · Salon Booking App" on 03 Design System (rule 7), locked
 - [x] Full-file audit (read-only script) 14 Dec: 0 issues — vars/aliases OK, all contrast pairs pass AA, no missing fonts, all wireframes tokenized + text-styled, no overlaps
 - [x] 01 Screen Inventory — 25 frames in 4 sections (Customer booking flow, Customer account, Owner dashboard, Common)
-- [x] Variables: Primitives (37), Color semantic (28, Light mode), Spacing & Radius (11 + 5)
+- [x] Variables: Primitives (37), Color semantic (29, Light mode; verified by audit 14 Dec), Spacing & Radius (11 + 5)
 - [x] Text styles: 10 (Display, Heading/H1–H3, Body/Large, Body/Default, Body/Strong, Label/Button, Caption, Price)
 - [x] Foundations specimen sheet + Accessibility (WCAG 2.2 AA) section — node `4:93` (locked)
 - [x] Button — component set `6:43`, 18 variants (Style × State), props: Label, Leading icon, Icon (instance swap). Section `6:44` (named "Button", page 03.1 Components, locked)
@@ -37,6 +37,7 @@ _Last updated: 2026-12-14_
 - [x] Owner Today: O3 mobile 360 + O3 desktop 1440 (per-stylist columns, stats strip, walk-in, live toast, drag + "Move to…")
 - [x] Customer Home & manage booking (360): C1 Home (upcoming card, next-free time on salon cards, no map in MVP), C10 Manage booking (no-login link, "Yes, I'm coming", cancel cutoff + past-cutoff state)
 - [x] Owner Setup & manage (360): O2 Onboarding step 2 of 4 (services), O4 Booking drawer (bottom sheet, one primary action per status, "Move to…"), O5 Add walk-in (who's free now, phone optional), O7 Services (shown-online toggle + empty state), O8 Staff (hours, breaks, leave chip)
+- [x] Customer Payment (360): C8 Pay (10-min hold timer as live status, advance / full / pay at salon from O9 settings, cancel + refund rule before paying), C8 Payment failed (no money taken + auto-refund line, hold continues, retry / other method / pay at salon), C8 Payment cancelled (Razorpay dismissed = amber not error, hold kept), C8 Hold expired (slot released, same time offered again if free, else nearest)
 - Inspiration used: Tressnook (two-week strip, grouped slots, summary card, per-chair columns, stats strip), Sheikh Naeem (stepper), Fade UI kit ("Any available · fastest"), pws.coding (open-now line, no-OTP booking link), ELPOIR (instant alert, walk-in, pay at salon), Branja (breaks as grey blocks), smartrevenue (reminder with Confirm/Cancel), BARBR/Sentobar (owner sidebar)
 
 ## Components the wireframes need (build next, only these)
@@ -50,7 +51,7 @@ _Last updated: 2026-12-14_
 
 ## Next
 - [ ] Review wireframes with Sunil → changes
-- [ ] Wireframes still missing (from inventory): MVP → C8 Payment (failed/cancelled/pay at salon), O1 Owner login/sign up, O6 Bookings list, O9 Salon settings, O10 Share link + QR. Later (optional customer account) → C11 My bookings, C12 Customer login
+- [ ] Wireframes still missing (from inventory): MVP → O1 Owner login/sign up, O6 Bookings list, O9 Salon settings, O10 Share link + QR. Later (optional customer account) → C11 My bookings, C12 Customer login
 
 ## Working notes
 - Button examples row: intentionally skipped (demo only; Button props are verified). Usage examples will appear in real screens on 05 UI instead.
