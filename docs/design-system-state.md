@@ -16,6 +16,9 @@ _Last updated: 2026-12-14_
 - WCAG 2.2 AA. Fixed failing tokens: status/success → #177A4C, status/warning → #955A00, border/strong → neutral/500, new accent/gold-strong (gold/700).
 
 ## Done
+- [x] 02 Moodboard — 9 source cards (Tressnook, Branja, Sheikh Naeem, ILmix, BARBR/Sentobar, pws.coding, smartrevenue, Fade UI kit, ELPOIR) with "Used in" screen IDs + Take vs avoid + direction swatches; section locked
+- [x] Foundations sheet now inside section "Foundations · Salon Booking App" on 03 Design System (rule 7), locked
+- [x] Full-file audit (read-only script) 14 Dec: 0 issues — vars/aliases OK, all contrast pairs pass AA, no missing fonts, all wireframes tokenized + text-styled, no overlaps
 - [x] 01 Screen Inventory — 25 frames in 4 sections (Customer booking flow, Customer account, Owner dashboard, Common)
 - [x] Variables: Primitives (37), Color semantic (28, Light mode), Spacing & Radius (11 + 5)
 - [x] Text styles: 10 (Display, Heading/H1–H3, Body/Large, Body/Default, Body/Strong, Label/Button, Caption, Price)
@@ -47,6 +50,7 @@ _Last updated: 2026-12-14_
 
 ## Next
 - [ ] Review wireframes with Sunil → changes
+- [ ] Wireframes still missing (from inventory): MVP → C8 Payment (failed/cancelled/pay at salon), O1 Owner login/sign up, O6 Bookings list, O9 Salon settings, O10 Share link + QR. Later (optional customer account) → C11 My bookings, C12 Customer login
 
 ## Working notes
 - Button examples row: intentionally skipped (demo only; Button props are verified). Usage examples will appear in real screens on 05 UI instead.
