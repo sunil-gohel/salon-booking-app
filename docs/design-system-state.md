@@ -38,6 +38,7 @@ _Last updated: 2026-12-14_
 - [x] Customer Home & manage booking (360): C1 Home (upcoming card, next-free time on salon cards, no map in MVP), C10 Manage booking (no-login link, "Yes, I'm coming", cancel cutoff + past-cutoff state)
 - [x] Owner Setup & manage (360): O2 Onboarding step 2 of 4 (services), O4 Booking drawer (bottom sheet, one primary action per status, "Move to…"), O5 Add walk-in (who's free now, phone optional), O7 Services (shown-online toggle + empty state), O8 Staff (hours, breaks, leave chip)
 - [x] Customer Payment (360): C8 Pay (10-min hold timer as live status, advance / full / pay at salon from O9 settings, cancel + refund rule before paying), C8 Payment failed (no money taken + auto-refund line, hold continues, retry / other method / pay at salon), C8 Payment cancelled (Razorpay dismissed = amber not error, hold kept), C8 Hold expired (slot released, same time offered again if free, else nearest)
+- [x] Owner Account, bookings & settings (360): O1 Log in (generic error, show password, rate-limit told up front), O1 Sign up (only go-live fields, helper says why), O6 Bookings list (search name/phone, date + stylist + status filters, status as word, empty state, row → O4 drawer), O9 Salon settings (single source for cancellation / advance / pay at salon / hours; hold fixed 10 min), O10 Share link + QR (copy, wa.me share, QR poster PDF, Instagram bio tip, 'Link copied' toast)
 - Inspiration used: Tressnook (two-week strip, grouped slots, summary card, per-chair columns, stats strip), Sheikh Naeem (stepper), Fade UI kit ("Any available · fastest"), pws.coding (open-now line, no-OTP booking link), ELPOIR (instant alert, walk-in, pay at salon), Branja (breaks as grey blocks), smartrevenue (reminder with Confirm/Cancel), BARBR/Sentobar (owner sidebar)
 
 ## Components the wireframes need (build next, only these)
@@ -51,7 +52,7 @@ _Last updated: 2026-12-14_
 
 ## Next
 - [ ] Review wireframes with Sunil → changes
-- [ ] Wireframes still missing (from inventory): MVP → O1 Owner login/sign up, O6 Bookings list, O9 Salon settings, O10 Share link + QR. Later (optional customer account) → C11 My bookings, C12 Customer login
+- [x] All MVP wireframes done (20 screens/states). Deferred to v2 (optional customer account): C11 My bookings, C12 Customer login
 
 ## Working notes
 - Button examples row: intentionally skipped (demo only; Button props are verified). Usage examples will appear in real screens on 05 UI instead.
