@@ -53,11 +53,14 @@ _Last updated: 2026-12-14_
 - [x] StatCard — 2 variants (Tone=Neutral/Brand), props Label, Value, Hint, Show hint; 2×2 stats strip example (360)
 - [x] BookingCard — 4 variants (State=Default/Hover/Focus/Pressed), props Time, Customer, Service, Payment; nested StatusPill exposed; status examples
 - [x] IconButton — 5 variants (State=Default/Hover/Focus/Pressed/Disabled), 44×44 round, Icon instance swap (default chevron-left); aria-label required
+- [x] OptionCard — 10 variants (Selected=No/Yes × State=Default/Hover/Focus/Pressed/Disabled), props Title, Description, Show description; APG Radio group
+- [x] SummaryCard — 1 variant (Type=Booking), props Salon, When, Item 1/2 + prices, Total label, Total, Split, Show item 2, Show split; used in C7, later C9/C10
 - [x] StickyFooter — 2 variants (State=Default/Disabled), props Summary, Total; nested Button exposed; WCAG 2.4.11 note
 - Build notes: all spacing/radius bound to space/* and radius/* tokens; all text/background pairs ≥ 4.5:1 (lowest status/info on info-subtle 4.56); focus ring = absolute 2px border/focus rectangle, parent clipsContent off
 - Gotcha (Scripter): binding several variants' text to one TEXT property makes them all show the property default → keep variant-specific words out of shared properties (StatusPill has no Label prop for this reason)
 - Gotcha (Scripter): a bound colour on a RECTANGLE rendered as its raw fallback (black) → set the paint colour to the token's resolved value AND bind the variable
 - Gotcha (Scripter): combineAsVariants needs the components on the same page as the parent → setCurrentPageAsync(componentsPage) before creating them
+- Known issue: Input State=Default shows a placeholder text layer that is NOT bound to the Value property (C7 email needed a text override) → bind it when Input is next edited
 - Not needed yet: Tabs, Badge (= StatusPill), Slot placeholder, Checkbox/Radio as standalone (inside ServiceCard / TimeSlotChip / DateChip)
 
 ## Next
@@ -65,7 +68,7 @@ _Last updated: 2026-12-14_
 ## 05 UI (brand colours, built only from component instances)
 - [x] C3 · Services (360) — section "UI · Customer · C3 Services (360)": header (back 44×44 + title + salon), Stepper Current=1, 2 category groups, ServiceCard ×6 (2 selected, 1 disabled with reason), StickyFooter "2 services · 1h 45m · ₹1,619". Notes: plum only for selection + main action, gold for highlights
 - [x] C5 · Date & time (360) — IconButton back + prev/next, Stepper Current=3, DateChip strip (Mon 15 selected, Wed 17 Full), "only times that fit 1h 45m" hint, TimeSlotChip groups Morning/Afternoon/Evening (2 Taken, 10:30 Selected, Show stylist off), StickyFooter "Mon 15 Dec · 10:30 am – 12:15 pm · ₹1,619". C3 back button swapped to IconButton
-- [ ] C7 · Confirm & pay — details Inputs, summary, pay options, Banner hold timer
+- [x] C7 · Confirm & pay (360, full scroll 1304px, fold line at 800) — IconButton, Stepper Current=4, Banner Info hold timer, SummaryCard, Input ×3 (name, mobile, email optional), OptionCard ×3 (advance selected / full / pay at salon), cancellation rule + Razorpay note, StickyFooter "Advance now · ₹200" with Button "Pay ₹200"
 - [ ] O3 · Today — StatCard strip + BookingCard + Toast (360 + 1440)
 - [x] All MVP wireframes done (20 screens/states). Deferred to v2 (optional customer account): C11 My bookings, C12 Customer login
 
