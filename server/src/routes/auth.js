@@ -75,7 +75,7 @@ export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } }
     }
     if (!(await checkPassword(password, owner.passwordHash))) {
       // $inc is atomic, so parallel wrong tries all count
-      const updated = await Owner.findOneAndUpdate({ _id: owner._id }, { $inc: { failedLogins: 1 } }, { new: true })
+      const updated = await Owner.findOneAndUpdate({ _id: owner._id }, { $inc: { failedLogins: 1 } }, { returnDocument: 'after' })
       if (updated.failedLogins >= MAX_FAILED_LOGINS) {
         const retryAt = new Date(now.getTime() + LOCK_MS)
         await Owner.updateOne({ _id: owner._id }, { $set: { lockedUntil: retryAt, failedLogins: 0 } })
