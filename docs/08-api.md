@@ -29,6 +29,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 403 | `FORBIDDEN` | Resource belongs to another salon; bad jobs secret | Generic error |
 | 404 | `NOT_FOUND` | Unknown slug / booking / token, or salon not live | "Salon not found" page |
 | 409 | `SLOT_TAKEN` | Time blocks already claimed; `details.nearby` = up to 6 free starts | C5/C7 Banner + new chips |
+| 409 | `EMAIL_TAKEN` | Sign-up with an email that already has an account | O1 "Log in instead" |
 | 409 | `CUTOFF_PASSED` | Customer cancel after `cancellationHours` | C10 past-cutoff state |
 | 409 | `INVALID_STATUS` | Action not allowed from current status (e.g. complete a cancelled booking) | Toast |
 | 410 | `HOLD_EXPIRED` | Acting on a hold whose 10 min are over | C8 · Hold expired |
@@ -49,7 +50,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 ### 1.3 Rate limits (in-memory, per IP, no extra service)
 | Route | Limit |
 |---|---|
-| `POST /api/auth/login`, `/signup` | 10 / 10 min (plus the per-account lock in `owners`) |
+| `POST /api/auth/login`, `/signup` | 10 / 10 min, one shared counter for both (plus the per-account lock in `owners`) |
 | `POST /api/bookings` | 10 / 10 min |
 | `/api/manage/*` | 30 / 10 min |
 | Everything else | 300 / 10 min |
@@ -151,7 +152,7 @@ One request loads C2, C3 and C4, so the slow-4G customer waits once. Cache: `Cac
 Query: `serviceIds=a,b` (required) · `staffId=<id>|any` (default `any`) · `from=YYYY-MM-DD` (default today).
 ```json
 { "totalMin": 105, "days": [
-  { "date": "2026-12-15", "label": "Mon 15", "status": "open", "free": 16 },
+  { "date": "2026-12-14", "label": "Mon 14", "status": "open", "free": 16 },
   { "date": "2026-12-17", "label": "Wed 17", "status": "full", "free": 0 },
   { "date": "2026-12-21", "label": "Sun 21", "status": "closed", "free": 0 }
 ] }
@@ -224,7 +225,7 @@ The client stores nothing secret; `manageToken` is what the confirmation email l
 ### 3.6 `GET /api/manage/:token`
 ```json
 { "booking": { "status": "held", "salon": { "name": "Glow Unisex Salon", "phone": "+917900000000" },
-               "staffName": "Shreya", "date": "Mon 15 Dec", "time": "10:30 am – 12:15 pm",
+               "staffName": "Shreya", "date": "Mon 14 Dec", "time": "10:30 am – 12:15 pm",
                "items": [ { "name": "Haircut & blow dry", "pricePaise": 71900 } ],
                "totalPaise": 161900, "payment": { "mode": "advance", "paidPaise": 0, "dueAtSalonPaise": 161900 },
                "holdExpiresAt": "2026-12-14T15:12:10.000Z" },
@@ -269,7 +270,7 @@ Customers never use sockets.
 1. ✅ Step 1–2: Express skeleton, slot engine, models, unique-index test.
 2. ✅ Public read: endpoints 1–4 (salon + availability) with seed data.
 3. ✅ `POST /api/bookings` + manage token + endpoint 6 (pay at salon first, no Razorpay yet). Online modes create a `held` booking with `razorpay: null` until step 5.
-4. Owner auth (13–18), then owner setup (19–25), then daily work (26–31).
+4. Owner auth (13–18) ✅, then owner setup (19–25), then daily work (26–31).
 5. Razorpay order + webhook (12) + hold flows (7, 10, 11) + jobs (32).
 6. Socket.io events, emails.
 

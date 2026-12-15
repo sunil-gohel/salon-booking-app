@@ -17,6 +17,6 @@ Try after seeding:
 - `src/models` — Mongoose models (docs/06)
 - `src/slots` — pure slot engine: `freeStarts`, `pickStylist`, `dayAvailability` (docs/07)
 - `src/services` — database work: loading availability data, creating bookings, claiming time blocks
-- `src/routes` — HTTP endpoints (docs/08)
-- `src/lib` — time zone helpers, error shape, manage-link token
+- `src/routes` — HTTP endpoints (docs/08): `public.js` (customer), `auth.js` (owner login)
+- `src/lib` — time zone helpers, error shape, manage-link token, owner auth (JWT cookies, `requireOwner`), rate limit
 - `src/seed` — demo data for tests and `npm run seed`

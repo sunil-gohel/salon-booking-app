@@ -1,19 +1,24 @@
 import express from 'express'
+import cookieParser from 'cookie-parser'
 import { isDBConnected } from './db.js'
 import { publicRouter } from './routes/public.js'
+import { authRouter } from './routes/auth.js'
 import { errorHandler, notFound } from './lib/errors.js'
 
 // Builds the Express app without starting it, so tests can import it
-// without opening a port.
-export function createApp() {
+// without opening a port. `options.authLimit` lets tests raise the login rate limit.
+export function createApp(options = {}) {
   const app = express()
+  app.set('trust proxy', 1) // Render/Vercel sit in front: req.ip = the real visitor for rate limits
   app.use(express.json({ limit: '20kb' }))
+  app.use(cookieParser())
 
   // Lets the client (and cron-job.org) check that the API is awake.
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, db: isDBConnected() })
   })
 
+  app.use('/api/auth', authRouter(options))
   app.use('/api', publicRouter)
 
   app.use('/api', () => { throw notFound('No such endpoint') })

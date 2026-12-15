@@ -75,7 +75,8 @@ _Last updated: 2026-12-15_
 ## Next
 - Phase 2 (design) is closed for now: foundations, 17 components + 38 icons, all MVP wireframes, 4 key UI screens.
 - Phase 3 — build plan: 05 architecture ✅, 06 DB schema ✅, 07 slot engine ✅, 08 API ✅. Still open: step 5 folder structure & weekly roadmap (`docs/09`).
-- **Now: Phase 4 — build.** Step 1–2 ✅ (skeleton, slot engine, models). Step 3 ✅ in code: endpoints 2–6 (`server/src/routes/public.js`), demo seed (`npm run seed`), unit tests + API integration tests (`public.integration.test.js`). Integration tests run on the Mac only (Claude's sandbox can't download the MongoDB binary). Next: step 4 owner auth.
+- **Now: Phase 4 — build.** Step 1–2 ✅ (skeleton, slot engine, models). Step 3 ✅ in code: endpoints 2–6 (`server/src/routes/public.js`), demo seed (`npm run seed`), unit tests + API integration tests (`public.integration.test.js`). Integration tests run on the Mac only (Claude's sandbox can't download the MongoDB binary). Step 4a ✅ owner auth (endpoints 13–18: signup, login + 5-try lock, refresh, logout / log out everywhere, me, socket token; bcryptjs + jsonwebtoken + cookie-parser). Next: step 4b owner setup (19–25), then 4c daily work (26–31).
+- Figma C5 still shows "Mon 15" as a Monday (15 Dec 2026 is a Tuesday); docs fixed to Mon 14, Figma to fix in the next Figma session.
 - Optional: show O3 Today to 2–3 real salon owners and note their feedback in `docs/01-research.md`.
 
 ## Working notes
