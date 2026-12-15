@@ -32,6 +32,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 409 | `EMAIL_TAKEN` | Sign-up with an email that already has an account | O1 "Log in instead" |
 | 409 | `CUTOFF_PASSED` | Customer cancel after `cancellationHours` | C10 past-cutoff state |
 | 409 | `INVALID_STATUS` | Action not allowed from current status (e.g. complete a cancelled booking) | Toast |
+| 409 | `SETUP_INCOMPLETE` | Go-live while setup is unfinished; `details.missing` ⊆ `["openingHours", "services", "staff"]` | O2 checklist marks the missing steps |
 | 410 | `HOLD_EXPIRED` | Acting on a hold whose 10 min are over | C8 · Hold expired |
 | 423 | `ACCOUNT_LOCKED` | 5 failed logins → `details.retryAt` | O1 "wait 10 minutes" |
 | 429 | `RATE_LIMITED` | Too many requests from one IP | Toast "Try again in a minute" |
@@ -100,11 +101,21 @@ There is deliberately **no** "verify payment" endpoint called by the browser: th
 |---|---|---|---|
 | 19 | `GET /api/owner/salon` | O2, O9, O10 | Full salon incl. settings and booking link |
 | 20 | `PATCH /api/owner/salon` | O2, O9 | Update details, hours, closed dates, settings |
-| 21 | `POST /api/owner/salon/go-live` | O2 last step | Checks ≥ 1 service, ≥ 1 staff with hours → `isLive: true` |
+| 21 | `POST /api/owner/salon/go-live` | O2 last step | Needs ≥ 1 open day, ≥ 1 active service, ≥ 1 active stylist with hours who can do an active service → `isLive: true`, else 409 `SETUP_INCOMPLETE` |
 | 22 | `GET /api/owner/services` · `POST /api/owner/services` | O2, O7 | List (incl. hidden) · add |
 | 23 | `PATCH /api/owner/services/:id` | O7 | Edit, reorder, toggle `isActive` (no hard delete) |
 | 24 | `GET /api/owner/staff` · `POST /api/owner/staff` | O2, O8 | List · add |
 | 25 | `PATCH /api/owner/staff/:id` | O8 | Edit skills, hours, breaks, leaves, `isActive` |
+
+Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
+- `bookingLink` = `CLIENT_URL` (trailing `/` removed) + `/s/:slug`.
+- `PATCH /owner/salon` changes only `name, phone, address.{line,area,city}, openingHours, closedDates, photos, settings`. `slug` and `isLive` in the body are ignored: the slug is in shared links and printed QR posters; `isLive` changes only through go-live.
+- `settings` (and `address`) are merged key by key, so O9 sends only the toggle that changed.
+- Opening hours: one entry per day, `open < close`; a closed day may come without times and is stored as 10:00–20:00 (re-opening is one tap). `closedDates` are de-duplicated and sorted. Advance on → `amountPaise > 0`.
+- New services and stylists get `sortOrder = max + 1` (end of the list). No hard delete: `isActive: false`.
+- Staff `serviceIds` must be services of the same salon; `weeklyHours` one entry per day with `start < end`; `breaks` may repeat a day; `leaves[].date` is `YYYY-MM-DD`.
+- Another salon's service/stylist id, or an id that is not an ObjectId, → 404 (never 403). A `salonId` in any body is ignored.
+- Validation errors list every bad field path at once in `details.fields`, e.g. `["weeklyHours.2", "closedDates.0"]`.
 
 ### 2.6 Owner — daily work (login required)
 | # | Method & path | Screen | Purpose |
@@ -270,7 +281,7 @@ Customers never use sockets.
 1. ✅ Step 1–2: Express skeleton, slot engine, models, unique-index test.
 2. ✅ Public read: endpoints 1–4 (salon + availability) with seed data.
 3. ✅ `POST /api/bookings` + manage token + endpoint 6 (pay at salon first, no Razorpay yet). Online modes create a `held` booking with `razorpay: null` until step 5.
-4. Owner auth (13–18) ✅, then owner setup (19–25), then daily work (26–31).
+4. Owner auth (13–18) ✅, then owner setup (19–25) ✅, then daily work (26–31).
 5. Razorpay order + webhook (12) + hold flows (7, 10, 11) + jobs (32).
 6. Socket.io events, emails.
 

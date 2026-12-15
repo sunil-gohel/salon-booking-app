@@ -3,6 +3,7 @@ import cookieParser from 'cookie-parser'
 import { isDBConnected } from './db.js'
 import { publicRouter } from './routes/public.js'
 import { authRouter } from './routes/auth.js'
+import { ownerRouter } from './routes/owner.js'
 import { errorHandler, notFound } from './lib/errors.js'
 
 // Builds the Express app without starting it, so tests can import it
@@ -19,6 +20,7 @@ export function createApp(options = {}) {
   })
 
   app.use('/api/auth', authRouter(options))
+  app.use('/api/owner', ownerRouter())
   app.use('/api', publicRouter)
 
   app.use('/api', () => { throw notFound('No such endpoint') })
