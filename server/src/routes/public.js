@@ -47,7 +47,7 @@ publicRouter.get('/salons/:slug', async (req, res) => {
       photos: salon.photos ?? [],
     },
     categories,
-    staff: staffList.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map((s) => ({ id: String(s._id), name: s.name, role: s.role, serviceIds: s.serviceIds.map(String) })),
+    staff: staffList.map((s) => ({ id: String(s._id), name: s.name, role: s.role, serviceIds: s.serviceIds.map(String) })),
   })
 })
 

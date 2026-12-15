@@ -22,7 +22,10 @@ export async function loadServices(salon, serviceIds) {
   return { services, ids, totalMin: services.reduce((t, s) => t + s.durationMin, 0), totalPaise: services.reduce((t, s) => t + s.pricePaise, 0) }
 }
 
-export const loadStaff = (salon) => Staff.find({ salonId: salon._id, isActive: true }).lean()
+// Sorted by the owner's order, so every caller (C3 staff names, C4 list,
+// "Any stylist" tie-break) sees stylists in the same order.
+export const loadStaff = (salon) =>
+  Staff.find({ salonId: salon._id, isActive: true }).sort({ sortOrder: 1, _id: 1 }).lean()
 
 // Taken block starts per stylist per local date, for dates [from, to] inclusive.
 // Hold blocks whose expiresAt has passed are ignored (TTL cleaner can be ~1 min late, docs/07 rule 7).

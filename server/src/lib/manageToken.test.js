@@ -16,7 +16,10 @@ describe('manage token', () => {
     const [payload, sig] = t.split('.')
     const forged = Buffer.from(JSON.stringify({ b: 'other', v: 0, e: 9e9 })).toString('base64url')
     expect(readManageToken(`${forged}.${sig}`)).toBeNull()
-    expect(readManageToken(`${payload}.x${sig.slice(1)}`)).toBeNull()
+    // Always change the first character to a DIFFERENT one; a fixed 'x' would
+    // leave the token unchanged whenever the signature already starts with 'x'.
+    const otherChar = sig[0] === 'A' ? 'B' : 'A'
+    expect(readManageToken(`${payload}.${otherChar}${sig.slice(1)}`)).toBeNull()
     expect(readManageToken('garbage')).toBeNull()
   })
 
