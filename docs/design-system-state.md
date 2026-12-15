@@ -40,6 +40,7 @@ _Last updated: 2026-12-15_
 - [x] Customer Payment (360): C8 Pay (10-min hold timer as live status, advance / full / pay at salon from O9 settings, cancel + refund rule before paying), C8 Payment failed (no money taken + auto-refund line, hold continues, retry / other method / pay at salon), C8 Payment cancelled (Razorpay dismissed = amber not error, hold kept), C8 Hold expired (slot released, same time offered again if free, else nearest)
 - [x] Owner Account, bookings & settings (360): O1 Log in (generic error, show password, rate-limit told up front), O1 Sign up (only go-live fields, helper says why), O6 Bookings list (search name/phone, date + stylist + status filters, status as word, empty state, row → O4 drawer), O9 Salon settings (single source for cancellation / advance / pay at salon / hours; hold fixed 10 min), O10 Share link + QR (copy, wa.me share, QR poster PDF, Instagram bio tip, 'Link copied' toast)
 - [x] 4-step flow (14 Dec): C8 Pay became **C7 · Confirm & pay** (details + review + payment on one screen, Step 4 of 4); old C6 Details and C7 Review frames kept but dimmed with a "Merged into C7" tag; new state **C8 · Paid after hold ended** (late UPI: re-book nearest time with same payment or one-tap refund). Section renamed "Wireframes · Customer · Confirm & pay + payment states (360)". 01 Screen Inventory updated with Sunil's OK: C6 dimmed "merged into C7", C7 → Confirm & pay, C8 → Payment states; wireframe stepper labels now end with "Confirm & pay"
+- [x] All MVP wireframes done (20 screens/states). Deferred to v2 (optional customer account): C11 My bookings, C12 Customer login
 - Inspiration used: Tressnook (two-week strip, grouped slots, summary card, per-chair columns, stats strip), Sheikh Naeem (stepper), Fade UI kit ("Any available · fastest"), pws.coding (open-now line, no-OTP booking link), ELPOIR (instant alert, walk-in, pay at salon), Branja (breaks as grey blocks), smartrevenue (reminder with Confirm/Cancel), BARBR/Sentobar (owner sidebar)
 
 ## Components the wireframes need (built 14 Dec, page 03.1 Components, each in its own locked section with A11y notes; version saved before each batch)
@@ -64,15 +65,17 @@ _Last updated: 2026-12-15_
 - Known issue: Input State=Default shows a placeholder text layer that is NOT bound to the Value property (C7 email needed a text override) → bind it when Input is next edited
 - Not needed yet: Tabs, Badge (= StatusPill), Slot placeholder, Checkbox/Radio as standalone (inside ServiceCard / TimeSlotChip / DateChip)
 
-## Next
-- [ ] Review wireframes + components with Sunil → changes
 ## 05 UI (brand colours, built only from component instances)
 - [x] C3 · Services (360) — section "UI · Customer · C3 Services (360)": header (back 44×44 + title + salon), Stepper Current=1, 2 category groups, ServiceCard ×6 (2 selected, 1 disabled with reason), StickyFooter "2 services · 1h 45m · ₹1,619". Notes: plum only for selection + main action, gold for highlights
 - [x] C5 · Date & time (360) — IconButton back + prev/next, Stepper Current=3, DateChip strip (Mon 15 selected, Wed 17 Full), "only times that fit 1h 45m" hint, TimeSlotChip groups Morning/Afternoon/Evening (2 Taken, 10:30 Selected, Show stylist off), StickyFooter "Mon 15 Dec · 10:30 am – 12:15 pm · ₹1,619". C3 back button swapped to IconButton
 - [x] C7 · Confirm & pay (360, full scroll 1304px, fold line at 800) — IconButton, Stepper Current=4, Banner Info hold timer, SummaryCard, Input ×3 (name, mobile, email optional), OptionCard ×3 (advance selected / full / pay at salon), cancellation rule + Razorpay note, StickyFooter "Advance now · ₹200" with Button "Pay ₹200"
 - [x] O3 · Today (360 + 1440) — section "UI · Owner · O3 Today (360 + 1440)". Mobile: title + bell IconButton + full-width "Add walk-in" Button, 2×2 StatCards, BookingCards grouped Now / Later today, Toast new booking. Desktop: NavItem sidebar (Today current), title + New booking / Add walk-in Buttons, 5 StatCards, one column per stylist (Shreya, Ravi, Neha) with BookingCards + dashed break block, Toast bottom-right
-- [ ] Next UI (optional): C9 Confirmed, C10 Manage booking, O4 Booking drawer — or move to Phase 3 (architecture, schema, API)
-- [x] All MVP wireframes done (20 screens/states). Deferred to v2 (optional customer account): C11 My bookings, C12 Customer login
+- [ ] Later (during build): C9 Confirmed, C10 Manage booking, O4 Booking drawer in UI — wireframes exist
+
+## Next
+- Phase 2 (design) is closed for now: foundations, 17 components + 38 icons, all MVP wireframes, 4 key UI screens.
+- **Now: Phase 3 — build plan.** Step 1 architecture → `docs/05-architecture.md`. Then 2 DB schema, 3 slot engine, 4 API, 5 folder structure + weekly roadmap.
+- Optional: show O3 Today to 2–3 real salon owners and note their feedback in `docs/01-research.md`.
 
 ## Working notes
 - Button examples row: intentionally skipped (demo only; Button props are verified). Usage examples will appear in real screens on 05 UI instead.

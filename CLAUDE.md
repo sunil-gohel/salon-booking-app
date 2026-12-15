@@ -64,7 +64,7 @@ salon-booking-app/
 
 ## Current phase
 - [x] Phase 1 — UX discovery: research, problem, personas, flows, MVP scope (see docs)
-- [ ] Phase 2 — Screen inventory + design system basics (Figma)
+- [x] Phase 2 — Screen inventory, design system (17 components + 38 icons), all MVP wireframes, 4 key UI screens (Figma) — see `docs/design-system-state.md`
 - [ ] Phase 3 — Build plan: architecture, DB schema, API design, weekly roadmap
 - [ ] Phase 4 — Build (backend → frontend → payments → PWA → deploy)
 - [ ] Phase 5 — Case study + README polish
