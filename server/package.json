@@ -1,0 +1,20 @@
+{
+  "name": "salon-booking-server",
+  "version": "1.0.0",
+  "description": "Express API for the Salon Booking App",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "test:watch": "vitest"
+  },
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
