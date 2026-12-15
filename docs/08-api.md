@@ -1,0 +1,284 @@
+# 08 — API design (Phase 3 · Step 4)
+
+REST API for the Salon Booking App. Every endpoint is used by a screen (C/O IDs from `02-ux-phase1.md`) or a rule; if nothing uses it, it is not here.
+Builds on `05-architecture.md` (same-origin `/api`, cookies, webhook, jobs), `06-database-schema.md` (models) and `07-slot-engine.md` (availability).
+
+## 1. Conventions
+
+| Topic | Rule |
+|---|---|
+| Base URL | `/api` on the same origin as the app (Vercel rewrites to Render). Jobs live at `/jobs/*` on the Render URL. |
+| Format | JSON in and out (`Content-Type: application/json`). The Razorpay webhook is the only raw-body route. |
+| Money | Integer **paise** (`71900` = ₹719). The client formats it. |
+| Times | Moments are ISO strings in **UTC** (`2026-12-15T05:00:00.000Z`). Responses also give the salon-local label (`"10:30"`) where a screen shows it, so the client does no timezone maths. Dates are `"YYYY-MM-DD"` in salon time. |
+| IDs | MongoDB ObjectId strings. Public customer URLs use the salon **slug** and the **manage token**, never raw IDs. |
+| Naming | Plural nouns, kebab-case paths, camelCase JSON fields. Actions that are not plain updates are sub-resources (`POST /bookings/:id/cancel`). |
+| Versioning | None in MVP (one client, deployed together). |
+
+### 1.1 Errors
+Every error has the same shape, so the client can show one Banner/Toast component:
+```json
+{ "error": { "code": "SLOT_TAKEN", "message": "Just booked — here are nearby times", "details": { "nearby": [] } } }
+```
+
+| HTTP | `code` | When | Screen reaction |
+|---|---|---|---|
+| 400 | `VALIDATION_ERROR` | Missing/invalid field; `details.fields` lists them | Input error state |
+| 401 | `UNAUTHENTICATED` | No/expired access cookie | Client calls `/auth/refresh` once, else → O1 |
+| 401 | `INVALID_CREDENTIALS` | Wrong email or password (one generic message) | O1 error |
+| 403 | `FORBIDDEN` | Resource belongs to another salon; bad jobs secret | Generic error |
+| 404 | `NOT_FOUND` | Unknown slug / booking / token, or salon not live | "Salon not found" page |
+| 409 | `SLOT_TAKEN` | Time blocks already claimed; `details.nearby` = up to 6 free starts | C5/C7 Banner + new chips |
+| 409 | `CUTOFF_PASSED` | Customer cancel after `cancellationHours` | C10 past-cutoff state |
+| 409 | `INVALID_STATUS` | Action not allowed from current status (e.g. complete a cancelled booking) | Toast |
+| 410 | `HOLD_EXPIRED` | Acting on a hold whose 10 min are over | C8 · Hold expired |
+| 423 | `ACCOUNT_LOCKED` | 5 failed logins → `details.retryAt` | O1 "wait 10 minutes" |
+| 429 | `RATE_LIMITED` | Too many requests from one IP | Toast "Try again in a minute" |
+| 500 | `INTERNAL` | Bug; logged on the server, no stack trace sent | Generic error |
+
+### 1.2 Auth
+| Who | How | Details |
+|---|---|---|
+| Owner | httpOnly cookies `access` (JWT, 15 min) + `refresh` (7 days, path `/api/auth`) | `SameSite=Lax`, `Secure` in production. JSON-only API, so a cross-site form cannot post to it (CSRF). |
+| Customer | **Manage token** in the URL: `/api/manage/:token` | HMAC-signed with `BOOKING_LINK_SECRET`, contains `bookingId` + `manageTokenVersion`; valid until the visit end + 1 day. Works only for that one booking. |
+| Razorpay | `X-Razorpay-Signature` HMAC of the raw body with `RAZORPAY_WEBHOOK_SECRET` | Rejected (400) if the signature does not match. |
+| Scheduler | `X-Jobs-Secret: <JOBS_SECRET>` header | Constant-time compare; 403 otherwise. |
+
+**Owner scoping:** every `/api/owner/*` query filters by `req.owner.salonId` from the token, never by a salonId sent by the client. Asking for another salon's booking returns 404 (not 403), so IDs cannot be probed.
+
+### 1.3 Rate limits (in-memory, per IP, no extra service)
+| Route | Limit |
+|---|---|
+| `POST /api/auth/login`, `/signup` | 10 / 10 min (plus the per-account lock in `owners`) |
+| `POST /api/bookings` | 10 / 10 min |
+| `/api/manage/*` | 30 / 10 min |
+| Everything else | 300 / 10 min |
+
+An in-memory counter resets when Render restarts; good enough for a single free instance.
+
+## 2. Endpoint list (38 endpoints in 32 rows; closely related ones share a row)
+
+### 2.1 Public — customer booking (no login)
+| # | Method & path | Screen | Purpose |
+|---|---|---|---|
+| 1 | `GET /api/health` | cron, client | `{ ok, db }` — wake-up check |
+| 2 | `GET /api/salons/:slug` | C2, C3, C4 | Salon, open-now line, active services (grouped by category), active staff with skills |
+| 3 | `GET /api/salons/:slug/availability/days` | C5 date strip | Free-start count per day for the booking window |
+| 4 | `GET /api/salons/:slug/availability` | C5 time chips, C4 "fastest" | Free starts for one day, grouped Morning / Afternoon / Evening |
+| 5 | `POST /api/bookings` | C7 Confirm & pay | Claim blocks; online pay → `held` + Razorpay order; pay at salon → `booked` |
+
+### 2.2 Customer — manage booking (manage token)
+| # | Method & path | Screen | Purpose |
+|---|---|---|---|
+| 6 | `GET /api/manage/:token` | C8 polling, C9, C10 | Booking details + status + what the customer may do now |
+| 7 | `POST /api/manage/:token/pay-at-salon` | C8 failed / cancelled | Switch a live hold to "Pay at salon" (if the salon allows) → `booked` |
+| 8 | `POST /api/manage/:token/confirm` | C10, reminder email | "Yes, I'm coming" (adds `{ status: "confirmed_by_customer", by: "customer" }` to `history`) |
+| 9 | `POST /api/manage/:token/cancel` | C10 | Cancel before the cutoff; refund advance if paid |
+| 10 | `POST /api/manage/:token/rebook` | C8 · Paid after hold ended | Use the late payment for a new free start |
+| 11 | `POST /api/manage/:token/refund` | C8 · Paid after hold ended | One-tap refund of a late payment |
+
+### 2.3 Payments
+| # | Method & path | Caller | Purpose |
+|---|---|---|---|
+| 12 | `POST /api/payments/razorpay/webhook` | Razorpay | `payment.captured`, `payment.failed`, `refund.processed` → update booking + payment |
+
+There is deliberately **no** "verify payment" endpoint called by the browser: the booking is confirmed only from the signed webhook (docs/05 §4.5). After the popup closes, C8/C9 polls endpoint 6 every 2 s (max 30 s) until the status is `booked`.
+
+### 2.4 Owner auth
+| # | Method & path | Screen | Purpose |
+|---|---|---|---|
+| 13 | `POST /api/auth/signup` | O1 Sign up | Create owner + empty salon (`isLive: false`), set cookies |
+| 14 | `POST /api/auth/login` | O1 Log in | Check password (bcrypt), lockout after 5 tries, set cookies |
+| 15 | `POST /api/auth/refresh` | silent | New access cookie if refresh cookie + `tokenVersion` are valid |
+| 16 | `POST /api/auth/logout` | O3 menu | Clear cookies; `?all=true` bumps `tokenVersion` (log out everywhere) |
+| 17 | `GET /api/auth/me` | app start | Owner + salon summary, or 401 |
+| 18 | `GET /api/auth/socket-token` | O3 | 60-second token to open the Socket.io connection |
+
+### 2.5 Owner — salon setup (login required)
+| # | Method & path | Screen | Purpose |
+|---|---|---|---|
+| 19 | `GET /api/owner/salon` | O2, O9, O10 | Full salon incl. settings and booking link |
+| 20 | `PATCH /api/owner/salon` | O2, O9 | Update details, hours, closed dates, settings |
+| 21 | `POST /api/owner/salon/go-live` | O2 last step | Checks ≥ 1 service, ≥ 1 staff with hours → `isLive: true` |
+| 22 | `GET /api/owner/services` · `POST /api/owner/services` | O2, O7 | List (incl. hidden) · add |
+| 23 | `PATCH /api/owner/services/:id` | O7 | Edit, reorder, toggle `isActive` (no hard delete) |
+| 24 | `GET /api/owner/staff` · `POST /api/owner/staff` | O2, O8 | List · add |
+| 25 | `PATCH /api/owner/staff/:id` | O8 | Edit skills, hours, breaks, leaves, `isActive` |
+
+### 2.6 Owner — daily work (login required)
+| # | Method & path | Screen | Purpose |
+|---|---|---|---|
+| 26 | `GET /api/owner/today` | O3 | Stats strip + bookings per stylist + breaks for one date (default today) |
+| 27 | `GET /api/owner/bookings` | O6 | Search & filter list (paged) |
+| 28 | `GET /api/owner/bookings/:id` | O4 drawer | One booking + visit count for this phone + allowed actions |
+| 29 | `PATCH /api/owner/bookings/:id/status` | O4, O3 | Check in / start / complete / no-show |
+| 30 | `POST /api/owner/bookings/:id/move` · `POST /api/owner/bookings/:id/cancel` | O3 drag, O4 | Move to another stylist/time · salon cancel (full refund) |
+| 31 | `GET /api/owner/free-now` · `POST /api/owner/walk-ins` | O5 | Who's free now (docs/07 §7) · add walk-in |
+
+### 2.7 Scheduled jobs (`X-Jobs-Secret`)
+| # | Method & path | Schedule (cron-job.org) | Purpose |
+|---|---|---|---|
+| 32 | `POST /jobs/release-holds` · `POST /jobs/send-reminders` · `POST /jobs/daily-summary` | every 5 min · hourly · 8 am IST | Expire holds (TTL is the first safety net) · the one 24 h reminder · owner summary email |
+
+Each job is **idempotent**: running it twice does nothing extra (e.g. reminders only where `reminderSentAt` is empty), because cron services sometimes retry.
+
+## 3. Key endpoints in detail
+
+### 3.1 `GET /api/salons/:slug`
+404 if the slug is unknown or `isLive` is false.
+```json
+{
+  "salon": {
+    "name": "Glow Unisex Salon", "slug": "glow-unisex",
+    "address": { "line": "12 CG Road", "area": "Navrangpura", "city": "Ahmedabad" },
+    "phone": "+917900000000",
+    "openNow": { "isOpen": true, "label": "Open now · Closes 9 pm" },
+    "settings": { "cancellationHours": 2, "bookingWindowDays": 14,
+                  "advance": { "enabled": true, "amountPaise": 20000 }, "payAtSalonAllowed": true },
+    "photos": []
+  },
+  "categories": [
+    { "name": "Hair", "services": [
+      { "id": "…b90", "name": "Haircut & blow dry", "durationMin": 45, "pricePaise": 71900, "staffNames": ["Shreya", "Ravi"] }
+    ] }
+  ],
+  "staff": [ { "id": "…b81", "name": "Shreya", "role": "Hair & colour", "serviceIds": ["…b90", "…b91"] } ]
+}
+```
+One request loads C2, C3 and C4, so the slow-4G customer waits once. Cache: `Cache-Control: public, max-age=60`.
+
+### 3.2 `GET /api/salons/:slug/availability/days`
+Query: `serviceIds=a,b` (required) · `staffId=<id>|any` (default `any`) · `from=YYYY-MM-DD` (default today).
+```json
+{ "totalMin": 105, "days": [
+  { "date": "2026-12-15", "label": "Mon 15", "status": "open", "free": 16 },
+  { "date": "2026-12-17", "label": "Wed 17", "status": "full", "free": 0 },
+  { "date": "2026-12-21", "label": "Sun 21", "status": "closed", "free": 0 }
+] }
+```
+`status` maps to DateChip `Available` / `Full` / `Closed`. Implementation: 3 queries (services, staff, timeblocks for the whole range), then `freeStarts` per stylist per day in memory (docs/07 §6).
+
+### 3.3 `GET /api/salons/:slug/availability`
+Query: `serviceIds`, `staffId|any`, `date` (required).
+```json
+{ "date": "2026-12-15", "totalMin": 105, "totalPaise": 161900,
+  "groups": [
+    { "name": "Morning", "slots": [
+      { "time": "10:30", "start": "2026-12-15T05:00:00.000Z", "staffId": "…b81", "staffName": "Shreya" }
+    ] },
+    { "name": "Afternoon", "slots": [] },
+    { "name": "Evening", "slots": [] }
+  ],
+  "fastest": { "time": "10:30", "staffName": "Shreya" } }
+```
+For `any`, each time appears once with the stylist chosen by `pickStylist` (docs/07 §5). `totalPaise` comes from the server so C5's StickyFooter never shows a price the API would not charge.
+
+### 3.4 `POST /api/bookings` — the important one
+Request (C7):
+```json
+{ "salonSlug": "glow-unisex",
+  "serviceIds": ["…b90", "…b91"],
+  "staffId": "…b81",
+  "start": "2026-12-15T05:00:00.000Z",
+  "customer": { "name": "Priya Shah", "phone": "+919825012345", "email": "priya@example.com" },
+  "paymentMode": "advance" }
+```
+`staffId` may be `"any"`; the server then picks a stylist for that start with `pickStylist`. `paymentMode` is `advance` | `full` | `at_salon` and must be allowed by the salon's settings.
+
+Server steps:
+1. Validate input; load salon (live), services (active, same salon), stylist (can do all services).
+2. Re-check the start with the slot engine (rules 1–9, docs/07 §2). Price and duration come from the database, **never from the client**.
+3. Create the booking (`held` for online pay, `booked` for pay at salon), with an `items` snapshot.
+4. **Claim the blocks**: insert `ceil(totalMin / 15)` timeblocks.
+   - Duplicate key (E11000) → the slot was just taken → delete the booking and **any blocks this request already inserted** (`deleteMany({ bookingId })`) → 409 `SLOT_TAKEN` with nearby starts.
+   - Why the cleanup: `insertMany` stops at the first duplicate but keeps the blocks inserted before it. Verified in Phase 4 Step 2: a 7-block claim that hit a taken 4th block left 3 blocks behind, which would block the stylist until the TTL removed them. Alternative: run step 3–4 in a transaction (Atlas free is a replica set, so transactions work). Decide in the build step; the cleanup is simpler, the transaction is stricter.
+5. Online pay → create the Razorpay order and a `payments` doc (`created`).
+6. Pay at salon → email confirmation + socket `booking.created` now.
+
+Responses:
+```json
+// 201 — online payment, hold started
+{ "booking": { "status": "held", "holdExpiresAt": "2026-12-14T15:12:10.000Z", "totalPaise": 161900,
+               "payment": { "mode": "advance", "paidPaise": 0, "dueAtSalonPaise": 161900 } },
+  "manageToken": "eyJiIjoi…",
+  "razorpay": { "keyId": "rzp_test_…", "orderId": "order_…", "amountPaise": 20000 } }
+
+// 201 — pay at salon, confirmed straight away
+{ "booking": { "status": "booked", "…": "…" }, "manageToken": "eyJiIjoi…" }
+
+// 409 — slot just taken
+{ "error": { "code": "SLOT_TAKEN", "message": "Just booked — here are nearby times",
+             "details": { "nearby": [ { "time": "10:45", "start": "…", "staffName": "Shreya" } ] } } }
+```
+The client stores nothing secret; `manageToken` is what the confirmation email links to, and C8/C9 use it right away.
+
+### 3.5 `POST /api/payments/razorpay/webhook`
+- Mounted **before** `express.json()` with `express.raw({ type: 'application/json' })`, because the signature is computed on the exact raw bytes.
+- `payment.captured`:
+  1. Find the `payments` doc by `razorpayOrderId`; set `razorpayPaymentId` (unique → a repeated webhook is ignored, returns 200).
+  2. Booking `held` and hold still valid → `booked`, blocks' `expiresAt` → visit end + 1 day, email + socket.
+  3. Booking `expired` (late UPI) → try to re-claim the same blocks: free → `booked`; taken → `payments.lateAfterHold = true`, booking stays `expired`, email with link to C8 · Paid after hold ended (endpoints 10, 11).
+- `payment.failed` → `payments.status = failed`; the hold keeps running (C8 · Payment failed).
+- Always answer 200 quickly once the signature is valid; Razorpay retries non-2xx responses.
+
+### 3.6 `GET /api/manage/:token`
+```json
+{ "booking": { "status": "held", "salon": { "name": "Glow Unisex Salon", "phone": "+917900000000" },
+               "staffName": "Shreya", "date": "Mon 15 Dec", "time": "10:30 am – 12:15 pm",
+               "items": [ { "name": "Haircut & blow dry", "pricePaise": 71900 } ],
+               "totalPaise": 161900, "payment": { "mode": "advance", "paidPaise": 0, "dueAtSalonPaise": 161900 },
+               "holdExpiresAt": "2026-12-14T15:12:10.000Z" },
+  "can": { "payAtSalon": true, "confirm": false, "cancel": false, "rebook": false, "refund": false },
+  "cancelCutoff": "2026-12-15T03:00:00.000Z" }
+```
+`can` is computed by the server, so the client only shows buttons that will work (one primary action, as in the wireframes).
+
+### 3.7 `GET /api/owner/today?date=2026-12-15`
+```json
+{ "date": "2026-12-15",
+  "stats": { "booked": 12, "inChair": 2, "waiting": 1, "toCheckOut": 1, "takenPaise": 845000 },
+  "staff": [
+    { "id": "…b81", "name": "Shreya", "breaks": [ { "start": "14:00", "end": "15:00" } ],
+      "bookings": [ { "id": "…", "time": "10:30", "end": "12:15", "customer": "Priya Shah",
+                      "service": "Haircut & blow dry + 1", "status": "booked",
+                      "payment": "₹200 paid · ₹1,419 to collect" } ] }
+  ] }
+```
+Only `booked` and later statuses; `held` / `expired` are never shown (docs/06 §4). Also the 30-second polling fallback when the socket is down.
+
+### 3.8 `PATCH /api/owner/bookings/:id/status`
+Body `{ "status": "waiting" | "in_chair" | "completed" | "no_show" }`. Allowed moves follow docs/06 §4; anything else → 409 `INVALID_STATUS`. Each change appends to `history` and emits `booking.updated`.
+
+### 3.9 `POST /api/owner/walk-ins`
+```json
+{ "serviceIds": ["…b90"], "staffId": "…b81", "start": "now", "customer": { "name": "Walk-in", "phone": "" } }
+```
+`start: "now"` = next 15-min mark (docs/07 §7) and status `in_chair`; a time string = `booked` later today. Same block claim as 3.4, so a walk-in can never clash with an online booking.
+
+## 4. Real-time events (Socket.io)
+Connect to the Render URL with the token from endpoint 18; the server joins the socket to room `salon:<salonId>`.
+
+| Event | Payload | When |
+|---|---|---|
+| `booking.created` | the O3 booking card object (3.7) | Online booking confirmed, pay-at-salon booking, walk-in |
+| `booking.updated` | `{ id, status, staffId, time, end }` | Status change, move, cancel |
+
+Customers never use sockets.
+
+## 5. Implementation order (Phase 4)
+1. ✅ Step 1–2: Express skeleton, slot engine, models, unique-index test.
+2. Public read: endpoints 1–4 (salon + availability) with seed data.
+3. `POST /api/bookings` + manage token + endpoint 6 (pay at salon first, no Razorpay yet).
+4. Owner auth (13–18), then owner setup (19–25), then daily work (26–31).
+5. Razorpay order + webhook (12) + hold flows (7, 10, 11) + jobs (32).
+6. Socket.io events, emails.
+
+Each step: integration tests with `mongodb-memory-server` and Node's built-in `fetch` against `createApp()` listening on a random port (no extra test library).
+
+## 6. Decisions in this step
+1. One `POST /api/bookings` for both online pay and pay at salon; `paymentMode` decides `held` vs `booked`.
+2. The server recalculates price, duration and slot validity; the client's numbers are never trusted.
+3. Bookings are confirmed only from the signed Razorpay webhook; the browser polls the manage endpoint.
+4. A failed block claim deletes its own partial blocks (or uses a transaction) — `insertMany` does not roll back.
+5. Customers act through a signed manage token; owners through httpOnly cookies scoped to their own salon.
+6. One error shape with stable `code`s; screens react to the code, not the message text.

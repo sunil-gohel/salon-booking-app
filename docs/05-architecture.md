@@ -123,7 +123,7 @@ sequenceDiagram
   participant DB as MongoDB
   participant RZ as Razorpay
   participant OW as Owner dashboard
-  U->>API: POST /api/holds (services, staff, start)
+  U->>API: POST /api/bookings (services, staff, start, paymentMode)
   API->>DB: insert 15-min blocks (unique index)
   alt block already taken
     DB-->>API: duplicate key
