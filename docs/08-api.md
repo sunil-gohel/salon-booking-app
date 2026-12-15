@@ -191,7 +191,7 @@ Server steps:
 3. Create the booking (`held` for online pay, `booked` for pay at salon), with an `items` snapshot.
 4. **Claim the blocks**: insert `ceil(totalMin / 15)` timeblocks.
    - Duplicate key (E11000) → the slot was just taken → delete the booking and **any blocks this request already inserted** (`deleteMany({ bookingId })`) → 409 `SLOT_TAKEN` with nearby starts.
-   - Why the cleanup: `insertMany` stops at the first duplicate but keeps the blocks inserted before it. Verified in Phase 4 Step 2: a 7-block claim that hit a taken 4th block left 3 blocks behind, which would block the stylist until the TTL removed them. Alternative: run step 3–4 in a transaction (Atlas free is a replica set, so transactions work). Decide in the build step; the cleanup is simpler, the transaction is stricter.
+   - Why the cleanup: `insertMany` stops at the first duplicate but keeps the blocks inserted before it. Verified in Phase 4 Step 2: a 7-block claim that hit a taken 4th block left 3 blocks behind, which would block the stylist until the TTL removed them. Alternative: run step 3–4 in a transaction (Atlas free is a replica set, so transactions work). **Decided (Step 3): cleanup** — `claimBlocks()` in `server/src/services/bookings.js`; covered by an integration test.
 5. Online pay → create the Razorpay order and a `payments` doc (`created`).
 6. Pay at salon → email confirmation + socket `booking.created` now.
 
@@ -267,8 +267,8 @@ Customers never use sockets.
 
 ## 5. Implementation order (Phase 4)
 1. ✅ Step 1–2: Express skeleton, slot engine, models, unique-index test.
-2. Public read: endpoints 1–4 (salon + availability) with seed data.
-3. `POST /api/bookings` + manage token + endpoint 6 (pay at salon first, no Razorpay yet).
+2. ✅ Public read: endpoints 1–4 (salon + availability) with seed data.
+3. ✅ `POST /api/bookings` + manage token + endpoint 6 (pay at salon first, no Razorpay yet). Online modes create a `held` booking with `razorpay: null` until step 5.
 4. Owner auth (13–18), then owner setup (19–25), then daily work (26–31).
 5. Razorpay order + webhook (12) + hold flows (7, 10, 11) + jobs (32).
 6. Socket.io events, emails.
@@ -279,6 +279,6 @@ Each step: integration tests with `mongodb-memory-server` and Node's built-in `f
 1. One `POST /api/bookings` for both online pay and pay at salon; `paymentMode` decides `held` vs `booked`.
 2. The server recalculates price, duration and slot validity; the client's numbers are never trusted.
 3. Bookings are confirmed only from the signed Razorpay webhook; the browser polls the manage endpoint.
-4. A failed block claim deletes its own partial blocks (or uses a transaction) — `insertMany` does not roll back.
+4. A failed block claim deletes its own partial blocks (chosen over a transaction in Step 3) — `insertMany` does not roll back.
 5. Customers act through a signed manage token; owners through httpOnly cookies scoped to their own salon.
 6. One error shape with stable `code`s; screens react to the code, not the message text.

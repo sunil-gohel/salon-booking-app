@@ -74,7 +74,8 @@ _Last updated: 2026-12-15_
 
 ## Next
 - Phase 2 (design) is closed for now: foundations, 17 components + 38 icons, all MVP wireframes, 4 key UI screens.
-- **Now: Phase 3 — build plan.** Step 1 architecture → `docs/05-architecture.md` ✅, step 2 DB schema → `docs/06-database-schema.md` ✅, step 3 slot engine → `docs/07-slot-engine.md` ✅. Then step 4 API + step 5 folder structure & weekly roadmap (can be done in Claude Code with the first code).
+- Phase 3 — build plan: 05 architecture ✅, 06 DB schema ✅, 07 slot engine ✅, 08 API ✅. Still open: step 5 folder structure & weekly roadmap (`docs/09`).
+- **Now: Phase 4 — build.** Step 1–2 ✅ (skeleton, slot engine, models). Step 3 ✅ in code: endpoints 2–6 (`server/src/routes/public.js`), demo seed (`npm run seed`), unit tests + API integration tests (`public.integration.test.js`). Integration tests run on the Mac only (Claude's sandbox can't download the MongoDB binary). Next: step 4 owner auth.
 - Optional: show O3 Today to 2–3 real salon owners and note their feedback in `docs/01-research.md`.
 
 ## Working notes

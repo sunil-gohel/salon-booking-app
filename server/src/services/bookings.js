@@ -1,0 +1,83 @@
+// Creating a booking and claiming its time blocks (docs/08 §3.4).
+import { Booking, TimeBlock, BLOCK_MS } from '../models/index.js'
+import { ApiError } from '../lib/errors.js'
+
+export const HOLD_MS = 10 * 60 * 1000 // fixed 10-minute hold (CLAUDE.md product rule)
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export class SlotTakenError extends Error {}
+
+/**
+ * Inserts one TimeBlock per 15 minutes of the visit. If any block is already
+ * taken (E11000), removes the blocks THIS booking managed to insert before the
+ * failure — insertMany stops at the first duplicate but does not roll back
+ * (bug found in Phase 4 Step 2) — and throws SlotTakenError.
+ */
+export async function claimBlocks(booking, blockExpiresAt) {
+  const count = Math.ceil((booking.end - booking.start) / BLOCK_MS)
+  const docs = Array.from({ length: count }, (_, i) => ({
+    staffId: booking.staffId,
+    start: new Date(booking.start.getTime() + i * BLOCK_MS),
+    bookingId: booking._id,
+    expiresAt: blockExpiresAt,
+  }))
+  try {
+    await TimeBlock.insertMany(docs, { ordered: true })
+  } catch (err) {
+    await TimeBlock.deleteMany({ bookingId: booking._id })
+    if (err?.code === 11000 || err?.writeErrors?.some?.((e) => e.code === 11000)) throw new SlotTakenError()
+    throw err
+  }
+}
+
+// Online payment → "held" for 10 min (blocks expire with the hold).
+// Pay at salon → "booked" right away (blocks expire a day after the visit, storage stays small).
+export async function createBooking({ salon, staffId, services, start, customer, paymentMode, now = new Date() }) {
+  const totalMin = services.reduce((t, s) => t + s.durationMin, 0)
+  const totalPaise = services.reduce((t, s) => t + s.pricePaise, 0)
+  const end = new Date(start.getTime() + totalMin * 60000)
+  const online = paymentMode !== 'at_salon'
+  const status = online ? 'held' : 'booked'
+  const holdExpiresAt = online ? new Date(now.getTime() + HOLD_MS) : undefined
+
+  const booking = await Booking.create({
+    salonId: salon._id,
+    staffId,
+    source: 'online',
+    customer,
+    items: services.map((s) => ({ serviceId: s._id, name: s.name, durationMin: s.durationMin, pricePaise: s.pricePaise })),
+    start,
+    end,
+    totalPaise,
+    payment: { mode: paymentMode, paidPaise: 0, dueAtSalonPaise: totalPaise },
+    status,
+    holdExpiresAt,
+    history: [{ status, at: now, by: 'customer' }],
+  })
+
+  try {
+    await claimBlocks(booking, online ? holdExpiresAt : new Date(end.getTime() + DAY_MS))
+  } catch (err) {
+    await Booking.deleteOne({ _id: booking._id })
+    throw err
+  }
+  return booking
+}
+
+// What the customer is allowed to see (C7–C10). No internal fields.
+export function publicBooking(b, staffName) {
+  return {
+    id: String(b._id),
+    status: b.status,
+    staffName,
+    customer: { name: b.customer.name },
+    items: b.items.map(({ name, durationMin, pricePaise }) => ({ name, durationMin, pricePaise })),
+    start: b.start,
+    end: b.end,
+    totalPaise: b.totalPaise,
+    payment: b.payment,
+    ...(b.holdExpiresAt && b.status === 'held' && { holdExpiresAt: b.holdExpiresAt }),
+  }
+}
+
+export const assertAllowed = (cond, code, message, status = 400) => { if (!cond) throw new ApiError(status, code, message) }
