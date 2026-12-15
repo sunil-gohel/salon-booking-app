@@ -1,6 +1,6 @@
 # Design System State (checkpoint)
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Figma
 - File: Salon Booking App (Drafts, free Starter plan)
@@ -55,6 +55,7 @@ _Last updated: 2026-12-14_
 - [x] IconButton — 5 variants (State=Default/Hover/Focus/Pressed/Disabled), 44×44 round, Icon instance swap (default chevron-left); aria-label required
 - [x] OptionCard — 10 variants (Selected=No/Yes × State=Default/Hover/Focus/Pressed/Disabled), props Title, Description, Show description; APG Radio group
 - [x] SummaryCard — 1 variant (Type=Booking), props Salon, When, Item 1/2 + prices, Total label, Total, Split, Show item 2, Show split; used in C7, later C9/C10
+- [x] NavItem — 4 variants (State=Default/Hover/Focus/Current), props Label, Icon (instance swap); owner sidebar, aria-current="page"
 - [x] StickyFooter — 2 variants (State=Default/Disabled), props Summary, Total; nested Button exposed; WCAG 2.4.11 note
 - Build notes: all spacing/radius bound to space/* and radius/* tokens; all text/background pairs ≥ 4.5:1 (lowest status/info on info-subtle 4.56); focus ring = absolute 2px border/focus rectangle, parent clipsContent off
 - Gotcha (Scripter): binding several variants' text to one TEXT property makes them all show the property default → keep variant-specific words out of shared properties (StatusPill has no Label prop for this reason)
@@ -69,7 +70,8 @@ _Last updated: 2026-12-14_
 - [x] C3 · Services (360) — section "UI · Customer · C3 Services (360)": header (back 44×44 + title + salon), Stepper Current=1, 2 category groups, ServiceCard ×6 (2 selected, 1 disabled with reason), StickyFooter "2 services · 1h 45m · ₹1,619". Notes: plum only for selection + main action, gold for highlights
 - [x] C5 · Date & time (360) — IconButton back + prev/next, Stepper Current=3, DateChip strip (Mon 15 selected, Wed 17 Full), "only times that fit 1h 45m" hint, TimeSlotChip groups Morning/Afternoon/Evening (2 Taken, 10:30 Selected, Show stylist off), StickyFooter "Mon 15 Dec · 10:30 am – 12:15 pm · ₹1,619". C3 back button swapped to IconButton
 - [x] C7 · Confirm & pay (360, full scroll 1304px, fold line at 800) — IconButton, Stepper Current=4, Banner Info hold timer, SummaryCard, Input ×3 (name, mobile, email optional), OptionCard ×3 (advance selected / full / pay at salon), cancellation rule + Razorpay note, StickyFooter "Advance now · ₹200" with Button "Pay ₹200"
-- [ ] O3 · Today — StatCard strip + BookingCard + Toast (360 + 1440)
+- [x] O3 · Today (360 + 1440) — section "UI · Owner · O3 Today (360 + 1440)". Mobile: title + bell IconButton + full-width "Add walk-in" Button, 2×2 StatCards, BookingCards grouped Now / Later today, Toast new booking. Desktop: NavItem sidebar (Today current), title + New booking / Add walk-in Buttons, 5 StatCards, one column per stylist (Shreya, Ravi, Neha) with BookingCards + dashed break block, Toast bottom-right
+- [ ] Next UI (optional): C9 Confirmed, C10 Manage booking, O4 Booking drawer — or move to Phase 3 (architecture, schema, API)
 - [x] All MVP wireframes done (20 screens/states). Deferred to v2 (optional customer account): C11 My bookings, C12 Customer login
 
 ## Working notes
