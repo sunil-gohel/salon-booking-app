@@ -59,7 +59,7 @@ A day has at most ~50 blocks, so this loop is tiny. No clever data structures ne
 
 ## 4. Worked example
 
-Shreya, **Monday 15 Dec**, Haircut & blow dry (45) + Hair spa (60) = **105 min → 7 blocks**. Now = 08:00.
+Shreya, **Monday 14 Dec**, Haircut & blow dry (45) + Hair spa (60) = **105 min → 7 blocks**. Now = 08:00.
 
 | Input | Value |
 |---|---|
@@ -90,7 +90,7 @@ Checking starts (need 7 free blocks in a row):
 | 18:15 | 20:00 | ✓ | ends exactly at closing for Shreya |
 | 18:30 | 20:15 | ✗ | past her working hours |
 
-Valid starts: **10:30 … 12:15** (8 starts, Morning/Afternoon) and **16:30 … 18:15** (8 starts, Afternoon/Evening) → **16 free starts**. The DateChip for Mon 15 shows "16 free".
+Valid starts: **10:30 … 12:15** (8 starts, Morning/Afternoon) and **16:30 … 18:15** (8 starts, Afternoon/Evening) → **16 free starts**. The DateChip for Mon 14 shows "16 free".
 
 ## 5. "Any stylist"
 
