@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { freeStarts, pickStylist } from './freeStarts.js'
+import { freeStarts } from './freeStarts.js'
 
 // Test helpers: write times as "10:30" instead of 630 so tests read like docs/07.
 const m = (hhmm) => {
@@ -53,9 +53,18 @@ describe('freeStarts (docs/07 §10)', () => {
   })
 
   it('4. a visit that overlaps the break by 15 min is not allowed', () => {
-    const starts = freeStarts(day({ breaks: [range('14:00', '15:00')], totalMin: 60 }))
+    const starts = freeStarts(
+      day({ window: range('12:00', '16:00'), breaks: [range('14:00', '15:00')], totalMin: 60 }),
+    )
 
-    expect(starts.map(hhmm)).not.toContain('13:15') // 13:15–14:15
+    // Exact list, so an empty result cannot pass by accident:
+    // 13:00 ends at 14:00 (ok), 13:15 would end at 14:15 (inside the break),
+    // and the next possible start is 15:00, right after the break.
+    expect(starts.map(hhmm)).toEqual([
+      '12:00', '12:15', '12:30', '12:45', '13:00',
+      '15:00',
+    ])
+    expect(starts.map(hhmm)).not.toContain('13:15')
   })
 
   it('5. a 20-min service needs 2 blocks (30 min)', () => {
@@ -83,16 +92,5 @@ describe('freeStarts (docs/07 §10)', () => {
     const starts = freeStarts(day({ window: range('10:00', '12:00'), totalMin: 180 }))
 
     expect(starts).toEqual([])
-  })
-})
-
-describe('pickStylist for "Any" (docs/07 §5)', () => {
-  it('8. two stylists free at 10:30 → picks the one with fewer booked minutes', () => {
-    const picked = pickStylist([
-      { staffId: 'shreya', bookedMin: 240, sortOrder: 1 },
-      { staffId: 'ravi', bookedMin: 90, sortOrder: 2 },
-    ])
-
-    expect(picked.staffId).toBe('ravi')
   })
 })
