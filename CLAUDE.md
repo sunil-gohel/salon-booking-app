@@ -63,8 +63,8 @@ salon-booking-app/
 - Never commit secrets. Use `.env` (git-ignored) + `.env.example`.
 
 ## Accounts & environments (no secrets here)
-- MongoDB Atlas: project **salon-booking**, cluster **salon-booking** (free tier, AWS Mumbai ap-south-1). Databases: `salon-dev` (local), later `salon-prod`. DB user: `sunilgohel662_db_user`.
-- Network Access currently allows only Sunil's home IP; deploy step must add Render access (0.0.0.0/0 + strong password).
+- MongoDB Atlas: project **salon-booking**, cluster **salon-booking** (free tier, AWS Mumbai ap-south-1). Databases: `salon-dev` (local), later `salon-prod`. DB user and password: only in `server/.env`.
+- Network Access currently allows only Sunil's home IP. **Before deploy:** create a new DB user with a neutral name and a 24+ char random password, update `server/.env` + Render env, delete the old user (its name was once committed), then add 0.0.0.0/0 for Render.
 - `server/.env` exists locally (git-ignored) with MONGODB_URI and generated JWT / link / jobs secrets. Razorpay and Resend keys are still empty.
 
 ## Current phase
