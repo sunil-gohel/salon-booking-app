@@ -62,6 +62,11 @@ salon-booking-app/
 - WhatsApp Business API is **not free** → MVP uses email + in-app; WhatsApp only via free `wa.me` click-to-chat links.
 - Never commit secrets. Use `.env` (git-ignored) + `.env.example`.
 
+## Accounts & environments (no secrets here)
+- MongoDB Atlas: project **salon-booking**, cluster **salon-booking** (free tier, AWS Mumbai ap-south-1). Databases: `salon-dev` (local), later `salon-prod`. DB user: `sunilgohel662_db_user`.
+- Network Access currently allows only Sunil's home IP; deploy step must add Render access (0.0.0.0/0 + strong password).
+- `server/.env` exists locally (git-ignored) with MONGODB_URI and generated JWT / link / jobs secrets. Razorpay and Resend keys are still empty.
+
 ## Current phase
 - [x] Phase 1 — UX discovery: research, problem, personas, flows, MVP scope (see docs)
 - [x] Phase 2 — Screen inventory, design system (17 components + 38 icons), all MVP wireframes, 4 key UI screens (Figma) — see `docs/design-system-state.md`
