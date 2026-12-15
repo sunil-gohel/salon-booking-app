@@ -92,6 +92,7 @@ Hold time is a constant in code (10 min), not a setting, so the backend stays si
 | breaks | `[{ day: 0–6, start: "14:00", end: "15:00" }]` | Grey break block (O3), slot engine |
 | leaves | `[{ date: "YYYY-MM-DD", reason: String }]` | Leave chip (O8); whole day blocked |
 | isActive | Boolean, default true | Stylist left → hide, keep history |
+| sortOrder | Number, default 0 | Order in C4 / O3 columns; last tie-break for "Any stylist" (docs/07 §5). Added in Phase 4 Step 2 |
 
 Why `serviceIds` lives on staff, not on services: the owner edits skills per person in O8, and the slot engine starts from "which stylists can do all selected services?".
 

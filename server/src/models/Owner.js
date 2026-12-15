@@ -1,0 +1,18 @@
+import mongoose from 'mongoose'
+
+// A salon owner's login (docs/06 §3.1). Used by O1.
+const ownerSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true }, // bcrypt hash, never the password
+    phone: String,
+    salonId: { type: mongoose.Schema.Types.ObjectId, ref: 'Salon' },
+    tokenVersion: { type: Number, default: 0 }, // bump = log out every device
+    failedLogins: { type: Number, default: 0 },
+    lockedUntil: Date, // "After 5 tries, wait 10 minutes"
+  },
+  { timestamps: true },
+)
+
+export const Owner = mongoose.model('Owner', ownerSchema)

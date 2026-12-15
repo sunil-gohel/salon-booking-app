@@ -5,16 +5,18 @@
   "main": "src/index.js",
   "scripts": {
     "test": "vitest run",
-    "dev": "node --watch src/index.js",
-    "start": "node src/index.js",
+    "dev": "node --env-file-if-exists=.env --watch src/index.js",
+    "start": "node --env-file-if-exists=.env src/index.js",
     "test:watch": "vitest"
   },
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "mongoose": "^9.13.5"
   },
   "devDependencies": {
+    "mongodb-memory-server": "^12.0.0",
     "vitest": "^5.1.2"
   }
 }
