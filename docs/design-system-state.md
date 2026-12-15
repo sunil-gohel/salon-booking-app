@@ -74,7 +74,7 @@ _Last updated: 2026-12-15_
 
 ## Next
 - Phase 2 (design) is closed for now: foundations, 17 components + 38 icons, all MVP wireframes, 4 key UI screens.
-- **Now: Phase 3 — build plan.** Step 1 architecture → `docs/05-architecture.md` ✅, step 2 DB schema → `docs/06-database-schema.md` ✅. Then 3 slot engine, 4 API, 5 folder structure + weekly roadmap.
+- **Now: Phase 3 — build plan.** Step 1 architecture → `docs/05-architecture.md` ✅, step 2 DB schema → `docs/06-database-schema.md` ✅, step 3 slot engine → `docs/07-slot-engine.md` ✅. Then 3 slot engine, 4 API, 5 folder structure + weekly roadmap.
 - Optional: show O3 Today to 2–3 real salon owners and note their feedback in `docs/01-research.md`.
 
 ## Working notes
