@@ -299,7 +299,7 @@ Customers never use sockets.
 1. ✅ Step 1–2: Express skeleton, slot engine, models, unique-index test.
 2. ✅ Public read: endpoints 1–4 (salon + availability) with seed data.
 3. ✅ `POST /api/bookings` + manage token + endpoint 6 (pay at salon first, no Razorpay yet). Online modes create a `held` booking with `razorpay: null` until step 5.
-4. Owner auth (13–18) ✅, then owner setup (19–25) ✅, then daily work (26–31).
+4. Owner auth (13–18) ✅, then owner setup (19–25) ✅, then daily work (26–31) ✅.
 5. Razorpay order + webhook (12) + hold flows (7, 10, 11) + jobs (32).
 6. Socket.io events, emails.
 
