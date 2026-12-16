@@ -17,7 +17,10 @@ const paymentSchema = new mongoose.Schema(
       default: 'created',
     },
     refundId: String,
+    // pending = asked Razorpay, processed = refund.processed webhook, failed = the API call failed (retry later)
+    refundStatus: { type: String, enum: ['pending', 'processed', 'failed'] },
     lateAfterHold: { type: Boolean, default: false }, // C8 · Paid after hold ended
+    amountMismatch: { type: Boolean, default: false }, // captured amount ≠ order amount: a human must look
   },
   { timestamps: true },
 )

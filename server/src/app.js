@@ -6,6 +6,7 @@ import { authRouter } from './routes/auth.js'
 import { ownerRouter } from './routes/owner.js'
 import { jobsRouter } from './routes/jobs.js'
 import { manageRouter } from './routes/manage.js'
+import { webhookRouter } from './routes/webhook.js'
 import { errorHandler, notFound } from './lib/errors.js'
 import { createRazorpay } from './services/razorpay.js'
 
@@ -16,6 +17,8 @@ export function createApp(options = {}) {
   const app = express()
   app.locals.razorpay = options.razorpay ?? createRazorpay()
   app.set('trust proxy', 1) // Render/Vercel sit in front: req.ip = the real visitor for rate limits
+  // Before express.json(): the webhook needs the raw bytes to check the signature.
+  app.use('/api/payments/razorpay/webhook', webhookRouter())
   app.use(express.json({ limit: '20kb' }))
   app.use(cookieParser())
 
