@@ -73,6 +73,23 @@ describe('GET /owner/salon', () => {
     expect(r.body.salon.settings).toMatchObject({ cancellationHours: 2, bookingWindowDays: 14, payAtSalonAllowed: true })
     expect(r.body.bookingLink).toBe('http://localhost:5173/s/glow-studio')
   })
+
+  it('setupGaps uses the same checks as go-live, also for a live salon ([] when all is set)', async () => {
+    const a = await newOwner()
+    expect((await a.get('/owner/salon')).body.setupGaps).toEqual(['openingHours', 'services', 'staff'])
+
+    await a.patch('/owner/salon', { openingHours: monToSat })
+    const cut = await a.post('/owner/services', haircut)
+    await a.post('/owner/staff', { name: 'Shreya', serviceIds: [cut.body.service.id], weeklyHours: weekdays() })
+    expect((await a.post('/owner/salon/go-live')).status).toBe(200)
+    expect((await a.get('/owner/salon')).body.setupGaps).toEqual([])
+
+    // Live salon, then the only service is hidden: the gap shows up again (O9 can warn).
+    await a.patch(`/owner/services/${cut.body.service.id}`, { isActive: false })
+    const after = await a.get('/owner/salon')
+    expect(after.body.salon.isLive).toBe(true)
+    expect(after.body.setupGaps).toEqual(['services', 'staff'])
+  })
 })
 
 describe('PATCH /owner/salon', () => {
@@ -274,6 +291,26 @@ describe('POST /owner/salon/go-live', () => {
     expect(live.body.salon.isLive).toBe(true)
 
     expect((await request('GET', '/salons/glow-studio')).status).toBe(200)
+  })
+
+  it('a stylist whose working days never meet an open day is not ready', async () => {
+    const a = await newOwner()
+    await a.patch('/owner/salon', { openingHours: [{ day: 0, open: '10:00', close: '20:00' }] }) // Sunday only
+    const cut = await a.post('/owner/services', haircut)
+    await a.post('/owner/staff', { name: 'Shreya', serviceIds: [cut.body.service.id], weeklyHours: [{ day: 1, start: '10:00', end: '19:00' }] }) // Monday only
+
+    const r = await a.post('/owner/salon/go-live')
+    expect(r.status).toBe(409)
+    expect(r.body.error.details.missing).toEqual(['staff'])
+  })
+
+  it('same day but no overlapping hours is not ready either', async () => {
+    const a = await newOwner()
+    await a.patch('/owner/salon', { openingHours: [{ day: 1, open: '10:00', close: '14:00' }] })
+    const cut = await a.post('/owner/services', haircut)
+    await a.post('/owner/staff', { name: 'Shreya', serviceIds: [cut.body.service.id], weeklyHours: [{ day: 1, start: '14:00', end: '20:00' }] })
+
+    expect((await a.post('/owner/salon/go-live')).body.error.details.missing).toEqual(['staff'])
   })
 
   it('a hidden service does not count', async () => {

@@ -101,7 +101,7 @@ There is deliberately **no** "verify payment" endpoint called by the browser: th
 |---|---|---|---|
 | 19 | `GET /api/owner/salon` | O2, O9, O10 | Full salon incl. settings and booking link |
 | 20 | `PATCH /api/owner/salon` | O2, O9 | Update details, hours, closed dates, settings |
-| 21 | `POST /api/owner/salon/go-live` | O2 last step | Needs ≥ 1 open day, ≥ 1 active service, ≥ 1 active stylist with hours who can do an active service → `isLive: true`, else 409 `SETUP_INCOMPLETE` |
+| 21 | `POST /api/owner/salon/go-live` | O2 last step | Needs ≥ 1 open day, ≥ 1 active service, ≥ 1 ready stylist (active, can do an active service, and on at least one weekday works while the salon is open with overlapping hours) → `isLive: true`, else 409 `SETUP_INCOMPLETE` |
 | 22 | `GET /api/owner/services` · `POST /api/owner/services` | O2, O7 | List (incl. hidden) · add |
 | 23 | `PATCH /api/owner/services/:id` | O7 | Edit, reorder, toggle `isActive` (no hard delete) |
 | 24 | `GET /api/owner/staff` · `POST /api/owner/staff` | O2, O8 | List · add |
@@ -109,6 +109,7 @@ There is deliberately **no** "verify payment" endpoint called by the browser: th
 
 Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
 - `bookingLink` = `CLIENT_URL` (trailing `/` removed) + `/s/:slug`.
+- `GET /owner/salon` also returns `setupGaps` from the same function as go-live (`services/setup.js`), for live salons too, so O9 can warn when a change broke booking. `[]` = all set.
 - `PATCH /owner/salon` changes only `name, phone, address.{line,area,city}, openingHours, closedDates, photos, settings`. `slug` and `isLive` in the body are ignored: the slug is in shared links and printed QR posters; `isLive` changes only through go-live.
 - `settings` (and `address`) are merged key by key, so O9 sends only the toggle that changed.
 - Opening hours: one entry per day, `open < close`; a closed day may come without times and is stored as 10:00–20:00 (re-opening is one tap). `closedDates` are de-duplicated and sorted. Advance on → `amountPaise > 0`.

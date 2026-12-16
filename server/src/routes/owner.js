@@ -9,6 +9,7 @@ import { requireOwner } from '../lib/auth.js'
 import {
   cleanDates, cleanOpeningHours, cleanPhotos, cleanService, cleanStaff, isObject, mergeSettings,
 } from '../lib/ownerInput.js'
+import { setupGaps } from '../services/setup.js'
 
 const invalid = (bad) => badRequest('Please check the highlighted fields', bad)
 const bodyOf = (req) => (isObject(req.body) ? req.body : {})
@@ -71,9 +72,10 @@ export function ownerRouter() {
   router.use(requireOwner)
 
   // 19. Full salon for O2, O9, O10
+  // setupGaps is sent for live salons too: O9 warns if a change broke booking.
   router.get('/salon', async (req, res) => {
     const salon = await ownSalon(req)
-    res.json({ salon: salonView(salon), bookingLink: bookingLink(salon.slug) })
+    res.json({ salon: salonView(salon), bookingLink: bookingLink(salon.slug), setupGaps: await setupGaps(salon) })
   })
 
   // 20. Update details, hours, closed dates, settings. slug and isLive are ignored:
@@ -119,19 +121,7 @@ export function ownerRouter() {
   // 21. Go live (O2 last step): the booking link only works once a customer could really book.
   router.post('/salon/go-live', async (req, res) => {
     const salon = await ownSalon(req)
-    const missing = []
-
-    if (!salon.openingHours.some((h) => !h.closed)) missing.push('openingHours')
-
-    const activeServices = await Service.find({ salonId: salon._id, isActive: true }, { _id: 1 }).lean()
-    const activeIds = new Set(activeServices.map((s) => String(s._id)))
-    if (!activeIds.size) missing.push('services')
-
-    // A stylist counts only if they have hours AND can do at least one shown service.
-    const staff = await Staff.find({ salonId: salon._id, isActive: true }, { weeklyHours: 1, serviceIds: 1 }).lean()
-    const canTakeBookings = staff.some((s) => s.weeklyHours.length > 0 && s.serviceIds.some((id) => activeIds.has(String(id))))
-    if (!canTakeBookings) missing.push('staff')
-
+    const missing = await setupGaps(salon)
     if (missing.length) {
       throw new ApiError(409, 'SETUP_INCOMPLETE', 'A few things are missing before customers can book', { missing })
     }
