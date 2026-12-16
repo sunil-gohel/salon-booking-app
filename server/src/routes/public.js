@@ -1,13 +1,12 @@
-// Public customer endpoints (docs/08 §2.1, §3.1–§3.4, §3.6). No login.
+// Public customer endpoints (docs/08 §2.1, §3.1–§3.4). No login. Manage link: routes/manage.js.
 import { Router } from 'express'
-import mongoose from 'mongoose'
-import { Booking, Salon, Service, Staff } from '../models/index.js'
-import { ApiError, badRequest, notFound } from '../lib/errors.js'
+import { Booking, Service } from '../models/index.js'
+import { ApiError, badRequest } from '../lib/errors.js'
 import { addDays, dayLabel, toClock, toMinutes, utcToZoned, zonedToUtc } from '../lib/time.js'
 import { dayAvailability, groupOf, nearbySlots, salonClosed } from '../slots/availability.js'
 import { loadLiveSalon, loadServices, loadStaff, loadTaken } from '../services/availabilityData.js'
 import { createBooking, publicBooking, SlotTakenError, HOLD_MS } from '../services/bookings.js'
-import { createManageToken, readManageToken } from '../lib/manageToken.js'
+import { createManageToken } from '../lib/manageToken.js'
 
 export const publicRouter = Router()
 
@@ -154,21 +153,5 @@ publicRouter.post('/bookings', async (req, res) => {
     // Razorpay order comes in Phase 4 Step 5; until then online bookings stay "held" for HOLD_MS.
     razorpay: null,
     holdMinutes: booking.status === 'held' ? HOLD_MS / 60000 : undefined,
-  })
-})
-
-// 6. GET /api/manage/:token — C9 Confirmed, C10 Manage booking
-publicRouter.get('/manage/:token', async (req, res) => {
-  const t = readManageToken(req.params.token)
-  if (!t || !mongoose.isValidObjectId(t.bookingId)) throw notFound('This booking link is not valid')
-  const booking = await Booking.findById(t.bookingId).lean()
-  if (!booking || booking.manageTokenVersion !== t.version) throw notFound('This booking link is not valid')
-  const [staff, salon] = await Promise.all([
-    Staff.findById(booking.staffId, { name: 1 }).lean(),
-    Salon.findById(booking.salonId, { name: 1, slug: 1, phone: 1, address: 1, settings: 1 }).lean(),
-  ])
-  res.json({
-    booking: publicBooking(booking, staff?.name),
-    salon: { name: salon.name, slug: salon.slug, phone: salon.phone, address: salon.address, cancellationHours: salon.settings.cancellationHours },
   })
 })

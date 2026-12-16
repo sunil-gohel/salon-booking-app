@@ -5,6 +5,7 @@ import { publicRouter } from './routes/public.js'
 import { authRouter } from './routes/auth.js'
 import { ownerRouter } from './routes/owner.js'
 import { jobsRouter } from './routes/jobs.js'
+import { manageRouter } from './routes/manage.js'
 import { errorHandler, notFound } from './lib/errors.js'
 
 // Builds the Express app without starting it, so tests can import it
@@ -22,6 +23,7 @@ export function createApp(options = {}) {
 
   app.use('/api/auth', authRouter(options))
   app.use('/api/owner', ownerRouter())
+  app.use('/api/manage', manageRouter())
   app.use('/api', publicRouter)
 
   // Jobs live outside /api: cron-job.org calls the Render URL directly (docs/08 §2.7).
