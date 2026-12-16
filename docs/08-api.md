@@ -204,6 +204,7 @@ Server steps:
 2. Re-check the start with the slot engine (rules 1–9, docs/07 §2). Price and duration come from the database, **never from the client**.
 3. Create the booking (`held` for online pay, `booked` for pay at salon), with an `items` snapshot.
 4. **Claim the blocks**: insert `ceil(totalMin / 15)` timeblocks.
+   - First, leftover blocks of an **ended** hold on exactly these starts are deleted (`expiresAt <= now`). MongoDB's TTL cleaner runs about once a minute, so without this the unique index would refuse, for up to ~1 min, a time the slot engine already shows as free. A running hold is never touched, and the held booking's status is not changed here (the release-holds job sets `expired`).
    - Duplicate key (E11000) → the slot was just taken → delete the booking and **any blocks this request already inserted** (`deleteMany({ bookingId })`) → 409 `SLOT_TAKEN` with nearby starts.
    - Why the cleanup: `insertMany` stops at the first duplicate but keeps the blocks inserted before it. Verified in Phase 4 Step 2: a 7-block claim that hit a taken 4th block left 3 blocks behind, which would block the stylist until the TTL removed them. Alternative: run step 3–4 in a transaction (Atlas free is a replica set, so transactions work). **Decided (Step 3): cleanup** — `claimBlocks()` in `server/src/services/bookings.js`; covered by an integration test.
 5. Online pay → create the Razorpay order and a `payments` doc (`created`).

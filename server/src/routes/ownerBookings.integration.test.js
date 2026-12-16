@@ -6,7 +6,7 @@ import { Booking, Staff, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { signAccess } from '../lib/auth.js'
 import { zonedToUtc } from '../lib/time.js'
-import { createBooking } from '../services/bookings.js'
+import { SlotTakenError, claimBlocks, createBooking } from '../services/bookings.js'
 
 // Owner daily work, endpoints 26–31 (docs/08 §2.6). Real app + in-memory MongoDB.
 // Only Date is faked (vi.setSystemTime), so "now" is fixed and time-based tests never flake,
@@ -441,5 +441,61 @@ describe('another salon', () => {
     expect((await b.get('/owner/bookings')).body.total).toBe(0)
     expect((await b.get('/owner/today')).body.staff.flatMap((s) => s.bookings)).toEqual([])
     expect((await Booking.findById(id)).status).toBe('booked')
+  })
+})
+
+// A hold ended, but MongoDB's TTL cleaner (runs about once a minute) has not deleted its
+// blocks yet. The engine already treats them as free (docs/07 rule 7); claimBlocks must too.
+describe('expired hold blocks still in the database', () => {
+  const leftover = (time, expiresAt) => TimeBlock.create({
+    staffId: demo.staff.shreya._id, start: at(time), bookingId: new mongoose.Types.ObjectId(), expiresAt,
+  })
+  const oneMinuteAgo = () => new Date(Date.now() - 60_000)
+  const inFiveMinutes = () => new Date(Date.now() + 5 * 60_000)
+  const walkInNow = () => owner().post('/owner/walk-ins', {
+    serviceIds: [String(demo.services.haircut._id)], staffId: String(demo.staff.shreya._id), start: 'now',
+  })
+
+  it('1. an online booking over an expired leftover block succeeds and takes its place', async () => {
+    await leftover('11:15', oneMinuteAgo())
+
+    const r = await onlineBooking('11:00') // Shreya 11:00–11:45 needs 11:15
+    expect(r.status).toBe(201)
+    const at1115 = await TimeBlock.find({ staffId: demo.staff.shreya._id, start: at('11:15') }).lean()
+    expect(at1115.map((b) => String(b.bookingId))).toEqual([r.body.booking.id])
+  })
+
+  it('2. a hold that is still running keeps its blocks: 409', async () => {
+    const live = await leftover('11:15', inFiveMinutes())
+
+    const r = await onlineBooking('11:00')
+    expect(r.status).toBe(409)
+    expect(r.body.error.code).toBe('SLOT_TAKEN')
+    expect(await TimeBlock.exists({ _id: live._id })).not.toBeNull()
+  })
+
+  // Through the API the slot engine already refuses a running hold (test 2), so claimBlocks
+  // is called directly here: this is the race where a hold appears after the engine check.
+  it('2b. claimBlocks itself never removes a running hold, only expired leftovers', async () => {
+    const live = await leftover('11:15', inFiveMinutes())
+    const stale = await leftover('11:30', oneMinuteAgo())
+    const visit = { _id: new mongoose.Types.ObjectId(), staffId: demo.staff.shreya._id, start: at('11:00'), end: at('11:45') }
+
+    await expect(claimBlocks(visit, inFiveMinutes(), new Date())).rejects.toBeInstanceOf(SlotTakenError)
+    expect(await TimeBlock.exists({ _id: live._id })).not.toBeNull() // running hold untouched
+    expect(await TimeBlock.exists({ _id: stale._id })).toBeNull() // expired leftover cleared
+    expect(await TimeBlock.countDocuments({ bookingId: visit._id })).toBe(0) // no partial claim left
+  })
+
+  it('3. walk-ins behave the same: expired leftover → 201, running hold → 409', async () => {
+    await leftover('10:30', oneMinuteAgo()) // walk-in "now" = 10:15–11:00 needs 10:30
+    expect((await walkInNow()).status).toBe(201)
+
+    await Booking.deleteMany({})
+    await TimeBlock.deleteMany({})
+    await leftover('10:30', inFiveMinutes())
+    const r = await walkInNow()
+    expect(r.status).toBe(409)
+    expect(r.body.error.code).toBe('SLOT_TAKEN')
   })
 })

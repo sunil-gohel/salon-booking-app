@@ -288,7 +288,7 @@ export function registerBookingRoutes(router) {
       }
     }
     try {
-      await claimBlocks({ _id: booking._id, staffId: staff._id, start, end }, confirmedBlockExpiry(end))
+      await claimBlocks({ _id: booking._id, staffId: staff._id, start, end }, confirmedBlockExpiry(end), now)
     } catch (err) {
       await restoreOld()
       if (err instanceof SlotTakenError) throw slotTaken(salon, staffList, local.date, (await check()).slots, local.minutes)

@@ -12,8 +12,15 @@ export class SlotTakenError extends Error {}
  * taken (E11000), removes the blocks THIS booking managed to insert before the
  * failure — insertMany stops at the first duplicate but does not roll back
  * (bug found in Phase 4 Step 2) — and throws SlotTakenError.
+ *
+ * First it deletes leftover blocks of an ended hold on exactly these starts:
+ * MongoDB's TTL cleaner runs about once a minute, so for up to ~1 min the
+ * unique index would refuse a time the slot engine already shows as free.
+ * Only blocks with expiresAt <= now go; a hold that is still running is never
+ * touched. The held booking's status is left alone (the release-holds job
+ * turns it into "expired" in Step 5).
  */
-export async function claimBlocks(booking, blockExpiresAt) {
+export async function claimBlocks(booking, blockExpiresAt, now = new Date()) {
   const count = Math.ceil((booking.end - booking.start) / BLOCK_MS)
   const docs = Array.from({ length: count }, (_, i) => ({
     staffId: booking.staffId,
@@ -21,6 +28,11 @@ export async function claimBlocks(booking, blockExpiresAt) {
     bookingId: booking._id,
     expiresAt: blockExpiresAt,
   }))
+  await TimeBlock.deleteMany({
+    staffId: booking.staffId,
+    start: { $in: docs.map((d) => d.start) },
+    expiresAt: { $lte: now },
+  })
   try {
     await TimeBlock.insertMany(docs, { ordered: true })
   } catch (err) {
@@ -63,7 +75,7 @@ export async function createBooking({
   })
 
   try {
-    await claimBlocks(booking, holdExpiresAt ?? confirmedBlockExpiry(end))
+    await claimBlocks(booking, holdExpiresAt ?? confirmedBlockExpiry(end), now)
   } catch (err) {
     await Booking.deleteOne({ _id: booking._id })
     throw err
