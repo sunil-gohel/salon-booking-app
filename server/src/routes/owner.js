@@ -3,9 +3,11 @@
 // req.owner.salonId from that token. A salonId sent by the client is never used.
 import { Router } from 'express'
 import mongoose from 'mongoose'
-import { Salon, Service, Staff } from '../models/index.js'
-import { ApiError, badRequest, notFound } from '../lib/errors.js'
+import { Service, Staff } from '../models/index.js'
+import { ApiError, badRequest } from '../lib/errors.js'
 import { requireOwner } from '../lib/auth.js'
+import { ownDoc, ownSalon } from '../lib/ownerScope.js'
+import { registerBookingRoutes } from './ownerBookings.js'
 import {
   cleanDates, cleanOpeningHours, cleanPhotos, cleanService, cleanStaff, isObject, mergeSettings,
 } from '../lib/ownerInput.js'
@@ -35,21 +37,6 @@ const staffView = (s) => ({
 
 // "http://localhost:5173/" + "/s/glow-studio" without a double slash.
 const bookingLink = (slug) => `${(process.env.CLIENT_URL ?? '').replace(/\/+$/, '')}/s/${slug}`
-
-async function ownSalon(req) {
-  const salon = await Salon.findById(req.owner.salonId)
-  if (!salon) throw notFound('Salon not found')
-  return salon
-}
-
-// Finds a service/staff document of THIS salon. Another salon's id, or an id that
-// is not an ObjectId at all, gets the same 404, so ids cannot be probed.
-async function ownDoc(Model, req, label) {
-  const { id } = req.params
-  const doc = mongoose.isValidObjectId(id) ? await Model.findOne({ _id: id, salonId: req.owner.salonId }) : null
-  if (!doc) throw notFound(`${label} not found`)
-  return doc
-}
 
 // New items go to the end of the owner's list.
 async function nextSortOrder(Model, salonId) {
@@ -191,6 +178,9 @@ export function ownerRouter() {
     await staff.save()
     res.json({ staff: staffView(staff) })
   })
+
+  // 26–31. Daily work: Today, bookings, status, move, cancel, walk-ins
+  registerBookingRoutes(router)
 
   return router
 }

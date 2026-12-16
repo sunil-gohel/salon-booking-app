@@ -30,20 +30,27 @@ export async function claimBlocks(booking, blockExpiresAt) {
   }
 }
 
+// Confirmed visits keep their blocks until a day after the end (then TTL cleans up).
+export const confirmedBlockExpiry = (end) => new Date(end.getTime() + DAY_MS)
+
 // Online payment → "held" for 10 min (blocks expire with the hold).
 // Pay at salon → "booked" right away (blocks expire a day after the visit, storage stays small).
-export async function createBooking({ salon, staffId, services, start, customer, paymentMode, now = new Date() }) {
+// Walk-ins (O5) pass source 'walk_in', their own status ('in_chair' for "now") and by 'salon'.
+export async function createBooking({
+  salon, staffId, services, start, customer, paymentMode, now = new Date(),
+  source = 'online', status: wantedStatus, by = 'customer',
+}) {
   const totalMin = services.reduce((t, s) => t + s.durationMin, 0)
   const totalPaise = services.reduce((t, s) => t + s.pricePaise, 0)
   const end = new Date(start.getTime() + totalMin * 60000)
   const online = paymentMode !== 'at_salon'
-  const status = online ? 'held' : 'booked'
-  const holdExpiresAt = online ? new Date(now.getTime() + HOLD_MS) : undefined
+  const status = wantedStatus ?? (online ? 'held' : 'booked')
+  const holdExpiresAt = status === 'held' ? new Date(now.getTime() + HOLD_MS) : undefined
 
   const booking = await Booking.create({
     salonId: salon._id,
     staffId,
-    source: 'online',
+    source,
     customer,
     items: services.map((s) => ({ serviceId: s._id, name: s.name, durationMin: s.durationMin, pricePaise: s.pricePaise })),
     start,
@@ -52,16 +59,24 @@ export async function createBooking({ salon, staffId, services, start, customer,
     payment: { mode: paymentMode, paidPaise: 0, dueAtSalonPaise: totalPaise },
     status,
     holdExpiresAt,
-    history: [{ status, at: now, by: 'customer' }],
+    history: [{ status, at: now, by }],
   })
 
   try {
-    await claimBlocks(booking, online ? holdExpiresAt : new Date(end.getTime() + DAY_MS))
+    await claimBlocks(booking, holdExpiresAt ?? confirmedBlockExpiry(end))
   } catch (err) {
     await Booking.deleteOne({ _id: booking._id })
     throw err
   }
   return booking
+}
+
+// Done early or no-show: free the stylist from the next 15-minute mark on,
+// so O3 / "Who's free now?" can give that time to a walk-in. Blocks already
+// in use stay (10:20 → blocks from 10:30 are freed, 10:15 stays).
+export async function releaseBlocksFrom(bookingId, now = new Date()) {
+  const nextMark = new Date(Math.ceil(now.getTime() / BLOCK_MS) * BLOCK_MS)
+  await TimeBlock.deleteMany({ bookingId, start: { $gte: nextMark } })
 }
 
 // What the customer is allowed to see (C7–C10). No internal fields.
