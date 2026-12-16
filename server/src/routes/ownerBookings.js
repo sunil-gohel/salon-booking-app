@@ -10,8 +10,9 @@ import { addDays, toClock, toMinutes, utcToZoned, weekdayOf, zonedToUtc } from '
 import {
   SlotTakenError, claimBlocks, confirmedBlockExpiry, createBooking, releaseBlocksFrom,
 } from '../services/bookings.js'
-import { loadStaff, loadTaken } from '../services/availabilityData.js'
-import { canDoAll, dayAvailability, nearbySlots } from '../slots/availability.js'
+import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
+import { refundPaidBooking } from '../services/payments.js'
+import { canDoAll, dayAvailability } from '../slots/availability.js'
 import { BLOCK_MIN } from '../slots/freeStarts.js'
 
 // held / expired are never shown to the owner (docs/06 §4); cancelled only in the O6 list.
@@ -118,15 +119,6 @@ function findStylist(staffList, staffId) {
   const s = staffList.find((x) => String(x._id) === String(staffId))
   if (!s) throw notFound('Stylist not found')
   return s
-}
-
-function slotTaken(salon, staffList, date, slots, wantedMinutes) {
-  const names = new Map(staffList.map((s) => [String(s._id), s.name]))
-  return new ApiError(409, 'SLOT_TAKEN', 'That time is taken — here are nearby times', {
-    nearby: nearbySlots(slots, wantedMinutes).map((s) => ({
-      time: toClock(s.minutes), start: zonedToUtc(date, s.minutes, salon.timezone), staffId: s.staffId, staffName: names.get(s.staffId),
-    })),
-  })
 }
 
 // Owner view of one day for some stylists: lead time 0, so the next 15-minute mark counts.
@@ -273,7 +265,7 @@ export function registerBookingRoutes(router) {
     // The booking's own blocks count as free, so it can shift by 15 minutes.
     const check = () => ownerDay({ salon, staffList: [staff], staffId: staff._id, serviceIds, totalMin, date: local.date, now, ignoreBookingId: booking._id })
     const day = await check()
-    if (!day.slots.some((s) => s.minutes === local.minutes)) throw slotTaken(salon, staffList, local.date, day.slots, local.minutes)
+    if (!day.slots.some((s) => s.minutes === local.minutes)) throw slotTakenError(salon, staffList, local.date, day.slots, local.minutes)
 
     // Swap the blocks. If the new ones are taken in the meantime (E11000),
     // put the old ones back so the booking keeps its original time.
@@ -291,7 +283,7 @@ export function registerBookingRoutes(router) {
       await claimBlocks({ _id: booking._id, staffId: staff._id, start, end }, confirmedBlockExpiry(end), now)
     } catch (err) {
       await restoreOld()
-      if (err instanceof SlotTakenError) throw slotTaken(salon, staffList, local.date, (await check()).slots, local.minutes)
+      if (err instanceof SlotTakenError) throw slotTakenError(salon, staffList, local.date, (await check()).slots, local.minutes)
       throw err
     }
 
@@ -325,13 +317,11 @@ export function registerBookingRoutes(router) {
     if (!updated) throw new ApiError(409, 'INVALID_STATUS', 'This booking changed meanwhile. Please refresh.')
     await TimeBlock.deleteMany({ bookingId: updated._id }) // the slot is bookable again right away
 
-    const paid = updated.payment.paidPaise
-    // TODO step 5: start the Razorpay refund of `paid` and store refundId on the payment.
+    // Salon cancel = full refund of what was paid. If Razorpay refuses, the booking stays
+    // cancelled and the payment is marked refundStatus "failed" for a retry.
+    const refund = await refundPaidBooking(req.app.locals.razorpay, updated)
     // TODO step 6: emit 'booking.updated' to Socket.io room salon:<salonId>
-    res.json({
-      booking: await detailView(updated, salon),
-      ...(paid > 0 && { refund: { pending: true, amountPaise: paid } }),
-    })
+    res.json({ booking: await detailView(updated, salon), ...(refund && { refund }) })
   })
 
   // 31a. O5 "Who's free now?" (docs/07 §7): free at the next 15-minute mark, else the next free time today
@@ -379,7 +369,7 @@ export function registerBookingRoutes(router) {
     const check = () => ownerDay({ salon, staffList, staffId, serviceIds: ids, totalMin, date: nowLocal.date, now })
     const day = await check()
     const slot = day.slots.find((s) => s.minutes === minutes)
-    if (!slot) throw slotTaken(salon, staffList, nowLocal.date, day.slots, minutes)
+    if (!slot) throw slotTakenError(salon, staffList, nowLocal.date, day.slots, minutes)
 
     let booking
     try {
@@ -395,7 +385,7 @@ export function registerBookingRoutes(router) {
         by: 'salon',
       })
     } catch (err) {
-      if (err instanceof SlotTakenError) throw slotTaken(salon, staffList, nowLocal.date, (await check()).slots, minutes)
+      if (err instanceof SlotTakenError) throw slotTakenError(salon, staffList, nowLocal.date, (await check()).slots, minutes)
       throw err
     }
     // TODO step 6: emit 'booking.created' to Socket.io room salon:<salonId>

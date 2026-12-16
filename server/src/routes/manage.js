@@ -4,11 +4,16 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import { Booking, Salon, Staff, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest, notFound } from '../lib/errors.js'
-import { readManageToken } from '../lib/manageToken.js'
-import { publicBooking } from '../services/bookings.js'
+import { createManageToken, readManageToken } from '../lib/manageToken.js'
+import { addDays, utcToZoned } from '../lib/time.js'
+import { SlotTakenError, claimBlocks, confirmedBlockExpiry, publicBooking } from '../services/bookings.js'
 import { confirmHold } from '../services/holds.js'
+import { claimLateChoice, lateOptions, latePaymentOf, refundPaidBooking, releaseLateChoice, startRefund } from '../services/payments.js'
+import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
+import { dayAvailability } from '../slots/availability.js'
 
 const HOUR_MS = 3600 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 // Bad signature, old version (link replaced), unknown booking: all the same 404,
 // so a stranger learns nothing about which bookings exist.
@@ -25,24 +30,37 @@ const holdRunning = (b, now) => b.status === 'held' && b.holdExpiresAt > now
 
 // What the customer may do right now. The client only shows buttons from this
 // (one primary action, as in the wireframes) and never decides on its own.
-export function canDo(booking, salon, now) {
+// `late` = the payment captured after the hold ended (C8 · Paid after hold ended), if any.
+export function canDo(booking, salon, now, late) {
+  const lateCan = lateOptions(booking, late)
   return {
     payAtSalon: holdRunning(booking, now) && Boolean(salon.settings.payAtSalonAllowed),
     confirm: booking.status === 'booked' && booking.start > now,
     cancel: booking.status === 'booked' && now < cancelCutoff(booking, salon),
-    rebook: false, // late payment flows: step 5b
-    refund: false,
+    rebook: lateCan.rebook,
+    refund: lateCan.refund,
   }
 }
 
 async function view(booking, salon, now) {
-  const staff = await Staff.findById(booking.staffId, { name: 1 }).lean()
+  const [staff, late] = await Promise.all([
+    Staff.findById(booking.staffId, { name: 1 }).lean(),
+    booking.status === 'expired' ? latePaymentOf(booking._id).lean() : null,
+  ])
   return {
     booking: publicBooking(booking, staff?.name),
     salon: { name: salon.name, slug: salon.slug, phone: salon.phone, address: salon.address, cancellationHours: salon.settings.cancellationHours },
-    can: canDo(booking, salon, now),
+    can: canDo(booking, salon, now, late),
     cancelCutoff: cancelCutoff(booking, salon),
   }
+}
+
+// Claims the customer's choice on the late payment (rebook OR refund, never both), else 409.
+async function claimLate(booking, choice) {
+  const late = booking.status === 'expired' ? await latePaymentOf(booking._id) : null
+  const claimed = late && lateOptions(booking, late)[choice] ? await claimLateChoice(late, choice) : null
+  if (!claimed) throw invalidStatus(`This payment cannot be used for a ${choice} now`)
+  return claimed
 }
 
 const invalidStatus = (message) => new ApiError(409, 'INVALID_STATUS', message)
@@ -107,10 +125,93 @@ export function manageRouter() {
     if (!updated) throw invalidStatus('This booking changed meanwhile. Please refresh.')
     await TimeBlock.deleteMany({ bookingId: updated._id }) // bookable again at once
 
-    const paid = updated.payment.paidPaise
-    // TODO step 5b: start the Razorpay refund of the advance.
+    // Paid advance goes back. If Razorpay refuses, the cancel still stands and the
+    // payment is marked refundStatus "failed" so it can be retried.
+    const refund = await refundPaidBooking(req.app.locals.razorpay, updated)
     // TODO step 6: email + socket 'booking.updated'
-    res.json({ ...(await view(updated, salon, now)), ...(paid > 0 && { refund: { pending: true, amountPaise: paid } }) })
+    res.json({ ...(await view(updated, salon, now)), ...(refund && { refund }) })
+  })
+
+  // 10. C8 · Paid after hold ended → use the money for a new free start (same services, same price).
+  router.post('/:token/rebook', async (req, res) => {
+    const now = new Date()
+    const body = req.body ?? {}
+    const { booking, salon: shown } = await loadManaged(req)
+    if (typeof body.start !== 'string' || Number.isNaN(Date.parse(body.start))) throw badRequest('Pick a new time', ['start'])
+    const late = await claimLate(booking, 'rebook')
+    try {
+      res.json(await rebook({ body, booking, shown, late, now }))
+    } catch (err) {
+      await releaseLateChoice(late) // slot taken or bad input: refund stays possible
+      throw err
+    }
+  })
+
+  async function rebook({ body, booking, shown, late, now }) {
+    // Same checks as a new booking (docs/07 rules 1–9, customer lead time and booking window).
+    const salon = await Salon.findById(booking.salonId).lean()
+    const staffList = await loadStaff(salon)
+    const wanted = body.staffId && body.staffId !== 'any' ? String(body.staffId) : 'any'
+    if (wanted !== 'any' && !staffList.some((s) => String(s._id) === wanted)) throw badRequest('Unknown stylist', ['staffId'])
+    const serviceIds = booking.items.map((i) => String(i.serviceId))
+    const totalMin = booking.items.reduce((t, i) => t + i.durationMin, 0)
+    const start = new Date(body.start)
+    const end = new Date(start.getTime() + totalMin * 60000)
+    const local = utcToZoned(start, salon.timezone)
+    const nowLocal = utcToZoned(now, salon.timezone)
+    const lastDay = addDays(nowLocal.date, salon.settings.bookingWindowDays - 1)
+    const check = async () => {
+      if (local.date > lastDay) return { slots: [] }
+      const takenFor = await loadTaken(salon, staffList, local.date, local.date, now)
+      return dayAvailability({ salon, staffList, serviceIds, totalMin, date: local.date, now: nowLocal, taken: takenFor(local.date), staffId: wanted, lastStaffId: String(booking.staffId) })
+    }
+    const day = await check()
+    const slot = day.slots.find((s) => s.minutes === local.minutes)
+    if (!slot) throw slotTakenError(salon, staffList, local.date, day.slots, local.minutes)
+
+    try {
+      await claimBlocks({ _id: booking._id, staffId: slot.staffId, start, end }, confirmedBlockExpiry(end), now)
+    } catch (err) {
+      if (err instanceof SlotTakenError) throw slotTakenError(salon, staffList, local.date, (await check()).slots, local.minutes)
+      throw err
+    }
+    // A refund tap cannot also win: lateChoice was claimed above. The { status: 'expired' }
+    // filter still guards against any other change since we read the booking.
+    const updated = await Booking.findOneAndUpdate(
+      { _id: booking._id, status: 'expired' },
+      {
+        $set: {
+          staffId: slot.staffId, start, end, status: 'booked',
+          'payment.paidPaise': late.amountPaise, 'payment.dueAtSalonPaise': Math.max(booking.totalPaise - late.amountPaise, 0),
+        },
+        $push: { history: { status: 'booked', at: now, by: 'customer' } },
+      },
+      { returnDocument: 'after' },
+    )
+    if (!updated) {
+      await TimeBlock.deleteMany({ bookingId: booking._id })
+      throw invalidStatus('This booking changed meanwhile. Please refresh.')
+    }
+    // TODO step 6: confirmation email + socket 'booking.created'
+    // The old link expired a day after the old visit: send one valid until a day after the new one.
+    const manageToken = createManageToken({ bookingId: updated._id, version: updated.manageTokenVersion, expiresAt: new Date(end.getTime() + DAY_MS) })
+    return { ...(await view(updated, shown, now)), manageToken }
+  }
+
+  // 11. C8 · Paid after hold ended → one-tap full refund. Taps after the first change nothing.
+  router.post('/:token/refund', async (req, res) => {
+    const now = new Date()
+    const { booking, salon } = await loadManaged(req)
+    const late = booking.status === 'expired' ? await latePaymentOf(booking._id) : null
+    if (!late) throw invalidStatus('There is no late payment to refund')
+    // Already refunded or on its way: answer the same again, nothing new (idempotent).
+    if (late.lateChoice === 'refund' && late.refundStatus !== 'failed') {
+      return res.json({ ...(await view(booking, salon, now)), refund: { pending: true, amountPaise: late.amountPaise } })
+    }
+    const claimed = await claimLateChoice(late, 'refund')
+    if (!claimed) throw invalidStatus('This payment was already used for a new booking')
+    const refund = await startRefund(req.app.locals.razorpay, claimed) // its own claim: one Razorpay call
+    res.json({ ...(await view(booking, salon, now)), refund })
   })
 
   return router

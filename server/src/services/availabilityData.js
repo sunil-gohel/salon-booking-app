@@ -2,7 +2,8 @@
 import mongoose from 'mongoose'
 import { Salon, Service, Staff, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest, notFound } from '../lib/errors.js'
-import { utcToZoned, zonedToUtc, addDays } from '../lib/time.js'
+import { toClock, utcToZoned, zonedToUtc, addDays } from '../lib/time.js'
+import { nearbySlots } from '../slots/availability.js'
 
 export async function loadLiveSalon(slug) {
   const salon = await Salon.findOne({ slug: String(slug).toLowerCase(), isLive: true }).lean()
@@ -50,4 +51,14 @@ export async function loadTaken(salon, staffList, from, to, now = new Date(), { 
     day.get(key).add(local.minutes)
   }
   return (date) => byDate.get(date) ?? new Map()
+}
+
+// 409 SLOT_TAKEN with up to 6 nearby free starts (C5/C7 chips, O3 move, walk-ins, rebook).
+export function slotTakenError(salon, staffList, date, slots, wantedMinutes, message = 'That time is taken — here are nearby times') {
+  const names = new Map(staffList.map((s) => [String(s._id), s.name]))
+  return new ApiError(409, 'SLOT_TAKEN', message, {
+    nearby: nearbySlots(slots, wantedMinutes).map((s) => ({
+      time: toClock(s.minutes), start: zonedToUtc(date, s.minutes, salon.timezone), staffId: s.staffId, staffName: names.get(s.staffId),
+    })),
+  })
 }

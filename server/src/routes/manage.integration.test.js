@@ -187,7 +187,7 @@ describe('links of other bookings', () => {
 
     for (const token of ['not-a-token', `${theirPayload}.${mySig}`, old]) {
       expect((await manage(token)).status).toBe(404)
-      for (const action of ['pay-at-salon', 'confirm', 'cancel']) {
+      for (const action of ['pay-at-salon', 'confirm', 'cancel', 'rebook', 'refund']) {
         const r = await manage(token, action)
         expect(r.status).toBe(404)
         expect(r.body.error.code).toBe('NOT_FOUND')

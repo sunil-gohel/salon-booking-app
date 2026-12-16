@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import mongoose from 'mongoose'
+import { signAccess } from '../lib/auth.js'
 import { Booking, Payment, TimeBlock } from '../models/index.js'
 import { fakeRazorpay, signedWebhook } from '../test/fakeRazorpay.js'
 import { at, call, setNow, useTestApp } from '../test/harness.js'
@@ -229,5 +231,187 @@ describe('payment.failed and refund.processed', () => {
   it('unknown events and unknown orders: 200, nothing changes', async () => {
     expect((await webhook(signedWebhook('order.paid', { order: { entity: { id: 'order_x' } } }))).status).toBe(200)
     expect((await captured('order_unknown', { amount: 100 })).status).toBe(200)
+  })
+})
+
+// ---- late payment (endpoints 10, 11) and real refunds ----
+// Paid after the hold ended while someone else took the time: C8 · Paid after hold ended.
+async function paidLate() {
+  const r = await bookOnline('full')
+  setNow('10:20')
+  await releaseExpiredHolds(new Date())
+  expect((await bookOnline('at_salon', '11:00')).status).toBe(201)
+  await captured(r.body.razorpay.orderId, { amount: 50000 })
+  expect((await Payment.findOne({ razorpayOrderId: r.body.razorpay.orderId }).lean()).lateAfterHold).toBe(true)
+  return r
+}
+const act = (r, action, body = {}, token = r.body.manageToken) => call(`${t.base}/manage/${token}/${action}`, { method: 'POST', body })
+const lateOf = (r) => Payment.findOne({ razorpayOrderId: r.body.razorpay.orderId }).lean()
+const NONE = { payAtSalon: false, confirm: false, cancel: false, rebook: false, refund: false }
+const ownerCancel = (bookingId) => call(`${t.base}/owner/bookings/${bookingId}/cancel`, {
+  method: 'POST', body: {}, headers: { cookie: `access=${signAccess({ _id: new mongoose.Types.ObjectId(), salonId: t.demo.salon._id })}` },
+})
+
+describe('late payment: can flags', () => {
+  it('rebook and refund are offered only for an expired booking with a late payment', async () => {
+    const r = await paidLate()
+    expect((await manage(r)).body.can).toEqual({ ...NONE, rebook: true, refund: true })
+
+    const normal = await bookOnline('full', '15:00') // held, not late
+    expect((await manage(normal)).body.can).toEqual({ ...NONE, payAtSalon: true })
+  })
+})
+
+describe('POST /api/manage/:token/rebook (10)', () => {
+  it('a free start: booked there with the late money, new link returned', async () => {
+    const r = await paidLate()
+    const res = await act(r, 'rebook', { start: at('15:00').toISOString() })
+    expect(res.status).toBe(200)
+    expect(res.body.booking).toMatchObject({ status: 'booked', start: at('15:00').toISOString(), payment: { paidPaise: 50000, dueAtSalonPaise: 0 } })
+    expect(res.body.can.rebook).toBe(false)
+    expect(res.body.can.refund).toBe(false)
+    const blocks = await TimeBlock.find({ bookingId: r.body.booking.id }).sort({ start: 1 }).lean()
+    expect(blocks.map((b) => b.start.toISOString())).toEqual(['15:00', '15:15', '15:30'].map((x) => at(x).toISOString()))
+    expect((await bookingOf(r)).history.at(-1)).toMatchObject({ status: 'booked', by: 'customer' })
+    expect((await call(`${t.base}/manage/${res.body.manageToken}`)).status).toBe(200)
+    expect((await act(r, 'rebook', { start: at('16:00').toISOString() })).status).toBe(409) // used once
+  })
+
+  it('a taken start: 409 SLOT_TAKEN with nearby times, booking still expired and refundable', async () => {
+    const r = await paidLate()
+    const res = await act(r, 'rebook', { start: at('11:00').toISOString(), staffId: String(t.demo.staff.shreya._id) })
+    expect(res.status).toBe(409)
+    expect(res.body.error.code).toBe('SLOT_TAKEN')
+    expect(res.body.error.details.nearby.length).toBeGreaterThan(0)
+    expect((await bookingOf(r)).status).toBe('expired')
+    expect(await TimeBlock.countDocuments({ bookingId: r.body.booking.id })).toBe(0)
+    expect((await manage(r)).body.can).toEqual({ ...NONE, rebook: true, refund: true })
+  })
+
+  it('400 for a bad start; 409 INVALID_STATUS without a late payment', async () => {
+    const r = await paidLate()
+    expect((await act(r, 'rebook', { start: 'soon' })).body.error.details.fields).toEqual(['start'])
+    const normal = await bookOnline('at_salon', '16:00')
+    const res = await act(normal, 'rebook', { start: at('17:00').toISOString() })
+    expect(res.status).toBe(409)
+    expect(res.body.error.code).toBe('INVALID_STATUS')
+  })
+})
+
+describe('POST /api/manage/:token/refund (11)', () => {
+  it('one tap: one full refund; more taps (also at the same time) create no second one', async () => {
+    const r = await paidLate()
+    const taps = await Promise.all([act(r, 'refund'), act(r, 'refund'), act(r, 'refund')])
+    for (const x of taps) {
+      expect(x.status).toBe(200)
+      expect(x.body.refund).toEqual({ pending: true, amountPaise: 50000 })
+    }
+    expect(await act(r, 'refund')).toMatchObject({ status: 200 })
+    expect(razorpay.calls.refund).toEqual([{ paymentId: 'pay_1', amountPaise: 50000 }])
+    expect(await lateOf(r)).toMatchObject({ refundStatus: 'pending', refundId: expect.stringMatching(/^rfnd_/) })
+    expect((await manage(r)).body.can).toEqual(NONE)
+
+    await webhook(signedWebhook('refund.processed', { refund: { entity: { id: 'rfnd_x', payment_id: 'pay_1', amount: 50000 } } }))
+    expect(await lateOf(r)).toMatchObject({ status: 'refunded', refundStatus: 'processed' })
+    expect((await act(r, 'refund')).status).toBe(200)
+    expect(razorpay.calls.refund).toHaveLength(1)
+  })
+
+  it('Razorpay refuses: refundStatus failed, the next tap tries again', async () => {
+    const r = await paidLate()
+    razorpay.failNext('refund')
+    const first = await act(r, 'refund')
+    expect(first.status).toBe(200)
+    expect(first.body.refund).toEqual({ pending: true, amountPaise: 50000 })
+    expect((await lateOf(r)).refundStatus).toBe('failed')
+
+    await act(r, 'refund')
+    expect(razorpay.calls.refund).toHaveLength(2)
+    expect((await lateOf(r)).refundStatus).toBe('pending')
+  })
+
+  it('409 INVALID_STATUS when there is no late payment', async () => {
+    const normal = await bookOnline('full', '15:00')
+    const res = await act(normal, 'refund')
+    expect(res.status).toBe(409)
+    expect(razorpay.calls.refund).toHaveLength(0)
+  })
+})
+
+describe('rebook vs refund', () => {
+  it('tapped at the same time: exactly one wins (never booked AND refunded)', async () => {
+    const r = await paidLate()
+    const [rb, rf] = await Promise.all([act(r, 'rebook', { start: at('15:00').toISOString() }), act(r, 'refund')])
+    const b = await bookingOf(r)
+    const refunds = razorpay.calls.refund.length
+    expect([rb.status, rf.status].sort()).toEqual([200, 409])
+    if (b.status === 'booked') expect(refunds).toBe(0)
+    else expect([b.status, refunds, await TimeBlock.countDocuments({ bookingId: b._id })]).toEqual(['expired', 1, 0])
+  })
+
+  it('refund first: rebook is refused; rebook first: refund is refused', async () => {
+    const a = await paidLate()
+    await act(a, 'refund')
+    expect((await act(a, 'rebook', { start: at('15:00').toISOString() })).status).toBe(409)
+
+    await Payment.deleteMany({}); await Booking.deleteMany({}); await TimeBlock.deleteMany({}); razorpay.reset()
+    setNow('10:05')
+    const b = await paidLate()
+    expect((await act(b, 'rebook', { start: at('15:00').toISOString() })).status).toBe(200)
+    expect((await act(b, 'refund')).status).toBe(409)
+    expect(razorpay.calls.refund).toHaveLength(0)
+  })
+
+  it('a failed refund can still be retried, but no rebook after choosing refund', async () => {
+    const r = await paidLate()
+    razorpay.failNext('refund')
+    await act(r, 'refund')
+    expect((await manage(r)).body.can).toEqual({ ...NONE, refund: true })
+    expect((await act(r, 'rebook', { start: at('15:00').toISOString() })).status).toBe(409)
+  })
+
+  it('a rebook that fails on a taken slot releases the choice: refund still works', async () => {
+    const r = await paidLate()
+    expect((await act(r, 'rebook', { start: at('11:00').toISOString(), staffId: String(t.demo.staff.shreya._id) })).status).toBe(409)
+    expect((await act(r, 'refund')).status).toBe(200)
+    expect(razorpay.calls.refund).toHaveLength(1)
+  })
+})
+
+describe('real refunds on cancel', () => {
+  const paidAdvance = async (time) => {
+    const r = await bookOnline('advance', time)
+    await captured(r.body.razorpay.orderId, { id: `pay_${time}`, amount: 10000 })
+    return r
+  }
+
+  it('customer cancel (9): the advance goes back through Razorpay', async () => {
+    const r = await paidAdvance('15:00')
+    const res = await act(r, 'cancel')
+    expect(res.status).toBe(200)
+    expect(res.body.refund).toEqual({ pending: true, amountPaise: 10000 })
+    expect(razorpay.calls.refund).toEqual([{ paymentId: 'pay_15:00', amountPaise: 10000 }])
+    expect((await lateOf(r)).refundStatus).toBe('pending')
+  })
+
+  it('salon cancel (30): full refund of what was paid', async () => {
+    const r = await paidAdvance('15:00')
+    const res = await ownerCancel(r.body.booking.id)
+    expect(res.status).toBe(200)
+    expect(res.body.refund).toEqual({ pending: true, amountPaise: 10000 })
+    expect(razorpay.calls.refund).toEqual([{ paymentId: 'pay_15:00', amountPaise: 10000 }])
+  })
+
+  it('refund call fails: the booking is still cancelled, refund pending, payment marked failed', async () => {
+    for (const [time, cancel] of [['15:00', (r) => act(r, 'cancel')], ['16:00', (r) => ownerCancel(r.body.booking.id)]]) {
+      const r = await paidAdvance(time)
+      razorpay.failNext('refund')
+      const res = await cancel(r)
+      expect(res.status).toBe(200)
+      expect(res.body.refund).toEqual({ pending: true, amountPaise: 10000 })
+      expect((await bookingOf(r)).status).toBe('cancelled')
+      expect(await TimeBlock.countDocuments({ bookingId: r.body.booking.id })).toBe(0)
+      expect((await lateOf(r)).refundStatus).toBe('failed')
+    }
   })
 })

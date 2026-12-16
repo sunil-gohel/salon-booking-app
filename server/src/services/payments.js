@@ -102,3 +102,63 @@ async function lateCapture(booking, payment, paid, now) {
     await markLate()
   }
 }
+
+// The payment of a late capture (C8 · Paid after hold ended), refunded or not.
+export const latePaymentOf = (bookingId) =>
+  Payment.findOne({ bookingId, lateAfterHold: true, status: { $in: ['captured', 'refunded'] } })
+
+// C8 · Paid after hold ended: what the customer may still choose.
+// Rebook only while nothing is chosen; refund also again after a refund Razorpay refused.
+export function lateOptions(booking, late) {
+  const open = booking.status === 'expired' && Boolean(late) && late.status === 'captured'
+  return {
+    rebook: open && !late.lateChoice,
+    refund: open && (!late.lateChoice || (late.lateChoice === 'refund' && late.refundStatus === 'failed')),
+  }
+}
+
+// Atomic claim of the choice: the first of rebook / refund wins, the other gets null.
+// Refund may be claimed again (retry after a failed Razorpay call).
+export const claimLateChoice = (payment, choice) => Payment.findOneAndUpdate(
+  { _id: payment._id, status: 'captured', lateChoice: choice === 'refund' ? { $in: [null, 'refund'] } : { $exists: false } },
+  { $set: { lateChoice: choice } },
+  { returnDocument: 'after' },
+)
+export const releaseLateChoice = (payment) => Payment.updateOne({ _id: payment._id, lateChoice: 'rebook' }, { $unset: { lateChoice: 1 } })
+
+/**
+ * Starts a full refund through Razorpay, at most once per payment.
+ * The claim comes first: an atomic { refundStatus: not pending/processed } → "pending",
+ * so two taps (or a tap and a cancel) never create two refunds. If Razorpay refuses,
+ * refundStatus becomes "failed": the booking change stays, and a later try (another
+ * tap, or a retry job in step 6) can claim it again.
+ * @returns {{ pending: true, amountPaise: number }} what the customer is told
+ */
+export async function startRefund(razorpay, payment, amountPaise = payment.amountPaise) {
+  const claimed = await Payment.findOneAndUpdate(
+    { _id: payment._id, status: 'captured', refundStatus: { $nin: ['pending', 'processed'] } },
+    { $set: { refundStatus: 'pending' } },
+    { returnDocument: 'after' },
+  )
+  if (!claimed) return { pending: true, amountPaise } // already asked for
+  try {
+    const r = await razorpay.refund({ paymentId: claimed.razorpayPaymentId, amountPaise })
+    await Payment.updateOne({ _id: claimed._id }, { $set: { refundId: r.id } })
+  } catch (err) {
+    await Payment.updateOne({ _id: claimed._id }, { $set: { refundStatus: 'failed' } })
+    console.error(`Refund of payment ${claimed.razorpayPaymentId} failed: ${err.message}`) // TODO step 6: retry job
+  }
+  return { pending: true, amountPaise }
+}
+
+// Cancel (customer or salon): give back what was paid online.
+export async function refundPaidBooking(razorpay, booking) {
+  const amountPaise = booking.payment.paidPaise
+  if (!(amountPaise > 0)) return null
+  const payment = await Payment.findOne({ bookingId: booking._id, status: 'captured' })
+  if (!payment) {
+    console.error(`Booking ${booking._id} shows ${amountPaise} paise paid but has no captured payment`)
+    return { pending: true, amountPaise }
+  }
+  return startRefund(razorpay, payment, amountPaise)
+}
