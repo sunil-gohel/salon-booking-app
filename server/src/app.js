@@ -4,6 +4,7 @@ import { isDBConnected } from './db.js'
 import { publicRouter } from './routes/public.js'
 import { authRouter } from './routes/auth.js'
 import { ownerRouter } from './routes/owner.js'
+import { jobsRouter } from './routes/jobs.js'
 import { errorHandler, notFound } from './lib/errors.js'
 
 // Builds the Express app without starting it, so tests can import it
@@ -23,7 +24,10 @@ export function createApp(options = {}) {
   app.use('/api/owner', ownerRouter())
   app.use('/api', publicRouter)
 
-  app.use('/api', () => { throw notFound('No such endpoint') })
+  // Jobs live outside /api: cron-job.org calls the Render URL directly (docs/08 §2.7).
+  app.use('/jobs', jobsRouter())
+
+  app.use(['/api', '/jobs'], () => { throw notFound('No such endpoint') })
   app.use(errorHandler)
   return app
 }

@@ -1,0 +1,81 @@
+// Shared setup for integration tests: in-memory MongoDB + the real app on a random port.
+// Only Date is faked (vi.useFakeTimers({ toFake: ['Date'] })), so fetch and the
+// MongoDB driver keep real timers while "now" is fixed.
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import mongoose from 'mongoose'
+import { MongoMemoryServer } from 'mongodb-memory-server'
+import { createApp } from '../app.js'
+import { seedDemoSalon } from '../seed/demoSalon.js'
+import { zonedToUtc } from '../lib/time.js'
+
+export const IST = 'Asia/Kolkata'
+export const MONDAY = '2026-12-21' // Glow Studio open; Shreya 10–19 (break 13–14), Ravi 12–20
+
+export const at = (hhmm, date = MONDAY) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return zonedToUtc(date, h * 60 + m, IST)
+}
+
+export const TEST_ENV = {
+  JWT_ACCESS_SECRET: 'access-secret',
+  JWT_REFRESH_SECRET: 'refresh-secret',
+  BOOKING_LINK_SECRET: 'link-secret',
+  JOBS_SECRET: 'jobs-secret-for-tests',
+  RAZORPAY_WEBHOOK_SECRET: 'webhook-secret-for-tests',
+}
+
+/**
+ * Call once at the top of a test file. Returns a context object whose fields
+ * (base, demo, other) are filled before each test.
+ * @param {() => object} [appOptions] options for createApp, built per file (e.g. a fake Razorpay)
+ */
+export function useTestApp(appOptions = () => ({})) {
+  const ctx = {}
+  let mongod, server
+
+  beforeAll(async () => {
+    Object.assign(process.env, TEST_ENV)
+    mongod = await MongoMemoryServer.create()
+    await mongoose.connect(mongod.getUri())
+    server = createApp(appOptions()).listen(0)
+    ctx.origin = `http://127.0.0.1:${server.address().port}`
+    ctx.base = `${ctx.origin}/api`
+  }, 120_000)
+
+  afterAll(async () => {
+    server?.close()
+    await mongoose.disconnect()
+    await mongod?.stop()
+  })
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(at('10:05'))
+    await mongoose.connection.db.dropDatabase()
+    await Promise.all(mongoose.modelNames().map((n) => mongoose.model(n).syncIndexes()))
+    ctx.demo = await seedDemoSalon()
+    ctx.other = await seedDemoSalon({ slug: 'other-salon' })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  return ctx
+}
+
+export const setNow = (hhmm, date = MONDAY) => vi.setSystemTime(at(hhmm, date))
+
+// fetch → { status, body } (body parsed when there is one)
+export async function call(url, { method = 'GET', body, headers = {} } = {}) {
+  const res = await fetch(url, {
+    method,
+    headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  })
+  const text = await res.text()
+  let parsed = null
+  try { parsed = text ? JSON.parse(text) : null } catch { parsed = text }
+  return { status: res.status, body: parsed }
+}
