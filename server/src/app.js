@@ -7,11 +7,14 @@ import { ownerRouter } from './routes/owner.js'
 import { jobsRouter } from './routes/jobs.js'
 import { manageRouter } from './routes/manage.js'
 import { errorHandler, notFound } from './lib/errors.js'
+import { createRazorpay } from './services/razorpay.js'
 
 // Builds the Express app without starting it, so tests can import it
-// without opening a port. `options.authLimit` lets tests raise the login rate limit.
+// without opening a port. `options.authLimit` lets tests raise the login rate limit;
+// `options.razorpay` lets tests inject a fake payment client (no network).
 export function createApp(options = {}) {
   const app = express()
+  app.locals.razorpay = options.razorpay ?? createRazorpay()
   app.set('trust proxy', 1) // Render/Vercel sit in front: req.ip = the real visitor for rate limits
   app.use(express.json({ limit: '20kb' }))
   app.use(cookieParser())

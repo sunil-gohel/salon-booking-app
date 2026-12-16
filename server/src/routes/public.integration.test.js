@@ -6,6 +6,7 @@ import { Booking, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { addDays, utcToZoned, weekdayOf, zonedToUtc } from '../lib/time.js'
 import { claimBlocks } from '../services/bookings.js'
+import { fakeRazorpay } from '../test/fakeRazorpay.js'
 
 // Integration test: real Express app + real MongoDB in memory. Calls the API with fetch.
 let mongod, server, base, demo
@@ -15,7 +16,7 @@ beforeAll(async () => {
   mongod = await MongoMemoryServer.create()
   await mongoose.connect(mongod.getUri())
   await Promise.all(mongoose.modelNames().map((n) => mongoose.model(n).init()))
-  server = createApp().listen(0)
+  server = createApp({ razorpay: fakeRazorpay() }).listen(0) // no network in tests
   base = `http://127.0.0.1:${server.address().port}/api`
 }, 120_000)
 

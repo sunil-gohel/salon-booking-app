@@ -1,6 +1,6 @@
 // Public customer endpoints (docs/08 §2.1, §3.1–§3.4). No login. Manage link: routes/manage.js.
 import { Router } from 'express'
-import { Booking, Service } from '../models/index.js'
+import { Booking, Payment, Service, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest } from '../lib/errors.js'
 import { addDays, dayLabel, toClock, toMinutes, utcToZoned, zonedToUtc } from '../lib/time.js'
 import { dayAvailability, groupOf, nearbySlots, salonClosed } from '../slots/availability.js'
@@ -146,12 +146,30 @@ publicRouter.post('/bookings', async (req, res) => {
     throw err
   }
 
+  // 5. Online pay → Razorpay order + payments doc. If that fails, nothing may stay
+  // behind: a booking or blocks without an order would hide the time for 10 minutes.
+  let razorpay = null
+  if (booking.status === 'held') {
+    const client = req.app.locals.razorpay
+    const amountPaise = b.paymentMode === 'advance' ? Math.min(salon.settings.advance.amountPaise, booking.totalPaise) : booking.totalPaise
+    try {
+      const order = await client.createOrder({ amountPaise, receipt: String(booking._id) })
+      await Payment.create({ bookingId: booking._id, salonId: salon._id, razorpayOrderId: order.id, amountPaise })
+      razorpay = { orderId: order.id, keyId: client.keyId(), amountPaise }
+    } catch (err) {
+      await TimeBlock.deleteMany({ bookingId: booking._id })
+      await Booking.deleteOne({ _id: booking._id })
+      await Payment.deleteMany({ bookingId: booking._id })
+      console.error(`Razorpay order for booking ${booking._id} failed: ${err.message}`)
+      throw new ApiError(502, 'PAYMENT_UNAVAILABLE', 'Online payment is not available right now. Please try again or pay at the salon.')
+    }
+  }
+
   const manageToken = createManageToken({ bookingId: booking._id, version: booking.manageTokenVersion, expiresAt: new Date(booking.end.getTime() + 24 * 3600 * 1000) })
   res.status(201).json({
     booking: publicBooking(booking, names.get(String(booking.staffId))),
     manageToken,
-    // Razorpay order comes in Phase 4 Step 5; until then online bookings stay "held" for HOLD_MS.
-    razorpay: null,
+    razorpay, // null for pay at salon
     holdMinutes: booking.status === 'held' ? HOLD_MS / 60000 : undefined,
   })
 })
