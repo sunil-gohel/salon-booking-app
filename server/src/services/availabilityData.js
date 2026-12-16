@@ -29,7 +29,8 @@ export const loadStaff = (salon) =>
 
 // Taken block starts per stylist per local date, for dates [from, to] inclusive.
 // Hold blocks whose expiresAt has passed are ignored (TTL cleaner can be ~1 min late, docs/07 rule 7).
-export async function loadTaken(salon, staffList, from, to, now = new Date()) {
+// `ignoreBookingId`: treat that booking's own blocks as free (owner moves a booking by 15 min).
+export async function loadTaken(salon, staffList, from, to, now = new Date(), { ignoreBookingId } = {}) {
   const tz = salon.timezone
   const rangeStart = zonedToUtc(from, 0, tz)
   const rangeEnd = zonedToUtc(addDays(to, 1), 0, tz)
@@ -37,6 +38,7 @@ export async function loadTaken(salon, staffList, from, to, now = new Date()) {
     staffId: { $in: staffList.map((s) => s._id) },
     start: { $gte: rangeStart, $lt: rangeEnd },
     expiresAt: { $gt: now },
+    ...(ignoreBookingId && { bookingId: { $ne: ignoreBookingId } }),
   }, { staffId: 1, start: 1 }).lean()
   const byDate = new Map() // date → Map(staffId → Set(minutes))
   for (const b of blocks) {

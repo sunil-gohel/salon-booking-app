@@ -276,7 +276,14 @@ Body `{ "status": "waiting" | "in_chair" | "completed" | "no_show" }`. Allowed m
 ```json
 { "serviceIds": ["…b90"], "staffId": "…b81", "start": "now", "customer": { "name": "Walk-in", "phone": "" } }
 ```
-`start: "now"` = next 15-min mark (docs/07 §7) and status `in_chair`; a time string = `booked` later today. Same block claim as 3.4, so a walk-in can never clash with an online booking.
+`start: "now"` = next 15-min mark (docs/07 §7) and status `in_chair`; `"HH:mm"` = that time today, status `booked`. `source: "walk_in"`, `paymentMode: "at_salon"`, phone optional (validated if given), name defaults to "Walk-in", `staffId` may be `"any"`. Same `claimBlocks` as 3.4, so a walk-in can never clash with an online booking (409 `SLOT_TAKEN` + `nearby`). Hidden services are allowed: "shown online" only affects customers.
+
+### 3.10 Owner move, cancel, free-now (endpoints 30–31)
+All owner availability checks use the slot engine with **lead time 0** (`dayAvailability({ leadMin: 0 })`), so the next 15-minute mark counts; customers keep the 30-minute lead.
+- `POST /api/owner/bookings/:id/move { staffId?, start }`: only `booked` / `waiting`; the new stylist must do every service (else 400 `staffId`). The engine re-checks with the booking's **own blocks counted as free** (`loadTaken(..., { ignoreBookingId })`), so it can shift by 15 minutes. Then old blocks are deleted and new ones claimed; on E11000 the old blocks are put back and the answer is 409 `SLOT_TAKEN` with `nearby`. History gets `{ status: "moved", by: "salon" }`.
+- `POST /api/owner/bookings/:id/cancel { reason? }`: only `booked` / `waiting` → `cancelled`, `cancelledBy: "salon"`, all blocks deleted (the slot is bookable again at once). If `paidPaise > 0` the response has `refund: { pending: true, amountPaise }`; the Razorpay refund itself comes in step 5.
+- `GET /api/owner/free-now?serviceIds=a,b` → `{ time: "10:30", totalMin, staff: [ { staffId, name, free: true } | { staffId, name, free: false, nextTime: "12:15" | null } ] }` for every active stylist who can do all services.
+- Owner endpoints accept the salon's hidden services; a service or stylist of another salon → 404.
 
 ## 4. Real-time events (Socket.io)
 Connect to the Render URL with the token from endpoint 18; the server joins the socket to room `salon:<salonId>`.

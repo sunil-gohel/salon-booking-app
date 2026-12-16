@@ -45,12 +45,14 @@ export const groupOf = (min) => (min < 12 * 60 ? 'Morning' : min < 17 * 60 ? 'Af
  * @param {Map<string, Set<number>>} p.taken  staffId → taken block starts (minutes) on that date
  * @param {string} [p.staffId]     a stylist id, or "any" (default)
  * @param {string} [p.lastStaffId] stylist from the customer's previous visit
+ * @param {number} [p.leadMin]     minutes from now before the first start today: 30 for customers
+ *                                 (rule 8); 0 for the owner, so the next 15-minute mark is offered
  * @returns {{status: 'open'|'full'|'closed', slots: {minutes: number, staffId: string}[]}}
  */
-export function dayAvailability({ salon, staffList, serviceIds, totalMin, date, now, taken, staffId = 'any', lastStaffId }) {
+export function dayAvailability({ salon, staffList, serviceIds, totalMin, date, now, taken, staffId = 'any', lastStaffId, leadMin = LEAD_MIN }) {
   if (salonClosed(salon, date)) return { status: 'closed', slots: [] }
   if (date < now.date) return { status: 'full', slots: [] }
-  const earliestStart = date === now.date ? now.minutes + LEAD_MIN : 0
+  const earliestStart = date === now.date ? now.minutes + leadMin : 0
 
   const eligible = staffList.filter((s) => (staffId === 'any' || id(s._id) === id(staffId)) && canDoAll(s, serviceIds))
   const byStart = new Map() // minutes → candidates

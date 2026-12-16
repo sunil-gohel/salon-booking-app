@@ -25,6 +25,14 @@ describe('dayAvailability', () => {
     expect(times).toHaveLength(6 + 14)
   })
 
+  it('leadMin: customers wait 30 min by default; the owner (leadMin 0) gets the next 15-minute mark', () => {
+    const now = { date: '2026-12-14', minutes: m('10:20') }
+    const args = { ...base, now, serviceIds: ['cut'], totalMin: 45, date: '2026-12-14', staffId: 's1' }
+
+    expect(dayAvailability(args).slots[0].minutes).toBe(m('11:00')) // 10:20 + 30 → 10:50 → first grid start 11:00
+    expect(dayAvailability({ ...args, leadMin: 0 }).slots[0].minutes).toBe(m('10:30'))
+  })
+
   it('closed day and closed date', () => {
     expect(dayAvailability({ ...base, serviceIds: ['cut'], totalMin: 45, date: '2026-12-15' }).status).toBe('closed')
     expect(dayAvailability({ ...base, serviceIds: ['cut'], totalMin: 45, date: '2026-12-25' }).status).toBe('closed')
