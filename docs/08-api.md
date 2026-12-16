@@ -24,6 +24,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | HTTP | `code` | When | Screen reaction |
 |---|---|---|---|
 | 400 | `VALIDATION_ERROR` | Missing/invalid field; `details.fields` lists them | Input error state |
+| 400 | `INVALID_SIGNATURE` | Razorpay webhook whose signature does not match the raw body | — (Razorpay retries) |
 | 401 | `UNAUTHENTICATED` | No/expired access cookie | Client calls `/auth/refresh` once, else → O1 |
 | 401 | `INVALID_CREDENTIALS` | Wrong email or password (one generic message) | O1 error |
 | 403 | `FORBIDDEN` | Resource belongs to another salon; bad jobs secret | Generic error |
@@ -38,6 +39,8 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 423 | `ACCOUNT_LOCKED` | 5 failed logins → `details.retryAt` | O1 "wait 10 minutes" |
 | 429 | `RATE_LIMITED` | Too many requests from one IP | Toast "Try again in a minute" |
 | 500 | `INTERNAL` | Bug; logged on the server, no stack trace sent | Generic error |
+| 501 | `NOT_IMPLEMENTED` | `send-reminders` / `daily-summary` jobs until step 6 | — |
+| 502 | `PAYMENT_UNAVAILABLE` | Razorpay order could not be created; nothing was kept | C7 "Try again or pay at salon" |
 
 ### 1.2 Auth
 | Who | How | Details |
@@ -136,6 +139,10 @@ Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
 
 Each job is **idempotent**: running it twice does nothing extra (e.g. reminders only where `reminderSentAt` is empty), because cron services sometimes retry.
 
+- `X-Jobs-Secret` is compared with `JOBS_SECRET` in constant time (SHA-256 of both, then `timingSafeEqual`); missing or wrong → 403 `FORBIDDEN`. Jobs live at `/jobs/*`, outside `/api`.
+- `release-holds` → `{ "released": n }`: every `held` booking with `holdExpiresAt <= now` becomes `expired` (history `by: "system"`) and its blocks are deleted. One atomic update per booking on `{ status: "held" }`, so a booking confirmed by the webhook or "pay at salon" in the same moment is never expired, and its blocks are never deleted. A second run answers `released: 0`.
+- `send-reminders`, `daily-summary` → 501 `NOT_IMPLEMENTED` until step 6 (Resend).
+
 ## 3. Key endpoints in detail
 
 ### 3.1 `GET /api/salons/:slug`
@@ -207,7 +214,7 @@ Server steps:
    - First, leftover blocks of an **ended** hold on exactly these starts are deleted (`expiresAt <= now`). MongoDB's TTL cleaner runs about once a minute, so without this the unique index would refuse, for up to ~1 min, a time the slot engine already shows as free. A running hold is never touched, and the held booking's status is not changed here (the release-holds job sets `expired`).
    - Duplicate key (E11000) → the slot was just taken → delete the booking and **any blocks this request already inserted** (`deleteMany({ bookingId })`) → 409 `SLOT_TAKEN` with nearby starts.
    - Why the cleanup: `insertMany` stops at the first duplicate but keeps the blocks inserted before it. Verified in Phase 4 Step 2: a 7-block claim that hit a taken 4th block left 3 blocks behind, which would block the stylist until the TTL removed them. Alternative: run step 3–4 in a transaction (Atlas free is a replica set, so transactions work). **Decided (Step 3): cleanup** — `claimBlocks()` in `server/src/services/bookings.js`; covered by an integration test.
-5. Online pay → create the Razorpay order and a `payments` doc (`created`).
+5. Online pay → create the Razorpay order (`advance`: `settings.advance.amountPaise`, capped at the total; `full`: the total) and a `payments` doc (`created`). If either fails, the booking, its blocks and the payment are deleted and the answer is 502 `PAYMENT_UNAVAILABLE`, so the time is not hidden for 10 minutes by a booking nobody can pay. Razorpay client: `services/razorpay.js` (Node `fetch` + Basic auth, no SDK); `createApp({ razorpay })` injects a fake in tests.
 6. Pay at salon → email confirmation + socket `booking.created` now.
 
 Responses:
@@ -228,13 +235,16 @@ Responses:
 The client stores nothing secret; `manageToken` is what the confirmation email links to, and C8/C9 use it right away.
 
 ### 3.5 `POST /api/payments/razorpay/webhook`
-- Mounted **before** `express.json()` with `express.raw({ type: 'application/json' })`, because the signature is computed on the exact raw bytes.
+- Mounted **before** `express.json()` with `express.raw({ type: 'application/json' })`, because the signature is computed on the exact raw bytes: hex HMAC-SHA256 with `RAZORPAY_WEBHOOK_SECRET`, compared in constant time. Wrong or missing → 400 `INVALID_SIGNATURE`.
 - `payment.captured`:
-  1. Find the `payments` doc by `razorpayOrderId`; set `razorpayPaymentId` (unique → a repeated webhook is ignored, returns 200).
-  2. Booking `held` and hold still valid → `booked`, blocks' `expiresAt` → visit end + 1 day, email + socket.
-  3. Booking `expired` (late UPI) → try to re-claim the same blocks: free → `booked`; taken → `payments.lateAfterHold = true`, booking stays `expired`, email with link to C8 · Paid after hold ended (endpoints 10, 11).
-- `payment.failed` → `payments.status = failed`; the hold keeps running (C8 · Payment failed).
-- Always answer 200 quickly once the signature is valid; Razorpay retries non-2xx responses.
+  1. Set `razorpayPaymentId` + `captured` on the `payments` doc found by `razorpayOrderId`, **only if no payment id is set yet** (filter + unique index). A repeated webhook — even one arriving after a refund — changes nothing and gets 200.
+  2. Amount ≠ the order's `amountPaise` → `amountMismatch: true`, logged, booking **not** confirmed.
+  3. Booking `held` and hold running → `booked` with `paidPaise` / `dueAtSalonPaise` (same `confirmHold()` as "pay at salon": blocks extended to visit end + 1 day first, then `held → booked` atomically, so only one of the two wins).
+  4. "Pay at salon" won a moment earlier → the booking stays as it is, but the money is recorded on it.
+  5. Hold over (`expired`, or still `held` because the job has not run) → re-claim the same blocks: free → `booked`; taken, or the visit has already started → `payments.lateAfterHold = true`, booking `expired` (C8 · Paid after hold ended, endpoints 10, 11).
+- `payment.failed` → `payments.status = failed`; the hold keeps running (C8 · Payment failed). A retry on the same order can still be captured.
+- `refund.processed` → `payments.status = refunded`, `refundStatus = processed`.
+- Always 200 once the signature is valid (unknown events and orders too); Razorpay retries non-2xx responses.
 
 ### 3.6 `GET /api/manage/:token`
 ```json
@@ -246,7 +256,20 @@ The client stores nothing secret; `manageToken` is what the confirmation email l
   "can": { "payAtSalon": true, "confirm": false, "cancel": false, "rebook": false, "refund": false },
   "cancelCutoff": "2026-12-15T03:00:00.000Z" }
 ```
-`can` is computed by the server, so the client only shows buttons that will work (one primary action, as in the wireframes).
+`can` is computed by the server, so the client only shows buttons that will work (one primary action, as in the wireframes):
+- `payAtSalon`: `held`, hold still running, salon allows pay at salon.
+- `confirm`: `booked` and the start is ahead. `cancel`: `booked` and now < `cancelCutoff` (start − `cancellationHours`).
+- `rebook`: `expired` with a late payment and no choice made yet. `refund`: the same, or again after a refund Razorpay refused.
+
+Actions (all 404 for a bad, old or forged link):
+- **7 pay-at-salon**: only a running hold; hold over → 410 `HOLD_EXPIRED`; not allowed → 400; already booked → 409 `INVALID_STATUS`. Sets `payment.mode = at_salon`, blocks expire a day after the visit.
+- **8 confirm**: adds `confirmed_by_customer` once; a second tap is 200 without a second entry. Start passed / not booked → 409.
+- **9 cancel**: after the cutoff → 409 `CUTOFF_PASSED`. `cancelledBy: customer`, blocks freed; paid → Razorpay refund, response `refund: { pending: true, amountPaise }`.
+- **10 rebook `{ start, staffId? }`**: same slot checks as a new booking; taken → 409 `SLOT_TAKEN` with `nearby`. Returns a fresh `manageToken` valid until a day after the new visit.
+- **11 refund**: one full refund; repeated or parallel taps → 200, no second refund.
+- Rebook **or** refund, never both: the choice (`payments.lateChoice`) is claimed atomically. A rebook that fails on a taken time releases it.
+
+**Refunds** (customer cancel, salon cancel, late payment): `startRefund()` first claims `refundStatus: "pending"` atomically, then calls Razorpay. If Razorpay refuses, the booking change stands and `refundStatus` becomes `failed` for a retry (step 6 job). `refund.processed` webhook → `processed`.
 
 ### 3.7 `GET /api/owner/today?date=2026-12-14`
 `date` is optional (default: salon-local today).
@@ -301,8 +324,8 @@ Customers never use sockets.
 2. ✅ Public read: endpoints 1–4 (salon + availability) with seed data.
 3. ✅ `POST /api/bookings` + manage token + endpoint 6 (pay at salon first, no Razorpay yet). Online modes create a `held` booking with `razorpay: null` until step 5.
 4. Owner auth (13–18) ✅, then owner setup (19–25) ✅, then daily work (26–31) ✅.
-5. Razorpay order + webhook (12) + hold flows (7, 10, 11) + jobs (32).
-6. Socket.io events, emails.
+5. Razorpay order + webhook (12) + hold flows (7, 10, 11) + jobs (32) ✅ (5a: jobs + manage actions without Razorpay; 5b: Razorpay with a fake client in tests, real test keys still to add).
+6. Socket.io events, emails, the reminder and daily-summary jobs, a retry job for `refundStatus: failed`.
 
 Each step: integration tests with `mongodb-memory-server` and Node's built-in `fetch` against `createApp()` listening on a random port (no extra test library).
 
