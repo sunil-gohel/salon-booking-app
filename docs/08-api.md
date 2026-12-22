@@ -39,7 +39,6 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 423 | `ACCOUNT_LOCKED` | 5 failed logins → `details.retryAt` | O1 "wait 10 minutes" |
 | 429 | `RATE_LIMITED` | Too many requests from one IP | Toast "Try again in a minute" |
 | 500 | `INTERNAL` | Bug; logged on the server, no stack trace sent | Generic error |
-| 501 | `NOT_IMPLEMENTED` | `send-reminders` / `daily-summary` jobs until step 6 | — |
 | 502 | `PAYMENT_UNAVAILABLE` | Razorpay order could not be created; nothing was kept | C7 "Try again or pay at salon" |
 
 ### 1.2 Auth
@@ -58,7 +57,11 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | `POST /api/auth/login`, `/signup` | 10 / 10 min, one shared counter for both (plus the per-account lock in `owners`) |
 | `POST /api/bookings` | 10 / 10 min |
 | `/api/manage/*` | 30 / 10 min |
-| Everything else | 300 / 10 min |
+| Everything else under `/api` | 300 / 10 min |
+
+A request counts in one counter only. The Razorpay webhook and `/jobs/*` are never limited (they have a signature / a secret). Over the limit → 429 `RATE_LIMITED` with `Retry-After`. `createApp({ limits })` overrides the numbers in tests.
+- C8/C9 polling of endpoint 6 (every 2 s, max 30 s) is up to 15 requests, half of the manage limit: poll more slowly or stop early if a customer may need two payment tries.
+- **Check at deploy:** the limit is per `req.ip` with `trust proxy = 1`. Behind Vercel's rewrite **and** Render there may be two proxies; then every customer would share one IP and one counter. Log `req.ip` once in production and set the number of proxies to match.
 
 An in-memory counter resets when Render restarts; good enough for a single free instance.
 
@@ -135,13 +138,19 @@ Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
 ### 2.7 Scheduled jobs (`X-Jobs-Secret`)
 | # | Method & path | Schedule (cron-job.org) | Purpose |
 |---|---|---|---|
-| 32 | `POST /jobs/release-holds` · `POST /jobs/send-reminders` · `POST /jobs/daily-summary` | every 5 min · hourly · 8 am IST | Expire holds (TTL is the first safety net) · the one 24 h reminder · owner summary email |
+| 32 | `POST /jobs/release-holds` | every 5 min | Expire holds (TTL is the first safety net) |
+| 32 | `POST /jobs/send-reminders` | hourly | The one 24 h reminder |
+| 32 | `POST /jobs/daily-summary` | 8 am IST | Owner summary email |
+| 32 | `POST /jobs/retry-refunds` | every 30 min | Try refunds again that Razorpay refused |
 
 Each job is **idempotent**: running it twice does nothing extra (e.g. reminders only where `reminderSentAt` is empty), because cron services sometimes retry.
 
 - `X-Jobs-Secret` is compared with `JOBS_SECRET` in constant time (SHA-256 of both, then `timingSafeEqual`); missing or wrong → 403 `FORBIDDEN`. Jobs live at `/jobs/*`, outside `/api`.
 - `release-holds` → `{ "released": n }`: every `held` booking with `holdExpiresAt <= now` becomes `expired` (history `by: "system"`) and its blocks are deleted. One atomic update per booking on `{ status: "held" }`, so a booking confirmed by the webhook or "pay at salon" in the same moment is never expired, and its blocks are never deleted. A second run answers `released: 0`.
-- `send-reminders`, `daily-summary` → 501 `NOT_IMPLEMENTED` until step 6 (Resend).
+- `send-reminders` → `{ "sent": n }`: `booked` visits starting within 24 hours, with an email address and no `reminderSentAt`. Whoever booked (or re-booked) less than 24 hours ahead gets none, the confirmation is enough. `reminderSentAt` is claimed atomically **before** sending.
+- `daily-summary` → `{ "sent": n }`: today's visits to the owner of every live salon with `settings.dailySummaryEmail`. `salons.lastSummaryDate` (salon-local date) is claimed atomically: one email per salon and day.
+- Both give the claim back if the email fails, so the next run tries again (Resend's idempotency key stops a double email after a timeout).
+- `retry-refunds` → `{ "retried": n }`: `refundStatus: "failed"` goes through `startRefund()` again, oldest first, max 20 per run. A refund is tried at most every 25 minutes, so a cron that fires twice does not burn tries. After 5 tries in all (the first one included) → `needs_attention`, counted in O3 `stats.refundsNeedingAttention`; refund it in the Razorpay dashboard, the `refund.processed` webhook clears it.
 
 ## 3. Key endpoints in detail
 
@@ -242,6 +251,8 @@ The client stores nothing secret; `manageToken` is what the confirmation email l
   3. Booking `held` and hold running → `booked` with `paidPaise` / `dueAtSalonPaise` (same `confirmHold()` as "pay at salon": blocks extended to visit end + 1 day first, then `held → booked` atomically, so only one of the two wins).
   4. "Pay at salon" won a moment earlier → the booking stays as it is, but the money is recorded on it.
   5. Hold over (`expired`, or still `held` because the job has not run) → re-claim the same blocks: free → `booked`; taken, or the visit has already started → `payments.lateAfterHold = true`, booking `expired` (C8 · Paid after hold ended, endpoints 10, 11).
+  6. "Pay at salon" won and the visit is already cancelled → `refundStatus: "failed"`, so the next `retry-refunds` run sends the money back. Any other later status → `needs_attention`.
+- No email is sent for a late payment yet (only the three customer emails exist): the customer sees rebook / refund on the manage page.
 - `payment.failed` → `payments.status = failed`; the hold keeps running (C8 · Payment failed). A retry on the same order can still be captured.
 - `refund.processed` → `payments.status = refunded`, `refundStatus = processed`.
 - Always 200 once the signature is valid (unknown events and orders too); Razorpay retries non-2xx responses.
@@ -269,13 +280,13 @@ Actions (all 404 for a bad, old or forged link):
 - **11 refund**: one full refund; repeated or parallel taps → 200, no second refund.
 - Rebook **or** refund, never both: the choice (`payments.lateChoice`) is claimed atomically. A rebook that fails on a taken time releases it.
 
-**Refunds** (customer cancel, salon cancel, late payment): `startRefund()` first claims `refundStatus: "pending"` atomically, then calls Razorpay. If Razorpay refuses, the booking change stands and `refundStatus` becomes `failed` for a retry (step 6 job). `refund.processed` webhook → `processed`.
+**Refunds** (customer cancel, salon cancel, late payment): `startRefund()` first claims `refundStatus: "pending"` atomically, then calls Razorpay. If Razorpay refuses, the booking change stands and `refundStatus` becomes `failed` and the `retry-refunds` job tries again (§2.7). `refund.processed` webhook → `processed`.
 
 ### 3.7 `GET /api/owner/today?date=2026-12-14`
 `date` is optional (default: salon-local today).
 ```json
 { "date": "2026-12-14",
-  "stats": { "booked": 12, "inChair": 2, "waiting": 1, "toCheckOut": 1, "takenPaise": 845000 },
+  "stats": { "booked": 12, "inChair": 2, "waiting": 1, "toCheckOut": 1, "takenPaise": 845000, "refundsNeedingAttention": 0 },
   "staff": [
     { "id": "…b81", "name": "Shreya", "isActive": true, "breaks": [ { "start": "14:00", "end": "15:00" } ],
       "bookings": [ { "id": "…", "time": "10:30", "end": "12:15", "customer": "Priya Shah",
@@ -286,7 +297,7 @@ Actions (all 404 for a bad, old or forged link):
 - Shows `booked, waiting, in_chair, completed, no_show`; `held`, `expired` and `cancelled` are not shown (docs/06 §4).
 - `staff` = active stylists + inactive ones who still have bookings that day; `breaks` are that weekday's.
 - Money is **paise only**; the client formats "₹200 paid · ₹1,419 to collect".
-- `stats.booked` = bookings shown · `toCheckOut` = `in_chair` whose end has passed · `takenPaise` = full total of `completed` + `paidPaise` of the rest.
+- `stats.booked` = bookings shown · `toCheckOut` = `in_chair` whose end has passed · `takenPaise` = full total of `completed` + `paidPaise` of the rest · `refundsNeedingAttention` = refunds of the whole salon (any day) that failed 5 times.
 - Also the 30-second polling fallback when the socket is down.
 
 `GET /api/owner/bookings` (O6): `q` (name or phone, case-insensitive, regex characters escaped), `from`, `to` (salon-local dates; default from today), `staffId`, `status` (incl. `cancelled`), `page`, `limit` (default 20, max 50). Sorted by `start` ascending → `{ bookings, total, page }`.
@@ -294,7 +305,7 @@ Actions (all 404 for a bad, old or forged link):
 `GET /api/owner/bookings/:id` (O4) adds `visitCount` (completed bookings with this phone in this salon; `null` for a walk-in without phone) and `allowedActions` (e.g. `["waiting", "in_chair", "move", "cancel"]`).
 
 ### 3.8 `PATCH /api/owner/bookings/:id/status`
-Body `{ "status": "waiting" | "in_chair" | "completed" | "no_show" }`. Allowed moves (docs/06 §4): `booked → waiting | in_chair | no_show`, `waiting → in_chair`, `in_chair → completed`; anything else → 409 `INVALID_STATUS`. `no_show` only once the start time has passed, else 409 `NO_SHOW_TOO_EARLY`. Each change appends `{ status, at, by: "salon" }` to `history`. On `completed` / `no_show` the booking's blocks from the next 15-minute mark on are deleted, so the stylist shows as free for walk-ins. Socket `booking.updated` comes in step 6.
+Body `{ "status": "waiting" | "in_chair" | "completed" | "no_show" }`. Allowed moves (docs/06 §4): `booked → waiting | in_chair | no_show`, `waiting → in_chair`, `in_chair → completed`; anything else → 409 `INVALID_STATUS`. `no_show` only once the start time has passed, else 409 `NO_SHOW_TOO_EARLY`. Each change appends `{ status, at, by: "salon" }` to `history`. On `completed` / `no_show` the booking's blocks from the next 15-minute mark on are deleted, so the stylist shows as free for walk-ins. Sends `booking.updated` (§4).
 
 ### 3.9 `POST /api/owner/walk-ins`
 ```json
@@ -310,14 +321,24 @@ All owner availability checks use the slot engine with **lead time 0** (`dayAvai
 - Owner endpoints accept the salon's hidden services; a service or stylist of another salon → 404.
 
 ## 4. Real-time events (Socket.io)
-Connect to the Render URL with the token from endpoint 18; the server joins the socket to room `salon:<salonId>`.
+Connect to the Render URL with the token from endpoint 18: `io(API_URL, { auth: (cb) => getSocketToken().then((token) => cb({ token })) })`. A function, because the token lives 60 seconds and every reconnect needs a fresh one. The token must have `typ: "socket"`; missing, wrong or expired → `connect_error` with `UNAUTHENTICATED`. The server joins the socket to room `salon:<salonId>` taken from the token, never from the client. CORS allows `CLIENT_URL` only.
 
 | Event | Payload | When |
 |---|---|---|
-| `booking.created` | the O3 booking card object (3.7) | Online booking confirmed, pay-at-salon booking, walk-in |
-| `booking.updated` | `{ id, status, staffId, time, end }` | Status change, move, cancel |
+| `booking.created` | the O3 card (3.7) + `staffId`, `date` | Pay-at-salon booking, walk-in, and an online booking when it becomes `booked` (webhook, "pay at salon" from a hold, late payment, rebook) |
+| `booking.updated` | `{ id, status, staffId, date, time, end, paidPaise, dueAtSalonPaise }` | Status change, move, cancel, hold → `booked` (right after `booking.created`), a payment recorded on an already booked visit |
 
-Customers never use sockets.
+- `held` and `expired` bookings send nothing: the owner never sees them. Play the "new booking" sound on `booking.created` only.
+- All events leave from `services/events.js`. A socket problem is logged and never fails the request; O3 polls as a fallback. Customers never use sockets.
+
+### 4.1 Emails
+| Email | When | Idea |
+|---|---|---|
+| Confirmed | The booking becomes `booked`, by any path | Visit, price, cancel rule, manage link `CLIENT_URL/m/<token>` |
+| Reminder | `send-reminders` | Link to confirm or cancel |
+| Cancelled | Customer or salon cancel | Refund amount if something was paid, link to book again |
+
+At most these three per booking; no email address → none. They are sent after the response, and `sendEmail()` never throws, so a slow or failing email service cannot hurt a booking or the webhook. The owner gets the daily summary.
 
 ## 5. Implementation order (Phase 4)
 1. ✅ Step 1–2: Express skeleton, slot engine, models, unique-index test.
@@ -325,7 +346,7 @@ Customers never use sockets.
 3. ✅ `POST /api/bookings` + manage token + endpoint 6 (pay at salon first, no Razorpay yet). Online modes create a `held` booking with `razorpay: null` until step 5.
 4. Owner auth (13–18) ✅, then owner setup (19–25) ✅, then daily work (26–31) ✅.
 5. Razorpay order + webhook (12) + hold flows (7, 10, 11) + jobs (32) ✅ (5a: jobs + manage actions without Razorpay; 5b: Razorpay with a fake client in tests, real test keys still to add).
-6. Socket.io events, emails, the reminder and daily-summary jobs, a retry job for `refundStatus: failed`.
+6. Rate limits, Socket.io events, emails, jobs for reminders, daily summary and refund retries ✅ (real Resend key still to add).
 
 Each step: integration tests with `mongodb-memory-server` and Node's built-in `fetch` against `createApp()` listening on a random port (no extra test library).
 

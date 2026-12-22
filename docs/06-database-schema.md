@@ -66,6 +66,7 @@ No `customers` collection in MVP: customers book as guests. "3rd visit" in O4 is
 | settings.payAtSalonAllowed | Boolean | C7 option "Pay at salon" |
 | settings.dailySummaryEmail | Boolean | O9 toggle |
 | photos | `[String]` (URLs, max 3) | C2; small images only (slow 4G) |
+| lastSummaryDate | String "YYYY-MM-DD" (salon-local) | One daily summary email per day |
 | isLive | Boolean, default false | Link works only after onboarding (O2) |
 
 Hold time is a constant in code (10 min), not a setting, so the backend stays simple (decided in O9).
@@ -139,7 +140,11 @@ Why `serviceIds` lives on staff, not on services: the owner edits skills per per
 | amountPaise | Number | ₹200 advance or full |
 | status | `"created" \| "captured" \| "failed" \| "refunded"` | C8 states |
 | refundId | String | "Refund ID sent to your email" |
+| refundStatus | `"pending" \| "processed" \| "failed" \| "needs_attention"` | `failed` → the retry-refunds job; `needs_attention` after 5 tries → O3 |
+| refundAttempts, refundTriedAt | Number, Date | Max 5 tries, at least 25 min apart |
 | lateAfterHold | Boolean | C8 · Paid after hold ended |
+| lateChoice | `"rebook" \| "refund"` | Claimed atomically, so never both |
+| amountMismatch | Boolean | Captured amount ≠ order amount: not booked, a human must look |
 
 ## 4. Booking status lifecycle
 
@@ -178,6 +183,7 @@ StatusPill mapping: `booked` → Booked · `waiting` → Waiting · `in_chair` �
 | timeblocks | `{ staffId: 1, start: 1 }` **unique** | Double-booking guard + free-slot lookup |
 | timeblocks | `{ expiresAt: 1 }` TTL (`expireAfterSeconds: 0`) | Auto-release |
 | payments | `{ razorpayOrderId: 1 }` unique, `{ razorpayPaymentId: 1 }` unique sparse | Webhook |
+| payments | `{ refundStatus: 1, refundTriedAt: 1 }` | Retry-refunds job, O3 count |
 
 ## 6. Example booking document
 

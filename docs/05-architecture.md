@@ -29,7 +29,7 @@ flowchart LR
   subgraph Render["Render web service (free)"]
     API["Express REST API"]
     IO["Socket.io (owner live updates)"]
-    JOBS["/jobs/* endpoints<br/>(release holds, reminders, daily summary)"]
+    JOBS["/jobs/* endpoints<br/>(release holds, reminders, daily summary, refund retries)"]
   end
   DB[("MongoDB Atlas<br/>free cluster")]
   RZ["Razorpay (test mode)<br/>Checkout + webhook"]
@@ -58,7 +58,7 @@ flowchart LR
 | Database | MongoDB Atlas + Mongoose | Data + unique indexes that make double booking impossible | Business logic |
 | Real-time | Socket.io on the same Render service | Push "new booking / status changed" to the owner's open dashboard | Customers (they don't need live updates) |
 | Payments | Razorpay test mode | Checkout popup, payment, refunds | Our booking state (we confirm only after verifying the webhook) |
-| Email | Resend (Nodemailer as fallback) | Confirmation, one 24 h reminder, daily owner summary | Marketing |
+| Email | Resend REST API over `fetch` (`EMAIL_TRANSPORT=log` locally and in tests) | Confirmation, one 24 h reminder, daily owner summary | Marketing |
 | Scheduler | cron-job.org (or GitHub Actions) | Calls protected `/jobs/*` URLs on time | Running code itself |
 
 ## 4. Key decisions
@@ -103,7 +103,7 @@ Each booking or hold claims 15-minute blocks for one stylist (`staffId + blockSt
 
 ### 4.6 Scheduled jobs on a sleeping free server
 Render's free web service sleeps after 15 minutes without traffic and needs about a minute to wake up, so an in-process cron is not reliable.
-- cron-job.org calls protected endpoints (secret header): `/jobs/release-holds` (every 5 min), `/jobs/send-reminders` (hourly), `/jobs/daily-summary` (8 am IST).
+- cron-job.org calls protected endpoints (secret header): `/jobs/release-holds` (every 5 min), `/jobs/send-reminders` (hourly), `/jobs/daily-summary` (8 am IST), `/jobs/retry-refunds` (every 30 min).
 - These calls also keep the API awake during salon hours, so customers rarely hit the ~1 min cold start. One always-on service fits inside the 750 free instance hours per month.
 - The client shows a friendly "Waking up the salon…" skeleton if the first request is slow.
 
@@ -159,9 +159,16 @@ JOBS_SECRET=
 RAZORPAY_KEY_ID=
 RAZORPAY_KEY_SECRET=
 RAZORPAY_WEBHOOK_SECRET=
+EMAIL_TRANSPORT=log
 RESEND_API_KEY=
+EMAIL_FROM="Salon Booking <onboarding@resend.dev>"
+EMAIL_TEST_TO=
 CLIENT_URL=http://localhost:5173
 ```
+
+- `EMAIL_TRANSPORT`: `log` (default, nothing is sent) or `resend`. Production needs `resend` + `RESEND_API_KEY`.
+- `EMAIL_TEST_TO`: if set, every email goes to this one address, with `[to: real@address]` in the subject. Resend's `onboarding@resend.dev` sender only delivers to your own address, so keep it set until a domain is verified.
+- `CLIENT_URL`: links in emails and the only origin Socket.io accepts.
 
 ## 7. Free-tier limits we design around (checked 15 Dec 2026)
 
