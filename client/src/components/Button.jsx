@@ -1,4 +1,5 @@
 import { LoaderCircle } from 'lucide-react'
+import { Link } from 'react-router'
 
 // Figma: Button (Style × State). Hover, Focus and Pressed are CSS states, not props.
 const VARIANTS = {
@@ -11,6 +12,7 @@ const INTERACTIVE = {
   secondary: 'hovered:bg-brand-primary-subtle pressed:bg-brand-primary-muted',
   ghost: 'hovered:bg-brand-primary-subtle pressed:bg-brand-primary-muted',
 }
+const SHAPE = 'relative inline-flex h-12 min-w-[88px] items-center justify-center gap-2 rounded-md px-6 text-label-button outline-border-focus focused:outline-2 focused:outline-offset-2'
 const DISABLED = 'bg-bg-subtle text-text-disabled cursor-not-allowed'
 
 /**
@@ -30,7 +32,7 @@ export function Button({ variant = 'primary', icon: Icon, loading = false, loadi
       aria-busy={loading || undefined}
       // aria-disabled does not stop clicks by itself; preventDefault also stops a form submit
       onClick={(e) => (blocked ? e.preventDefault() : onClick?.(e))}
-      className={`relative inline-flex h-12 min-w-[88px] items-center justify-center gap-2 rounded-md px-6 text-label-button outline-border-focus focused:outline-2 focused:outline-offset-2 ${look} ${className}`}
+      className={`${SHAPE} ${look} ${className}`}
       {...rest}
     >
       <span aria-hidden={loading || undefined} className={`inline-flex items-center gap-2 ${loading ? 'invisible' : ''}`}>
@@ -44,5 +46,16 @@ export function Button({ variant = 'primary', icon: Icon, loading = false, loadi
         </span>
       )}
     </button>
+  )
+}
+
+/** Same look for going somewhere: `to` = a page of this app, `href` = tel:, another site … */
+export function ButtonLink({ variant = 'primary', icon: Icon, to, className = '', children, ...rest }) {
+  const Tag = to ? Link : 'a'
+  return (
+    <Tag {...(to && { to })} className={`${SHAPE} ${VARIANTS[variant]} ${INTERACTIVE[variant]} ${className}`} {...rest}>
+      {Icon && <Icon size={20} aria-hidden="true" />}
+      {children}
+    </Tag>
   )
 }

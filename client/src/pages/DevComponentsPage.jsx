@@ -4,7 +4,10 @@ import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
 import { IconButton } from '../components/IconButton.jsx'
 import { Input } from '../components/Input.jsx'
+import { ServiceCard } from '../components/ServiceCard.jsx'
 import { StatusPill } from '../components/StatusPill.jsx'
+import { Stepper } from '../components/Stepper.jsx'
+import { StickyFooter } from '../components/StickyFooter.jsx'
 import { Toast, useToast } from '../components/Toast.jsx'
 
 const Section = ({ title, children }) => (
@@ -28,6 +31,7 @@ const INPUT_STATES = {
   Default: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus', defaultValue: '98250 12345' }, Filled: { defaultValue: '98250 12345' },
   Error: { defaultValue: '98250 12345', error: 'Enter a valid 10-digit mobile number' }, 'Error + Focus': { 'data-preview': 'focus', defaultValue: '98250 12345', error: 'Enter a valid 10-digit mobile number' }, Disabled: { defaultValue: '98250 12345', disabled: true },
 }
+const HAIRCUT = { name: 'Haircut & blow dry', durationMin: 45, staffNames: ['Shreya', 'Ravi'], pricePaise: 71900, onToggle: () => {} }
 const TOAST = { message: 'New booking · Priya Shah · 10:30 am', actionLabel: 'View' }
 
 export function Component() {
@@ -63,6 +67,27 @@ export function Component() {
             </Cell>
           ))}
         </div>
+      </Section>
+
+      <Section title="ServiceCard">
+        <div className="grid gap-4 tablet:grid-cols-2">
+          {[false, true].map((selected) => Object.entries({ Default: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus' }, Pressed: { 'data-preview': 'pressed' } }).map(([name, props]) => (
+            <div key={`${selected}${name}`} className="flex max-w-[328px] flex-col gap-2">
+              <span className="text-caption text-text-secondary">{`${selected ? 'Selected' : 'Not selected'} · ${name}`}</span>
+              <ServiceCard {...HAIRCUT} selected={selected} {...props} />
+            </div>
+          )))}
+          <div className="max-w-[328px]"><ServiceCard {...HAIRCUT} unavailable="Not available today" /></div>
+        </div>
+      </Section>
+
+      <Section title="Stepper">
+        <div className="grid gap-6 tablet:grid-cols-2">{[1, 2, 3, 4].map((n) => <Stepper key={n} current={n} />)}</div>
+      </Section>
+
+      <Section title="StickyFooter">
+        <StickyFooter summary="2 services · 1h 45m" total="₹1,619" spoken="" />
+        <StickyFooter summary="Pick at least 1 service" total="₹0" spoken="" disabled />
       </Section>
 
       <Section title="StatusPill">

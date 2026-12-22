@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDay, formatPaise, formatTime, formatTimeRange } from './format.js'
+import { formatDate, formatDay, formatDuration, formatPaise, formatTime, formatTimeRange, speakDuration, speakPaise } from './format.js'
 
 const IST = 'Asia/Kolkata'
 
@@ -30,4 +30,16 @@ describe('times are shown in the salon timezone', () => {
   it('a salon-local date from the API needs no timezone', () => {
     expect(formatDate('2026-12-14')).toBe('Mon 14 Dec')
   })
+})
+
+describe('durations', () => {
+  it.each([[45, '45 min', '45 minutes'], [60, '1h', '1 hour'], [105, '1h 45m', '1 hour 45 minutes'], [120, '2h', '2 hours'], [121, '2h 1m', '2 hours 1 minute']])('%i → %s, spoken "%s"', (min, text, spoken) => {
+    expect(formatDuration(min)).toBe(text)
+    expect(speakDuration(min)).toBe(spoken)
+  })
+})
+
+it('speakPaise: words, because "₹" is skipped or misread by many screen readers', () => {
+  expect(speakPaise(161900)).toBe('rupees 1619')
+  expect(speakPaise(71950)).toBe('rupees 719.50')
 })

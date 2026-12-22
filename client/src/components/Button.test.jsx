@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Button } from './Button.jsx'
+import { MemoryRouter } from 'react-router'
+import { Button, ButtonLink } from './Button.jsx'
 
 describe('Button', () => {
   it('is a native button that never submits a form by accident', () => {
@@ -33,5 +34,13 @@ describe('Button', () => {
     fireEvent.click(b)
     expect(onClick).not.toHaveBeenCalled()
     expect(onSubmit).not.toHaveBeenCalled()
+  })
+})
+
+describe('ButtonLink', () => {
+  it('looks like a Button but is a real link, inside the app and outside', () => {
+    render(<MemoryRouter><ButtonLink to="/s/glow-studio/book">Book now</ButtonLink><ButtonLink href="tel:+91980" variant="secondary">Call</ButtonLink></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Book now' }).getAttribute('href')).toBe('/s/glow-studio/book')
+    expect(screen.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe('tel:+91980')
   })
 })

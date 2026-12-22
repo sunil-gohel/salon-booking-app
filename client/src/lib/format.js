@@ -31,3 +31,18 @@ export function formatDay(moment, timeZone) {
 
 // The API's salon-local dates, "2026-12-14" → "Mon 14 Dec". Read and written in UTC, so it cannot shift.
 export const formatDate = (date) => formatDay(`${date}T00:00:00Z`, 'UTC')
+
+// Minutes → "45 min", "1h", "1h 45m"
+export function formatDuration(min) {
+  if (min < 60) return `${min} min`
+  const rest = min % 60
+  return `${Math.floor(min / 60)}h${rest ? ` ${rest}m` : ''}`
+}
+
+// The same for screen readers: "1h 45m" and "₹" are read as letters or not at all.
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+export function speakDuration(min) {
+  const h = Math.floor(min / 60), m = min % 60
+  return [h && count(h, 'hour'), (m || !h) && count(m, 'minute')].filter(Boolean).join(' ')
+}
+export const speakPaise = (paise) => `rupees ${paise % 100 === 0 ? paise / 100 : (paise / 100).toFixed(2)}`

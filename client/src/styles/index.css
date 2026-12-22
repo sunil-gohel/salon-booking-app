@@ -11,11 +11,14 @@
   &[data-preview="hover"] { @slot; }
 }
 @custom-variant focused (&:is(:focus-visible, [data-preview="focus"]));
+/* A card that contains the focused checkbox. */
+@custom-variant child-focused (&:is(:has(:focus-visible), [data-preview="focus"]));
 /* After "hovered", so a hovered field that has the focus keeps its focus border. */
 @custom-variant field-focused (&:is(:focus-within, [data-preview="focus"]));
 @custom-variant pressed (&:is(:active, [data-preview="pressed"]));
 
 @layer base {
-  html { font-family: theme(fontFamily.sans); }
+  /* Tab never leaves a field hidden behind the StickyFooter (WCAG 2.4.11): footer height + focus ring. */
+  html { font-family: theme(fontFamily.sans); scroll-padding-bottom: calc(theme(spacing.16) + theme(spacing.4)); }
   body { background: theme(colors.bg-canvas); color: theme(colors.text-primary); font-size: 0.875rem; line-height: 1.25rem; }
 }
