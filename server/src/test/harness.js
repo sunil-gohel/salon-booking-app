@@ -22,7 +22,7 @@ export const at = (hhmm, date = MONDAY) => {
 // All tests share one IP and a clock that restarts at 10:05, so real limits would add up.
 // rateLimits.integration.test.js tests the real numbers.
 const high = { max: 1_000_000, windowMs: 60_000 }
-export const NO_LIMITS = { booking: high, manageRead: high, manage: high, general: high }
+export const NO_LIMITS = { booking: high, demoPay: high, manageRead: high, manage: high, general: high }
 
 export const TEST_ENV = {
   JWT_ACCESS_SECRET: 'access-secret',
@@ -31,6 +31,7 @@ export const TEST_ENV = {
   JOBS_SECRET: 'jobs-secret-for-tests',
   RAZORPAY_WEBHOOK_SECRET: 'webhook-secret-for-tests',
   CLIENT_URL: 'http://localhost:5180',
+  PAYMENT_PROVIDER: '', // = demo; never a real payment from a test
   EMAIL_TRANSPORT: 'log', // never a real email from a test
   EMAIL_TEST_TO: '',
 }

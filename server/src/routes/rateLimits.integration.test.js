@@ -53,6 +53,13 @@ describe('rate limits', () => {
     expect((await manage('2.0.2.1')).status).toBe(429)
   })
 
+  it('demo payment: 30 per 10 min, then 429', async () => {
+    const pay = () => call(`${t.base}/payments/demo/complete`, { method: 'POST', body: {}, headers: from('4.0.0.1') })
+    expect(await statuses(30, pay)).toEqual(Array(30).fill(400))
+    expect((await pay()).status).toBe(429)
+    expect((await salon('4.0.0.1')).status).toBe(200)
+  })
+
   it('everything else: 300 per 10 min together; booking keeps its own counter', async () => {
     const got = await statuses(300, (i) => (i % 2 ? salon('3.0.0.1') : call(`${t.base}/owner/today`, { headers: from('3.0.0.1') })))
     expect(got).not.toContain(429)

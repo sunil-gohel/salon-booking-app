@@ -44,6 +44,7 @@ publicRouter.get('/salons/:slug', async (req, res) => {
     salon: {
       name: salon.name, slug: salon.slug, address: salon.address, phone: salon.phone, timezone: salon.timezone,
       openNow: openNow(salon, new Date()),
+      paymentProvider: req.app.locals.razorpay.demo ? 'demo' : 'razorpay', // demo: C7 does not load Razorpay's script
       settings: { cancellationHours: salon.settings.cancellationHours, bookingWindowDays: salon.settings.bookingWindowDays, advance: salon.settings.advance, payAtSalonAllowed: salon.settings.payAtSalonAllowed },
       photos: salon.photos ?? [],
     },
@@ -115,6 +116,9 @@ publicRouter.get('/salons/:slug/availability/next', async (req, res) => {
 // 5. POST /api/bookings — C7 Confirm & pay
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
+// What the client needs to open the checkout. `demo`: ours instead of Razorpay's.
+const checkoutOf = (client, orderId, amountPaise) => ({ orderId, keyId: client.keyId(), amountPaise, ...(client.demo && { demo: true }) })
+
 /** The same key again: the first booking as it is now, without doing anything twice. */
 async function sameBooking(req, booking, now) {
   const running = booking.status === 'held' && booking.holdExpiresAt > now
@@ -126,7 +130,7 @@ async function sameBooking(req, booking, now) {
     booking: publicBooking(booking, staff?.name),
     manageToken: manageTokenFor(booking),
     // Nothing to pay any more once the hold is over: C8 says so.
-    razorpay: payment ? { orderId: payment.razorpayOrderId, keyId: req.app.locals.razorpay.keyId(), amountPaise: payment.amountPaise } : null,
+    razorpay: payment ? checkoutOf(req.app.locals.razorpay, payment.razorpayOrderId, payment.amountPaise) : null,
     holdMinutes: running ? (booking.holdExpiresAt - now) / 60000 : undefined, // what is left of the 10
   }
 }
@@ -213,7 +217,7 @@ publicRouter.post('/bookings', async (req, res) => {
     try {
       const order = await client.createOrder({ amountPaise, receipt: String(booking._id) })
       await Payment.create({ bookingId: booking._id, salonId: salon._id, razorpayOrderId: order.id, amountPaise })
-      razorpay = { orderId: order.id, keyId: client.keyId(), amountPaise }
+      razorpay = checkoutOf(client, order.id, amountPaise)
     } catch (err) {
       await TimeBlock.deleteMany({ bookingId: booking._id })
       await Booking.deleteOne({ _id: booking._id })

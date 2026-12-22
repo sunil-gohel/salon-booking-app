@@ -24,6 +24,7 @@ export function rateLimit({ max, windowMs }) {
 const TEN_MIN = 10 * 60 * 1000
 export const DEFAULT_LIMITS = {
   booking: { max: 10, windowMs: TEN_MIN }, // POST /api/bookings
+  demoPay: { max: 30, windowMs: TEN_MIN }, // POST /api/payments/demo/complete
   manageRead: { max: 120, windowMs: TEN_MIN }, // GET /api/manage/:token, polled every 2 s after paying
   manage: { max: 30, windowMs: TEN_MIN }, // actions: every other method on /api/manage/*
   general: { max: 300, windowMs: TEN_MIN }, // every other /api route
@@ -38,6 +39,7 @@ export function applyRateLimits(app, limits = {}) {
   }
   const general = rateLimit(limits.general ?? DEFAULT_LIMITS.general)
   app.post('/api/bookings', own(limits.booking ?? DEFAULT_LIMITS.booking))
+  app.post('/api/payments/demo/complete', own(limits.demoPay ?? DEFAULT_LIMITS.demoPay))
   const manageRead = own(limits.manageRead ?? DEFAULT_LIMITS.manageRead)
   const manageAction = own(limits.manage ?? DEFAULT_LIMITS.manage)
   app.use('/api/manage', (req, res, next) => (['GET', 'HEAD'].includes(req.method) ? manageRead : manageAction)(req, res, next))

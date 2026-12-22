@@ -1,6 +1,7 @@
 // Razorpay webhook handling (docs/08 §3.5). The booking is confirmed ONLY from here
 // (or "pay at salon"), never from the browser: the browser can be faked, a signed webhook cannot.
 import crypto from 'node:crypto'
+import { ApiError, badRequest } from '../lib/errors.js'
 import { Booking, Payment, TimeBlock } from '../models/index.js'
 import { SlotTakenError, claimBlocks, confirmedBlockExpiry } from './bookings.js'
 import { emailConfirmed, emailLatePayment } from './bookingEmails.js'
@@ -8,12 +9,26 @@ import { bookingConfirmed, bookingUpdated } from './events.js'
 import { confirmHold } from './holds.js'
 
 // Razorpay signs the exact raw body: hex HMAC-SHA256 with the webhook secret.
+export const signWebhook = (rawBody, secret = process.env.RAZORPAY_WEBHOOK_SECRET) => crypto.createHmac('sha256', secret).update(rawBody).digest('hex')
+
 // Constant-time compare, and a length check first (timingSafeEqual needs equal lengths).
 export function validWebhookSignature(rawBody, signature, secret = process.env.RAZORPAY_WEBHOOK_SECRET) {
   if (!secret || typeof signature !== 'string' || !Buffer.isBuffer(rawBody)) return false
-  const expected = Buffer.from(crypto.createHmac('sha256', secret).update(rawBody).digest('hex'))
+  const expected = Buffer.from(signWebhook(rawBody, secret))
   const given = Buffer.from(signature)
   return given.length === expected.length && crypto.timingSafeEqual(given, expected)
+}
+
+/** Every webhook comes in here: from Razorpay over HTTP, and in demo mode from services/demoPayments.js. */
+export async function receiveWebhook(rawBody, signature, now = new Date()) {
+  if (!validWebhookSignature(rawBody, signature)) throw new ApiError(400, 'INVALID_SIGNATURE', 'Webhook signature does not match')
+  let event
+  try {
+    event = JSON.parse(rawBody.toString('utf8'))
+  } catch {
+    throw badRequest('Body must be valid JSON')
+  }
+  await handleWebhook(event, now)
 }
 
 export async function handleWebhook(event, now = new Date()) {
