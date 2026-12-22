@@ -24,5 +24,6 @@ Only here, between the Banner and the buttons (not in Figma): whether the custom
 - Both sheets start with the focus on their heading, not on a field, so no keyboard covers them.
 - "3rd visit" counts this visit; a walk-in without a phone has no such line.
 
-## Please decide
-- Should a moved customer get an email? None exists yet, the sheet asks the owner to call.
+## Decided and open
+- Decided: a moved customer gets an email. The sheet says so. Without an address it asks to call after the move, and the toast has a "Call" link and stays until dismissed (a Toast with an X, not red: not drawn in Figma yet).
+- A reminder that was already sent before the move is not sent again (one reminder only).

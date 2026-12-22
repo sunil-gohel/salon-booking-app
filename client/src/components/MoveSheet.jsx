@@ -99,7 +99,7 @@ export function MoveSheet({ booking, today, onMoved, onRefused, onFailed, onClos
     }
   }
 
-  const { name, phone } = booking.customer
+  const { name, phone, email } = booking.customer
   return (
     // Not closed while it is being saved, or nobody would see how it went.
     <Sheet ref={dialog} labelledBy={`${id}-title`} onClose={onClose} onCancel={(e) => { if (sending.current) e.preventDefault() }}>
@@ -143,8 +143,7 @@ export function MoveSheet({ booking, today, onMoved, onRefused, onFailed, onClos
             )}
           </>
         )}
-        {/* There is no such email yet. */}
-        {phone && person && <p className="text-caption text-text-secondary">{`${name} gets no message about this. Please call.`}</p>}
+        {(email || phone) && person && <p className="text-caption text-text-secondary">{email ? `${name} gets an email with the new time.` : `${name} has no email address here. Please call after the move.`}</p>}
 
         <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col border-t border-border-default bg-bg-surface p-4">
           <Button disabled={!slot} loading={busy} loadingLabel="Moving…" onClick={move}>{slot ? `Move to ${dayAndClock(date, slot.time, today)}` : 'Pick a time'}</Button>

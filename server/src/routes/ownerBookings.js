@@ -13,7 +13,7 @@ import {
 import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
 import { refundPaidBooking, retryRefundOf } from '../services/payments.js'
 import { DAY_STATUSES, cardView } from '../services/bookingViews.js'
-import { emailCancelled } from '../services/bookingEmails.js'
+import { emailCancelled, emailMoved } from '../services/bookingEmails.js'
 import { bookingCreated, bookingUpdated } from '../services/events.js'
 import { canDoAll, dayAvailability } from '../slots/availability.js'
 import { BLOCK_MIN } from '../slots/freeStarts.js'
@@ -309,43 +309,52 @@ export function registerBookingRoutes(router) {
     const totalMin = (booking.end - booking.start) / 60000
     const end = new Date(start.getTime() + totalMin * 60000)
     const local = utcToZoned(start, salon.timezone)
+    // A repeated request (the answer to the first one got lost): it is there already, and not a second move.
+    const from = { staffId: booking.staffId, start: booking.start, end: booking.end, status: booking.status }
+    if (String(from.staffId) === String(staff._id) && from.start.getTime() === start.getTime()) return res.json({ booking: await detailView(booking, salon) })
+
     // The booking's own blocks count as free, so it can shift by 15 minutes.
     const check = () => ownerDay({ salon, staffList: [staff], staffId: staff._id, serviceIds, totalMin, date: local.date, now, ignoreBookingId: booking._id })
     const day = await check()
     if (!day.slots.some((s) => s.minutes === local.minutes)) throw slotTakenError(salon, staffList, local.date, day.slots, local.minutes)
 
-    // Swap the blocks. If the new ones are taken in the meantime (E11000),
-    // put the old ones back so the booking keeps its original time.
+    // The booking first: of two moves at the same moment only one still finds it at the old place,
+    // and only that one may touch the blocks and send the email.
+    const changed = () => new ApiError(409, 'INVALID_STATUS', 'This booking changed meanwhile. Please refresh.')
+    const mine = { _id: booking._id, salonId: salon._id }
+    // Who waits in the salon today does not wait there on another day.
+    const otherDay = local.date !== utcToZoned(booking.start, salon.timezone).date
+    const to = { staffId: staff._id, start, end }
+    const updated = await Booking.findOneAndUpdate(
+      { ...mine, ...from },
+      { $set: { ...to, ...(otherDay && { status: 'booked' }) }, $push: { history: { status: 'moved', at: now, by: 'salon' } } },
+      { returnDocument: 'after' },
+    )
+    if (!updated) throw changed()
+
+    // Then the blocks. If the new ones are taken in the meantime (E11000), everything goes back.
     const oldBlocks = await TimeBlock.find({ bookingId: booking._id }).lean()
-    await TimeBlock.deleteMany({ bookingId: booking._id })
-    const restoreOld = async () => {
-      if (!oldBlocks.length) return
-      try {
-        await TimeBlock.insertMany(oldBlocks, { ordered: false })
-      } catch (err) {
-        console.error(`Could not restore blocks of booking ${booking._id}`, err) // someone took the old time in between
-      }
-    }
     try {
-      await claimBlocks({ _id: booking._id, staffId: staff._id, start, end }, confirmedBlockExpiry(end), now)
+      await TimeBlock.deleteMany({ bookingId: booking._id })
+      await claimBlocks({ _id: booking._id, ...to }, confirmedBlockExpiry(end), now)
     } catch (err) {
-      await restoreOld()
+      const back = await Booking.updateOne({ ...mine, ...to, status: { $in: MOVABLE } }, { $set: from, $pop: { history: 1 } })
+      if (back.modifiedCount && oldBlocks.length) {
+        try {
+          await TimeBlock.insertMany(oldBlocks, { ordered: false })
+        } catch (e) {
+          console.error(`Could not restore blocks of booking ${booking._id}`, e) // someone took the old time in between
+        }
+      }
       if (err instanceof SlotTakenError) throw slotTakenError(salon, staffList, local.date, (await check()).slots, local.minutes)
       throw err
     }
-
-    // Who waits in the salon today does not wait there on another day.
-    const otherDay = local.date !== utcToZoned(booking.start, salon.timezone).date
-    const updated = await Booking.findOneAndUpdate(
-      { _id: booking._id, salonId: salon._id, status: { $in: MOVABLE } },
-      { $set: { staffId: staff._id, start, end, ...(otherDay && { status: 'booked' }) }, $push: { history: { status: 'moved', at: now, by: 'salon' } } },
-      { returnDocument: 'after' },
-    )
-    if (!updated) { // status changed meanwhile (e.g. cancelled on another phone): undo the swap
+    // Cancelled on another phone while the blocks were changing: do not keep the time.
+    if (await Booking.exists({ ...mine, status: 'cancelled' })) {
       await TimeBlock.deleteMany({ bookingId: booking._id })
-      await restoreOld()
-      throw new ApiError(409, 'INVALID_STATUS', 'This booking changed meanwhile. Please refresh.')
+      throw changed()
     }
+    emailMoved(updated, from)
     await bookingUpdated(updated, salon)
     res.json({ booking: await detailView(updated, salon) })
   })

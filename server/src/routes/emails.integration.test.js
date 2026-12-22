@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { Booking, Payment, Salon } from '../models/index.js'
+import { Booking, Payment, Salon, TimeBlock } from '../models/index.js'
 import { emailsSettled, outbox } from '../services/email.js'
 import { releaseExpiredHolds } from '../services/holds.js'
 import { fakeRazorpay, signedWebhook } from '../test/fakeRazorpay.js'
 import { at, call, ownerHeaders, setNow, useTestApp } from '../test/harness.js'
 
-// Customer emails: confirmed and cancelled (the reminder is in jobs). EMAIL_TRANSPORT=log keeps them in `outbox`.
+// Customer emails: confirmed, moved, cancelled, late payment (the reminder is in jobs). EMAIL_TRANSPORT=log keeps them in `outbox`.
 const razorpay = fakeRazorpay()
 const t = useTestApp(() => ({ razorpay }))
 beforeEach(() => razorpay.reset())
@@ -163,6 +163,94 @@ describe('cancelled', () => {
     const [m] = await mails()
     expect(m.text).toContain('Glow Studio had to cancel')
     expect((await owner('POST', `/bookings/${r.body.booking.id}/cancel`, {})).status).toBe(409)
+    expect(await mails()).toEqual([])
+  })
+})
+
+describe('moved', () => {
+  const move = (r, start, staff) => owner('POST', `/bookings/${r.body.booking.id}/move`, { start: start.toISOString(), ...(staff && { staffId: String(staff._id) }) })
+  async function booked(over) {
+    const r = await book('at_salon', over)
+    await mails() // the confirmation
+    return r
+  }
+
+  it('says the old and the new time and the stylist, and the manage link shows the new time', async () => {
+    const r = await booked()
+    expect((await move(r, at('16:15'), t.demo.staff.ravi)).status).toBe(200)
+    const [m, ...rest] = await mails()
+    expect(rest).toEqual([])
+    expect(m).toMatchObject({ to: 'priya@example.com', subject: 'Your booking moved to Mon 21 Dec · 4:15 pm' })
+    for (const body of [m.text, m.html]) {
+      for (const part of ['Priya Shah', 'New time: Mon 21 Dec, 4:15 pm', 'Old time: Mon 21 Dec, 3:00 pm', 'Stylist: Ravi (before: Shreya)', '+919800000000', '2 hours before']) expect(body).toContain(part)
+    }
+    const link = m.text.match(/http:\/\/localhost:5180\/m\/(\S+)/)
+    expect(m.html).toContain(link[0])
+    for (const token of [link[1], r.body.manageToken]) { // the link from the first email leads to the same page
+      expect((await call(`${t.base}/manage/${token}`)).body.booking.start).toBe(at('16:15').toISOString())
+    }
+  })
+
+  it('same stylist: no "before"; only another stylist: the time is not called new', async () => {
+    const r = await booked()
+    await move(r, at('16:00'))
+    expect((await mails())[0].text).toMatch(/Stylist: Shreya\n/)
+    await move(r, at('16:00'), t.demo.staff.ravi)
+    const [m] = await mails()
+    expect(m.text).toContain('Time: Mon 21 Dec, 4:00 pm (not changed)')
+    expect(m.text).not.toContain('Old time')
+  })
+
+  it('one email per move: a repeated request changes nothing and sends nothing', async () => {
+    const r = await booked()
+    await move(r, at('16:00'))
+    const again = await move(r, at('16:00'))
+    expect(again).toMatchObject({ status: 200, body: { booking: { time: '16:00' } } })
+    expect(await subjects()).toHaveLength(1)
+    expect((await Booking.findById(r.body.booking.id)).history.filter((h) => h.status === 'moved')).toHaveLength(1)
+    await move(r, at('17:00'))
+    await move(r, at('16:00')) // back again is a move of its own
+    expect(await subjects()).toEqual(['Your booking moved to Mon 21 Dec · 5:00 pm', 'Your booking moved to Mon 21 Dec · 4:00 pm'])
+  })
+
+  it('the same move twice at the same moment: one email, and the blocks are at the new time', async () => {
+    const r = await booked()
+    const answers = await Promise.all([move(r, at('16:00')), move(r, at('16:00')), move(r, at('16:00'))])
+    expect(answers.filter((a) => a.status === 200).length).toBeGreaterThan(0)
+    expect(await subjects()).toHaveLength(1)
+    const booking = await Booking.findById(r.body.booking.id)
+    expect(booking.start).toEqual(at('16:00'))
+    expect((await TimeBlock.find({ bookingId: booking._id }).sort({ start: 1 })).map((b) => b.start)).toEqual([at('16:00'), at('16:15'), at('16:30')])
+  })
+
+  it('Resend gets another idempotency key for every move', async () => {
+    const r = await booked()
+    vi.stubEnv('EMAIL_TRANSPORT', 'resend')
+    vi.stubEnv('RESEND_API_KEY', 'key-for-tests')
+    const realFetch = globalThis.fetch
+    const keys = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (!String(url).startsWith('https://api.resend.com')) return realFetch(url, init)
+      keys.push(init.headers['idempotency-key'])
+      return { ok: true }
+    })
+    try {
+      await move(r, at('16:00'))
+      await emailsSettled()
+      await move(r, at('17:00'))
+      await emailsSettled()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    const { id } = r.body.booking
+    expect(keys).toEqual([`moved/${id}/1`, `moved/${id}/2`])
+  })
+
+  it('no email address, or a refused move: nothing is sent', async () => {
+    const none = await booked({ email: null })
+    expect((await move(none, at('16:00'))).status).toBe(200)
+    const r = await booked({ time: '11:00' })
+    expect((await move(r, at('16:00'))).status).toBe(409) // taken by the first one
     expect(await mails()).toEqual([])
   })
 })

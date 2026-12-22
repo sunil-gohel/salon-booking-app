@@ -187,7 +187,7 @@ CLIENT_URL=http://localhost:5180
 |---|---|---|
 | Render free web service | Sleeps after 15 min idle, ~1 min wake-up; 750 instance hours / month; filesystem is wiped | cron pings in salon hours; no files on disk (photos as small URLs or skipped in MVP) |
 | MongoDB Atlas free cluster | 512 MB storage, ~100 operations / second, 3-node replica set | Tiny documents, indexes on every query, delete old time blocks |
-| Resend free | 3,000 emails / month, 100 / day | Max 3 emails per normal booking (confirm, reminder, cancel), 1 more for a late payment + 1 daily summary per salon |
+| Resend free | 3,000 emails / month, 100 / day | Max 3 emails per normal booking (confirm, reminder, cancel), 1 more for a late payment, 1 per move by the salon + 1 daily summary per salon |
 | Vercel Hobby | Personal, non-commercial use | Fine for a portfolio demo |
 | Razorpay | Test mode is free | No real money; clearly labelled "Demo" in the UI |
 

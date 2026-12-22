@@ -149,7 +149,7 @@ export function Component() {
   const heading = useRef(null)
   const [walkIn, setWalkIn] = useState(false)
   const opener = useRef(null)
-  const own = useRef({ ids: new Set(), message: null }) // added or moved here: gets its own toast, not "New booking"
+  const own = useRef({ ids: new Set(), toast: null }) // added or moved here: gets its own toast, not "New booking"
   const waiting = useRef([]) // bookings to tell about: a toast under an open sheet is neither seen nor heard
   const sheetOpen = useRef(false)
 
@@ -164,13 +164,13 @@ export function Component() {
     waiting.current.push(...bookings)
     if (sheetOpen.current) return
     const others = waiting.current.filter((b) => !own.current.ids.has(b.id))
-    const { message } = own.current
+    const { toast: mine } = own.current
     const [b] = others
     waiting.current = []
-    if (message) {
-      own.current.message = null
+    if (mine) {
+      own.current.toast = null
       const more = others.length ? ` · ${plural(others.length, 'more new booking')}` : ''
-      toast.show({ atEnd: true, variant: 'success', message: `${message}${more}` })
+      toast.show({ atEnd: true, variant: 'success', ...mine, message: `${mine.message}${more}` })
     } else if (others.length > 1) toast.show({ atEnd: true, message: `${others.length} new bookings` })
     else if (b) {
       const day = b.date ? `${formatDate(b.date)}, ` : '' // only when it is not on this page
@@ -209,11 +209,17 @@ export function Component() {
     onSheetClosed()
   }
   /** The owner did this: told once the sheet is closed, or now if it was closed while sending. */
-  function tellOwn(booking, message) {
+  function tellOwn(booking, ownToast) {
     own.current.ids.add(booking.id)
-    own.current.message = message
+    own.current.toast = ownToast
     load()
     tell([])
+  }
+  /** The customer got an email. Without an address only the owner can tell them: said until dismissed. */
+  function tellMoved(b) {
+    const message = `Moved to ${dayAndClock(b.date, b.time, day)} with ${b.staffName}`
+    const { name, phone, email: hasEmail } = b.customer
+    tellOwn(b, hasEmail || !phone ? { message } : { message: `${message}. No email sent, please call ${name}`, actionLabel: 'Call', actionHref: `tel:${phone}`, stays: true })
   }
 
   const day = data?.date ?? date
@@ -267,8 +273,8 @@ export function Component() {
           </>
         )}
       </div>
-      {walkIn && <WalkInSheet version={dayVersion} onAdded={(b) => tellOwn(b, `Walk-in added for ${b.staffName}`)} onClose={closeWalkIn} onLoggedOut={onLoggedOut} />}
-      {openId && <BookingDrawer key={openId} id={openId} version={opened && `${opened.status} ${opened.time} ${opened.staffName}`} today={day} onChanged={load} onMoved={(b) => tellOwn(b, `Moved to ${dayAndClock(b.date, b.time, day)} with ${b.staffName}`)} onClose={closeDrawer} onLoggedOut={onLoggedOut} />}
+      {walkIn && <WalkInSheet version={dayVersion} onAdded={(b) => tellOwn(b, { message: `Walk-in added for ${b.staffName}` })} onClose={closeWalkIn} onLoggedOut={onLoggedOut} />}
+      {openId && <BookingDrawer key={openId} id={openId} version={opened && `${opened.status} ${opened.time} ${opened.staffName}`} today={day} onChanged={load} onMoved={tellMoved} onClose={closeDrawer} onLoggedOut={onLoggedOut} />}
     </main>
   )
 }

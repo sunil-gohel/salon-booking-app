@@ -72,6 +72,25 @@ export const reminder = (d) => render(`Reminder: ${d.salon.name}, ${when(d.booki
   { button: 'Confirm or cancel your visit', href: d.manageLink },
 ])
 
+// The salon moved the visit. `oldStaffName` only if the stylist is another one now.
+export const moved = (d) => {
+  const time = when(d.booking.start, d.salon.timezone)
+  const sameTime = d.oldStart.getTime() === d.booking.start.getTime()
+  const [, services, ...stylist] = visit(d)
+  return render(`Your booking moved to ${time.replace(', ', ' · ')}`, [
+    `Hi ${d.booking.customer.name}, ${d.salon.name} moved your visit.`,
+    { list: [
+      ...(sameTime ? [`Time: ${time} (not changed)`] : [`New time: ${time}`, `Old time: ${when(d.oldStart, d.salon.timezone)}`]),
+      services,
+      ...stylist.map((line) => (d.oldStaffName ? `${line} (before: ${d.oldStaffName})` : line)),
+      ...money(d.booking),
+    ] },
+    `Does this not suit you? Call the salon, or cancel with the link below. ${cancelRule(d.salon)}`,
+    { list: place(d.salon) },
+    { button: 'Manage your booking', href: d.manageLink },
+  ])
+}
+
 export const cancelled = (d) => render(`Cancelled: ${d.salon.name}, ${when(d.booking.start, d.salon.timezone)}`, [
   d.booking.cancelledBy === 'salon'
     ? `Hi ${d.booking.customer.name}, we are sorry: ${d.salon.name} had to cancel your visit.`

@@ -18,7 +18,8 @@ const STAFF = [{ staffId: 'shreya', name: 'Shreya' }, { staffId: 'ravi', name: '
 const DAYS = [{ date: '2026-12-14', status: 'open', free: 3 }, { date: '2026-12-15', status: 'closed', free: 0 }, { date: '2026-12-16', status: 'open', free: 1 }]
 const options = (over = {}) => ok({ totalMin: 105, staff: STAFF, staffId: 'shreya', days: DAYS, date: '2026-12-14', slots: [slot('11:00'), slot('12:15'), slot('17:00')], ...over })
 const RAVI = options({ staffId: 'ravi', slots: [slot('12:15'), slot('12:30')] })
-const moved = (over = {}) => ok(detail({ ...PRIYA, time: '12:15', end: '14:00' }, { staffName: 'Ravi', ...over }))
+const WITH_EMAIL = { customer: { name: 'Priya Shah', phone: '+919825012345', email: 'priya@example.com' } }
+const moved = (over = {}) => ok(detail({ ...PRIYA, time: '12:15', end: '14:00' }, { staffName: 'Ravi', ...WITH_EMAIL, ...over }))
 
 const pass = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const dialog = (name) => screen.queryByRole('dialog', { name })
@@ -156,12 +157,36 @@ describe('O4 move', () => {
     expect(within(dialog('Move booking')).getByText('Shreya has no free time in the next 3 days. Try another stylist.')).toBeTruthy()
     await pick('Ravi')
     expect(await within(dialog('Move booking')).findByText('No stylist can do all of this any more.')).toBeTruthy()
-    expect(dialog('Move booking').textContent).not.toContain('Please call')
+    expect(dialog('Move booking').textContent).not.toMatch(/Please call|gets an email/)
   })
 
-  it('the customer is not told by us, so the sheet says it; a walk-in without a phone cannot be called', async () => {
-    await openMove()
-    expect(dialog('Move booking').textContent).toContain('Priya Shah gets no message about this. Please call.')
+  it('says before the move who tells the customer: the email, or the owner', async () => {
+    await openMove({ [ONE]: ok(detail(PRIYA, WITH_EMAIL)) })
+    expect(dialog('Move booking').textContent).toContain('Priya Shah gets an email with the new time.')
+  })
+
+  it('no email address: the toast asks to call, with a link, and stays until dismissed', async () => {
+    await openMove({ [MOVE]: moved({ customer: { name: 'Priya Shah', phone: '+919825012345' } }) })
+    expect(dialog('Move booking').textContent).toContain('Priya Shah has no email address here. Please call after the move.')
+    await pick('12:15 pm')
+    await act(async () => { fireEvent.click(save()) })
+    await pass(20000)
+    expect(toast()).toContain('Moved to 12:15 pm with Ravi. No email sent, please call Priya Shah')
+    expect(screen.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe('tel:+919825012345')
+    await press('Dismiss')
+    expect(toast()).toBe('')
+  })
+
+  it('a walk-in without a phone and an email: nobody to call', async () => {
+    const customer = { name: 'Walk-in' }
+    await openMove({ [ONE]: ok(detail(PRIYA, { customer: { ...customer, name: 'Priya Shah' } })), [MOVE]: moved({ customer }) })
+    expect(dialog('Move booking').textContent).not.toMatch(/email|call/)
+    await pick('12:15 pm')
+    await act(async () => { fireEvent.click(save()) })
+    await pass(10)
+    expect(toast()).toBe('Moved to 12:15 pm with Ravi')
+    await pass(7000)
+    expect(toast()).toBe('')
   })
 
   it('Esc closes the move sheet first and gives the focus to "Move to…", then the drawer, then the card has it', async () => {
