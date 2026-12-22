@@ -32,7 +32,7 @@ export function calendarEvent({ booking, salon }) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Salon Booking App//EN',
+    'PRODID:-//SalonBook//EN',
     'BEGIN:VEVENT',
     `UID:${booking.id}@salon-booking-app`, // the same visit added twice stays one entry
     `DTSTAMP:${utc(Date.now())}`,

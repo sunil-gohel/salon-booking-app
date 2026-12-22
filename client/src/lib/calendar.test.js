@@ -11,7 +11,7 @@ const unfold = (text) => text.replaceAll('\r\n ', '')
 it('one event in UTC, with place, services and what is left to pay', () => {
   vi.useFakeTimers({ now: new Date('2026-12-10T08:09:10.123Z') })
   expect(unfold(calendarEvent(data())).split('\r\n')).toEqual([
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Salon Booking App//EN', 'BEGIN:VEVENT',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SalonBook//EN', 'BEGIN:VEVENT',
     'UID:x1@salon-booking-app', 'DTSTAMP:20261210T080910Z', 'DTSTART:20261214T050000Z', 'DTEND:20261214T064500Z',
     'SUMMARY:Glow\\, Unisex\\; Salon with Shreya',
     'LOCATION:Glow\\, Unisex\\; Salon\\, 12 CG Road\\, Satellite\\, Ahmedabad',

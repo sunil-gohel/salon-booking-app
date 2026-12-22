@@ -1,6 +1,6 @@
 {
-  "name": "Salon Booking",
-  "short_name": "Salon",
+  "name": "SalonBook",
+  "short_name": "SalonBook",
   "description": "Book your salon visit in a minute. No app, final price upfront.",
   "id": "/",
   "start_url": "/",

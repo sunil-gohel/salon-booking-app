@@ -2,7 +2,7 @@
 //   log    (default) nothing leaves the machine; the last 100 emails wait in `outbox` (tests, local work)
 //   resend real email through Resend's REST API with Node's fetch, no package
 // An email is never worth a failed booking: sendEmail() answers true or false and never throws.
-const DEFAULT_FROM = 'Salon Booking <onboarding@resend.dev>'
+const DEFAULT_FROM = 'SalonBook <onboarding@resend.dev>'
 const KEEP = 100
 export const outbox = []
 

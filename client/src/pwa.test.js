@@ -13,7 +13,10 @@ it('manifest: icons exist in the size they claim, colors are the design tokens',
   }
   expect(m.icons.map((i) => [i.sizes, i.purpose])).toEqual([['192x192', undefined], ['512x512', undefined], ['512x512', 'maskable']])
   expect([m.theme_color, m.background_color]).toEqual([colors['brand-primary'], colors['bg-canvas']])
-  expect(await readFile(new URL('index.html', root), 'utf8')).toContain(`name="theme-color" content="${m.theme_color}"`)
+  expect([m.name, m.short_name]).toEqual(['SalonBook', 'SalonBook'])
+  const html = await readFile(new URL('index.html', root), 'utf8')
+  expect(html).toContain('<title>SalonBook</title>')
+  expect(html).toContain(`name="theme-color" content="${m.theme_color}"`)
 })
 
 it('favicon: the app icon of the Figma Logo, in the brand color, and every icon the page links exists', async () => {

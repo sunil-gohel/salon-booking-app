@@ -26,7 +26,7 @@ describe('routes', () => {
     ['/owner/login', 'Welcome back'],
     ['/owner/signup', 'Get your salon online'],
     ...Object.entries(SOON).map(([path, [title]]) => [`/owner/${path}`, title]),
-    ['/', 'Salon Booking'],
+    ['/', 'SalonBook'],
     ['/nothing/here', 'Page not found'],
   ])('%s → %s', async (path, heading) => {
     expect(await open(path)).toBe(heading)

@@ -1,5 +1,7 @@
 # Salon Booking App
 
+SalonBook — salon booking app (portfolio project)
+
 A commission-free booking web app for small Indian salons — customers book a slot (even at 11 PM) without downloading an app and see the final price upfront; owners manage today's bookings, walk-ins and staff from one screen.
 
 > 🚧 Work in progress — built end-to-end (UX research → design → full-stack build) as a portfolio project.

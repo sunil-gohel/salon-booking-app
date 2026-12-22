@@ -16,7 +16,7 @@ const useResend = () => { vi.stubEnv('EMAIL_TRANSPORT', 'resend'); vi.stubEnv('R
 describe('sendEmail', () => {
   it('log (the default): kept in memory, no network', async () => {
     expect(await sendEmail(mail)).toBe(true)
-    expect(outbox).toEqual([{ ...mail, from: 'Salon Booking <onboarding@resend.dev>' }])
+    expect(outbox).toEqual([{ ...mail, from: 'SalonBook <onboarding@resend.dev>' }])
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

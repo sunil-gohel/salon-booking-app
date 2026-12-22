@@ -162,7 +162,7 @@ PAYMENT_PROVIDER=demo      # demo | razorpay (docs/08 §3.5b)
 RAZORPAY_WEBHOOK_SECRET=  # needed in both modes
 EMAIL_TRANSPORT=log
 RESEND_API_KEY=
-EMAIL_FROM="Salon Booking <onboarding@resend.dev>"
+EMAIL_FROM="SalonBook <onboarding@resend.dev>"
 EMAIL_TEST_TO=
 CLIENT_URL=http://localhost:5180
 ```
