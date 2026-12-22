@@ -15,7 +15,7 @@ React (Vite) · Tailwind CSS · PWA · Node.js · Express · MongoDB · JWT · R
 - [Architecture](docs/05-architecture.md) · [Database schema](docs/06-database-schema.md) · [Slot engine](docs/07-slot-engine.md) · [API](docs/08-api.md)
 
 ## Run it locally
-You need Node.js 22.12 or newer and a MongoDB connection string (a free Atlas cluster is fine).
+You need Node.js 24 (or 22.22.2+) and a MongoDB connection string (a free Atlas cluster is fine).
 
 **1. API** (terminal 1)
 ```bash
