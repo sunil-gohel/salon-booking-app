@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
 import { NO_LIMITS, resetDb } from '../test/harness.js'
-import { Booking, TimeBlock } from '../models/index.js'
+import { Booking, Staff, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { addDays, utcToZoned, weekdayOf, zonedToUtc } from '../lib/time.js'
 import { claimBlocks } from '../services/bookings.js'
@@ -94,6 +94,30 @@ describe('availability', () => {
     expect(all).toHaveLength(20)
     expect(all[0]).toBe('10:00')
     expect(r.body.fastest).toMatchObject({ time: '10:00', staffName: 'Shreya', start: at(date, '10:00') })
+  })
+
+  it('next: the first free time of "any" and of every stylist who can do it all, in one request', async () => {
+    const next = async (...services) => (await get(`/salons/glow-studio/availability/next?serviceIds=${services.map((s) => s._id).join(',')}`)).body
+    const { haircut, colour, beard } = demo.services
+    const cut = await next(haircut)
+    expect(cut.totalMin).toBe(45)
+    expect(cut.staff.map((s) => s.staffId)).toEqual([String(demo.staff.shreya._id), String(demo.staff.ravi._id)])
+    // The same answer as the day view of that date.
+    for (const [staffId, slot] of [['any', cut.any], ...cut.staff.map((s) => [s.staffId, s.next])]) {
+      const day = await get(`/salons/glow-studio/availability?serviceIds=${haircut._id}&staffId=${staffId}&date=${slot.date}`)
+      expect(slot).toEqual({ date: slot.date, ...day.body.fastest })
+    }
+    expect((await next(haircut, colour)).staff.map((s) => s.staffId)).toEqual([String(demo.staff.shreya._id)])
+    expect(await next(colour, beard)).toMatchObject({ any: null, staff: [] }) // nobody does both
+  })
+
+  it('next: skips days without a free time; null when the whole booking window is full', async () => {
+    const url = `/salons/glow-studio/availability/next?serviceIds=${demo.services.colour._id}`
+    const first = (await get(url)).body.staff[0].next
+    await Staff.updateOne({ _id: demo.staff.shreya._id }, { $set: { leaves: [{ date: first.date }] } })
+    expect((await get(url)).body.any.date > first.date).toBe(true)
+    await Staff.updateOne({ _id: demo.staff.shreya._id }, { $set: { weeklyHours: [] } })
+    expect((await get(url)).body).toMatchObject({ any: null, staff: [{ staffId: String(demo.staff.shreya._id), next: null }] })
   })
 
   it('400 when a service is missing or hidden', async () => {

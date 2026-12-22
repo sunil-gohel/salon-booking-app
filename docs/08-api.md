@@ -74,7 +74,8 @@ An in-memory counter resets when Render restarts; good enough for a single free 
 | 1 | `GET /api/health` | cron, client | `{ ok, db }` — wake-up check |
 | 2 | `GET /api/salons/:slug` | C2, C3, C4 | Salon, open-now line, active services (grouped by category), active staff with skills |
 | 3 | `GET /api/salons/:slug/availability/days` | C5 date strip | Free-start count per day for the booking window |
-| 4 | `GET /api/salons/:slug/availability` | C5 time chips, C4 "fastest" | Free starts for one day, grouped Morning / Afternoon / Evening |
+| 4 | `GET /api/salons/:slug/availability` | C5 time chips | Free starts for one day, grouped Morning / Afternoon / Evening |
+| 4b | `GET /api/salons/:slug/availability/next` | C4 stylist list | First free time of "any" and of each stylist, in one request |
 | 5 | `POST /api/bookings` | C7 Confirm & pay | Claim blocks; online pay → `held` + Razorpay order; pay at salon → `booked` |
 
 ### 2.2 Customer — manage booking (manage token)
@@ -203,6 +204,16 @@ Query: `serviceIds`, `staffId|any`, `date` (required).
   "fastest": { "time": "10:30", "staffName": "Shreya" } }
 ```
 For `any`, each time appears once with the stylist chosen by `pickStylist` (docs/07 §5). `totalPaise` comes from the server so C5's StickyFooter never shows a price the API would not charge.
+
+### 3.3b `GET /api/salons/:slug/availability/next`
+Query: `serviceIds`. C4 shows the next free time of every stylist. With 3.2 + 3.3 that needs two requests per stylist, too slow on 4G; this is one.
+```json
+{ "totalMin": 45,
+  "any": { "date": "2026-12-14", "time": "10:00", "start": "2026-12-14T04:30:00.000Z", "staffId": "…", "staffName": "Shreya" },
+  "staff": [ { "staffId": "…", "next": { "…": "same shape" } }, { "staffId": "…", "next": null } ] }
+```
+- Looks at the whole booking window, day by day, with the same engine as 3.3: a slot here equals `fastest` of that day.
+- `staff` holds only stylists who can do **all** services. `next: null` = no free time in the booking window. `any: null` = nobody has one.
 
 ### 3.4 `POST /api/bookings` — the important one
 Request (C7):

@@ -3,7 +3,7 @@ import { Router } from 'express'
 import { Booking, Payment, Service, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest } from '../lib/errors.js'
 import { addDays, dayLabel, toClock, toMinutes, utcToZoned, zonedToUtc } from '../lib/time.js'
-import { dayAvailability, groupOf, nearbySlots, salonClosed } from '../slots/availability.js'
+import { canDoAll, dayAvailability, groupOf, nearbySlots, salonClosed } from '../slots/availability.js'
 import { loadLiveSalon, loadServices, loadStaff, loadTaken } from '../services/availabilityData.js'
 import { createBooking, publicBooking, SlotTakenError, HOLD_MS } from '../services/bookings.js'
 import { emailConfirmed } from '../services/bookingEmails.js'
@@ -91,6 +91,24 @@ publicRouter.get('/salons/:slug/availability', async (req, res) => {
   const toSlot = (s) => ({ time: toClock(s.minutes), start: zonedToUtc(date, s.minutes, c.salon.timezone), staffId: s.staffId, staffName: names.get(s.staffId) })
   const groups = ['Morning', 'Afternoon', 'Evening'].map((name) => ({ name, slots: r.slots.filter((s) => groupOf(s.minutes) === name).map(toSlot) }))
   res.json({ date, status: r.status, totalMin: c.totalMin, totalPaise: c.totalPaise, groups, fastest: r.slots[0] ? toSlot(r.slots[0]) : null })
+})
+
+// 4b. GET /api/salons/:slug/availability/next — C4: the first free time of "any" and of each stylist
+// who can do all services, in one request instead of two per stylist.
+publicRouter.get('/salons/:slug/availability/next', async (req, res) => {
+  const c = await availabilityContext(req)
+  const from = c.nowLocal.date
+  const last = addDays(from, c.salon.settings.bookingWindowDays - 1)
+  const able = c.staffList.filter((s) => canDoAll(s, c.ids))
+  const takenFor = await loadTaken(c.salon, able, from, last, c.now)
+  const firstFree = (staffId) => {
+    for (let date = from; date <= last; date = addDays(date, 1)) {
+      const { slots: [s] } = dayAvailability({ salon: c.salon, staffList: able, serviceIds: c.ids, totalMin: c.totalMin, date, now: c.nowLocal, taken: takenFor(date), staffId })
+      if (s) return { date, time: toClock(s.minutes), start: zonedToUtc(date, s.minutes, c.salon.timezone), staffId: s.staffId, staffName: able.find((x) => String(x._id) === s.staffId).name }
+    }
+    return null
+  }
+  res.json({ totalMin: c.totalMin, any: firstFree('any'), staff: able.map((s) => ({ staffId: String(s._id), next: firstFree(s._id) })) })
 })
 
 // 5. POST /api/bookings — C7 Confirm & pay
