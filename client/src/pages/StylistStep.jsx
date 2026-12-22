@@ -1,10 +1,11 @@
 // C4 · Choose a stylist. Everything but the free times is known from the salon's answer, so the page is there at once.
 import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
-import { OptionCard, OptionGroup } from '../components/OptionCard.jsx'
+import { OptionCard } from '../components/OptionCard.jsx'
+import { RadioGroup } from '../components/RadioGroup.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
+import { useAvailability } from '../lib/availability.js'
 import { formatDayWord, formatPaise, formatTime, joinWords } from '../lib/format.js'
-import { useNextFree } from '../lib/nextFree.js'
 import { StepPage, totalsOf } from './StepPage.jsx'
 import { CallButton } from './WithSalon.jsx'
 
@@ -19,7 +20,7 @@ const names = (services, last) => joinWords(services.map((s) => s.name), last)
 export function StylistStep({ salon, staff, picked, staffId, onChange, onBack, onContinue }) {
   const people = staff.map((s) => ({ ...s, cannot: picked.filter((service) => !s.serviceIds.includes(service.id)) }))
   const nobody = people.every((p) => p.cannot.length > 0)
-  const { data, error, retry } = useNextFree(salon.slug, nobody ? [] : picked.map((s) => s.id))
+  const { data, error, reload } = useAvailability(salon.slug, nobody ? null : `/next?serviceIds=${picked.map((s) => s.id).join(',')}`)
 
   // No line break inside "10:30 am" (\u00a0 = non-breaking space).
   const when = (slot) => `${formatDayWord(slot.date, data.today)} · ${formatTime(slot.start, salon.timezone).replace(' ', '\u00a0')}`
@@ -55,10 +56,10 @@ export function StylistStep({ salon, staff, picked, staffId, onChange, onBack, o
       {error && (
         <>
           <Banner variant="error" title="Could not load free times" message="You can still choose a stylist and go on." />
-          <Button variant="secondary" className="self-start" onClick={retry}>Retry</Button>
+          <Button variant="secondary" className="self-start" onClick={reload}>Retry</Button>
         </>
       )}
-      <OptionGroup label="Stylist">
+      <RadioGroup label="Stylist">
         <OptionCard
           name="stylist"
           title="Any available stylist"
@@ -79,7 +80,7 @@ export function StylistStep({ salon, staff, picked, staffId, onChange, onBack, o
             onSelect={() => onChange(o.id)}
           />
         ))}
-      </OptionGroup>
+      </RadioGroup>
       {blocked.length > 0 && (
         <p className="text-caption text-text-secondary">
           Only stylists who can do all your services can be picked.

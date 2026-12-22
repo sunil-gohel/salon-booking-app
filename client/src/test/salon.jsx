@@ -47,11 +47,34 @@ export const nextData = (over = {}) => ({
   today: '2026-12-14', any: SHREYA_TODAY, staff: [{ staffId: 'shreya', next: SHREYA_TODAY }, { staffId: 'ravi', next: RAVI_TOMORROW }], ...over,
 })
 
-/** Answers by address: the salon, and its next free times (in order, the last one repeats). */
-export function answerBoth(salon, ...nexts) {
-  const f = vi.fn((url) => (url.includes('/availability/next') ? (nexts.length > 1 ? nexts.shift() : nexts[0])() : salon()))
+/** Answers by address. Each one gets the query; an array answers in order, the last one repeats. */
+export function answerAll({ salon = ok(), next = ok(nextData()), days = ok(daysData()), day = (q) => ok(dayData({ date: q.get('date') }))() } = {}) {
+  const f = vi.fn((url) => {
+    const { pathname, searchParams } = new URL(url, 'http://localhost')
+    const a = pathname.endsWith('/next') ? next : pathname.endsWith('/days') ? days : pathname.endsWith('/availability') ? day : salon
+    return (Array.isArray(a) ? (a.length > 1 ? a.shift() : a[0]) : a)(searchParams)
+  })
   vi.stubGlobal('fetch', f)
   return f
+}
+export const answerBoth = (salon, ...next) => answerAll({ salon, next })
+
+/** GET …/availability/days: Mon 14 and Thu 17 open, Tue 15 closed, Wed 16 full. */
+export const daysData = (over = {}) => ({
+  totalMin: 105,
+  days: [['14', 'open', 5], ['15', 'closed', 0], ['16', 'full', 0], ['17', 'open', 1]]
+    .map(([d, status, free]) => ({ date: `2026-12-${d}`, status: over[d] ?? status, free: over[d] && over[d] !== 'open' ? 0 : free })),
+})
+
+/** GET …/availability for one day; India is UTC+5:30. */
+const slotAt = (date, time, [staffId, staffName] = ['shreya', 'Shreya']) => ({ time, start: new Date(`${date}T${time}:00+05:30`).toISOString(), staffId, staffName })
+export function dayData({ date = '2026-12-14', times = ['10:30', '11:15', '12:30', '14:00', '17:00'], ...over } = {}) {
+  const slots = times.map((t) => slotAt(date, t, t === '14:00' ? ['ravi', 'Ravi'] : undefined))
+  const group = (name, from, to) => ({ name, slots: slots.filter((s) => s.time >= from && s.time < to) })
+  return {
+    date, status: times.length ? 'open' : 'full', totalMin: 105, totalPaise: 200000,
+    groups: [group('Morning', '00', '12'), group('Afternoon', '12', '17'), group('Evening', '17', '24')], ...over,
+  }
 }
 
 export async function openPage(...paths) {

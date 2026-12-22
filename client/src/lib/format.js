@@ -20,6 +20,12 @@ export function formatTime(moment, timeZone) {
   return `${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()}`
 }
 
+// The API's salon-local clock: "14:45" → "2:45 pm"
+export function formatClock(time) {
+  const [h, m] = time.split(':')
+  return `${Number(h) % 12 || 12}:${m} ${h < 12 ? 'am' : 'pm'}`
+}
+
 // "10:30 am – 12:15 pm"
 export const formatTimeRange = (start, end, timeZone) => `${formatTime(start, timeZone)} – ${formatTime(end, timeZone)}`
 
@@ -40,6 +46,20 @@ export function formatDayWord(date, today) {
 
 // (['A', 'B', 'C'], 'or') → "A, B or C"
 export const joinWords = (words, last) => [words.slice(0, -1).join(', '), words.at(-1)].filter(Boolean).join(` ${last} `)
+
+// The month(s) of a date strip: "December 2026", "Nov – Dec 2026", "Dec 2026 – Jan 2027"
+export function formatMonths(first, last) {
+  const month = (date, style) => parts(`${date}T00:00:00Z`, 'UTC', { month: style, year: 'numeric' })
+  if (first.slice(0, 7) === last.slice(0, 7)) return `${month(first, 'long').month} ${month(first, 'long').year}`
+  const a = month(first, 'short'), b = month(last, 'short')
+  return `${a.month}${a.year === b.year ? '' : ` ${a.year}`} – ${b.month} ${b.year}`
+}
+
+// The salon's date and minutes since midnight, right now.
+export function nowIn(timeZone) {
+  const p = parts(Date.now(), timeZone, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) }
+}
 
 // Minutes → "45 min", "1h", "1h 45m"
 export function formatDuration(min) {

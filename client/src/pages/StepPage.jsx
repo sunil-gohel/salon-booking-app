@@ -6,7 +6,7 @@ import { IconButton } from '../components/IconButton.jsx'
 import { Stepper } from '../components/Stepper.jsx'
 import { formatDuration, speakDuration, speakPaise } from '../lib/format.js'
 
-export function StepPage({ salon, title, step, backLabel, onBack, footer, children }) {
+export function StepPage({ salon, title, subtitle = [salon.name, salon.address?.area].filter(Boolean).join(' · '), step, backLabel, onBack, footer, gap = 'gap-3', children }) {
   // The button that led here is gone, and the focus with it. On the heading, a screen reader says the new step.
   // Not on a page opened by its link ('default'): there the browser starts at the top.
   const heading = useRef(null)
@@ -20,13 +20,13 @@ export function StepPage({ salon, title, step, backLabel, onBack, footer, childr
             <IconButton icon={ChevronLeft} label={backLabel} onClick={onBack} />
             <div className="min-w-0 flex-1">
               <h1 ref={heading} tabIndex={-1} className="text-heading-h3 outline-none">{title}</h1>
-              <p className="text-caption text-text-secondary">{[salon.name, salon.address?.area].filter(Boolean).join(' · ')}</p>
+              <p className="text-caption text-text-secondary">{subtitle}</p>
             </div>
           </div>
           <Stepper current={step} />
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-customer flex-1 flex-col gap-3 px-4 py-4 desktop:flex-none">{children}</div>
+      <div className={`mx-auto flex w-full max-w-customer flex-1 flex-col ${gap} px-4 py-4 desktop:flex-none`}>{children}</div>
       {footer}
     </main>
   )
@@ -37,5 +37,5 @@ export function totalsOf(picked) {
   const min = picked.reduce((sum, s) => sum + s.durationMin, 0)
   const paise = picked.reduce((sum, s) => sum + s.pricePaise, 0)
   const count = `${picked.length} service${picked.length === 1 ? '' : 's'}`
-  return { paise, summary: `${count} · ${formatDuration(min)}`, spoken: `${count}, ${speakDuration(min)}, ${speakPaise(paise)}` }
+  return { min, paise, summary: `${count} · ${formatDuration(min)}`, spoken: `${count}, ${speakDuration(min)}, ${speakPaise(paise)}` }
 }

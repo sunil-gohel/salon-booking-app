@@ -2,6 +2,7 @@
 import { ChevronLeft, Phone, Scissors } from 'lucide-react'
 import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
+import { DateChip } from '../components/DateChip.jsx'
 import { IconButton } from '../components/IconButton.jsx'
 import { Input } from '../components/Input.jsx'
 import { OptionCard } from '../components/OptionCard.jsx'
@@ -9,6 +10,7 @@ import { ServiceCard } from '../components/ServiceCard.jsx'
 import { StatusPill } from '../components/StatusPill.jsx'
 import { Stepper } from '../components/Stepper.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
+import { TimeSlotChip } from '../components/TimeSlotChip.jsx'
 import { Toast, useToast } from '../components/Toast.jsx'
 
 const Section = ({ title, children }) => (
@@ -91,6 +93,22 @@ export function Component() {
             </div>
           )))}
           <div className="max-w-[328px]"><OptionCard name="off" title="Ravi" description="Doesn't do Hair spa" disabled /></div>
+        </div>
+      </Section>
+
+      <Section title="DateChip">
+        <div className="flex flex-wrap gap-4">
+          {Object.entries({ Available: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus' }, Pressed: { 'data-preview': 'pressed' }, Selected: { selected: true }, Full: { status: 'full' }, Closed: { status: 'closed' } }).map(([name, props]) => (
+            <Cell key={name} name={name}><DateChip name={`d${name}`} date="2026-12-14" status="open" free={6} onSelect={() => {}} {...props} /></Cell>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="TimeSlotChip">
+        <div className="flex flex-wrap gap-4">
+          {Object.entries({ Available: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus' }, Pressed: { 'data-preview': 'pressed' }, Selected: { selected: true }, Taken: { taken: true }, 'Without stylist': { stylist: undefined } }).map(([name, props]) => (
+            <Cell key={name} name={name}><TimeSlotChip name={`t${name}`} time="10:30" stylist="Shreya" onSelect={() => {}} {...props} /></Cell>
+          ))}
         </div>
       </Section>
 

@@ -91,12 +91,12 @@ describe('C4 choose a stylist', () => {
     fireEvent.click(radio('Shreya'))
     await waitFor(() => expect(radio('Shreya').checked).toBe(true))
     fireEvent.click(next())
-    expect(await screen.findByRole('heading', { name: 'Choose a time' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Pick date & time' })).toBeTruthy()
     expect(search(r)).toBe(`${services}&staff=shreya&step=time`)
     await act(() => r.navigate(-1))
     expect(radio('Shreya').checked).toBe(true)
     fireEvent.click(radio('Any'))
-    await waitFor(() => expect(search(r)).toBe(`${services}&step=stylist`))
+    await waitFor(() => expect(search(r)).toBe(`${services}&staff=any&step=stylist`))
   })
 
   it('trying several stylists adds nothing to the history: one "back" leaves the page', async () => {
@@ -127,7 +127,7 @@ describe('C4 choose a stylist', () => {
     const r = await open(url([COLOUR], `&staff=${staff}`))
     expect(radio('Any').checked).toBe(true)
     fireEvent.click(next())
-    await waitFor(() => expect(search(r)).toBe(`?services=${COLOUR}&step=time`))
+    await waitFor(() => expect(search(r)).toBe(`?services=${COLOUR}&staff=any&step=time`))
   })
 
   it('while the times load: names and reasons are there already, and Continue works', async () => {
@@ -136,7 +136,7 @@ describe('C4 choose a stylist', () => {
     expect(line('Shreya')).toBe('Senior stylist · Finding the next free time…')
     expect(line('Ravi')).toBe("Doesn't do Hair colour")
     fireEvent.click(next())
-    expect(await screen.findByRole('heading', { name: 'Choose a time' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Pick date & time' })).toBeTruthy()
   })
 
   it('times do not load: it says so, choosing still works, and Retry asks again', async () => {

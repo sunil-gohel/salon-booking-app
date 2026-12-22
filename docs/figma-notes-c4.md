@@ -19,7 +19,7 @@ Designer's notes, and where they live in code (`client/src/pages/StylistStep.jsx
 3. Who cannot do every service stays visible, disabled, with the reason. The helper says how to fix it: it names the stylist with the fewest missing services.
 4. No free time in the booking window → disabled, "No free time in the next 14 days" (the number is the salon's `bookingWindowDays`).
 5. Continue is always on, because one option is always selected.
-6. Radio group "Stylist": arrows move, Space selects; disabled options keep the focus so the reason is read.
+6. Radio group "Stylist" (`RadioGroup.jsx`): arrows only move the focus, Space selects; disabled options keep the focus so the reason is read.
 7. No photos in the MVP.
 
 **Not designed, decided in code**
@@ -37,7 +37,7 @@ Designer's notes, and where they live in code (`client/src/pages/StylistStep.jsx
 | OptionCard | padding 12 / 16, gap 12, `radius/md`, colors and states as ServiceCard. Radio on the left: 24, `radius/full`, `bg/surface`, border 2 (`border/strong`, selected `brand/primary`, disabled `border/default`), dot 12 `brand/primary`. Title `Body/Strong`, description `Caption`, gap 4. |
 | Toast Error | icon, message, action, IconButton X 44 × 44 inside the padding 12 / 16; 328 × 68 with two lines |
 | Input Error focus | border 2 `status/error` inside, ring 2 `border/focus` outside, 2 gap |
-| Button Loading | same width as Default; label at opacity 0, spinner 18 centered over it |
+| Button Loading | same width as Default; label at opacity 0, spinner 18 centered over it: three quarters of a ring, 2.5 thick |
 | Logo · App icon | 64 × 64, radius 16, `brand/primary`, Lucide scissors 36 centered, stroke 2, `text/on-brand` |
 | Logo · Horizontal | app icon + "SalonBook" as real text; meant for the headers of C2 and O1 |
 

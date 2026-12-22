@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { formatDate, formatDay, formatDayWord, formatDuration, formatPaise, formatTime, formatTimeRange, joinWords, speakDuration, speakPaise } from './format.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { formatDate, formatClock, formatDay, formatDayWord, formatDuration, formatPaise, formatTime, formatTimeRange, formatMonths, joinWords, nowIn, speakDuration, speakPaise } from './format.js'
 
 const IST = 'Asia/Kolkata'
 
@@ -53,4 +53,22 @@ it('day words: today, tomorrow, then the date; also over the end of a year', () 
 it('lists in words; a name that contains the word stays whole', () => {
   expect([['A'], ['A', 'B'], ['A', 'B', 'C']].map((w) => joinWords(w, 'or'))).toEqual(['A', 'A or B', 'A, B or C'])
   expect(joinWords(['Cut or trim', 'Spa'], 'and')).toBe('Cut or trim and Spa')
+})
+
+it('the API\'s salon clock "14:45" → "2:45 pm"', () => {
+  expect(['00:15', '09:05', '12:00', '14:45'].map(formatClock)).toEqual(['12:15 am', '9:05 am', '12:00 pm', '2:45 pm'])
+})
+
+it('months of a date strip', () => {
+  expect(formatMonths('2026-12-14', '2026-12-27')).toBe('December 2026')
+  expect(formatMonths('2026-11-25', '2026-12-08')).toBe('Nov – Dec 2026')
+  expect(formatMonths('2026-12-22', '2027-01-04')).toBe('Dec 2026 – Jan 2027')
+})
+
+describe('nowIn', () => {
+  afterEach(() => vi.useRealTimers())
+  it('date and minutes in the salon, also just after its midnight', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:40:00Z') })
+    expect(nowIn(IST)).toEqual({ date: '2026-12-15', minutes: 10 })
+  })
 })

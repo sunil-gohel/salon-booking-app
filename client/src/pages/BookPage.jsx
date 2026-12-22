@@ -1,4 +1,4 @@
-// C3–C7 · Booking. The choices live in the URL (?services=id1,id2&staff=id&step=stylist), so back and refresh keep them.
+// C3–C7 · Booking. The choices live in the URL (?services=id1,id2&staff=any|id&date=…&time=10:30&step=time), so back and refresh keep them.
 import { useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ServiceCard } from '../components/ServiceCard.jsx'
@@ -7,6 +7,7 @@ import { formatPaise } from '../lib/format.js'
 import { Placeholder } from './Placeholder.jsx'
 import { StepPage, totalsOf } from './StepPage.jsx'
 import { StylistStep } from './StylistStep.jsx'
+import { TimeStep } from './TimeStep.jsx'
 import { Bone, CallButton, NoServices, WithSalon } from './WithSalon.jsx'
 
 const skeleton = (
@@ -18,9 +19,13 @@ const skeleton = (
 )
 
 const isBookable = (service) => service.staffNames.length > 0
-// Not URLSearchParams: it would write the comma as %2C. No staff = any stylist.
-const toSearch = (ids, { staff, step } = {}) =>
-  (ids.length ? `?services=${ids.join(',')}${staff ? `&staff=${encodeURIComponent(staff)}` : ''}${step ? `&step=${step}` : ''}` : '')
+// Not URLSearchParams: it would write the comma as %2C and "10:30" as "10%3A30".
+const encode = (value) => encodeURIComponent(value).replaceAll('%2C', ',').replaceAll('%3A', ':')
+function toSearch(ids, { staff, date, time, step } = {}) {
+  if (!ids.length) return ''
+  const all = Object.entries({ services: ids.join(','), staff, date, time, step })
+  return `?${all.filter(([, v]) => v).map(([k, v]) => `${k}=${encode(v)}`).join('&')}`
+}
 
 function Services({ salon, categories, chosen, onChange, onContinue }) {
   const navigate = useNavigate()
@@ -82,6 +87,8 @@ function Booking({ salon, categories, staff }) {
     navigate({ search: toSearch(latest.current, { staff: staffId }) }, { replace: true, preventScrollReset: true }) // replace: "back" leaves the page, not one tap
   }
 
+  const picked = services.filter((s) => chosen.includes(s.id))
+  const replace = (to) => navigate({ search: toSearch(chosen, to) }, { replace: true, preventScrollReset: true })
   const go = (to) => navigate({ search: toSearch(chosen, to) })
 
   if (step === 'stylist' && chosen.length) {
@@ -89,16 +96,33 @@ function Booking({ salon, categories, staff }) {
       <StylistStep
         salon={salon}
         staff={staff}
-        picked={services.filter((s) => chosen.includes(s.id))}
+        picked={picked}
         staffId={staffId}
-        onChange={(id) => navigate({ search: toSearch(chosen, { staff: id, step }) }, { replace: true, preventScrollReset: true })}
-        onBack={(id) => go({ staff: id })}
-        onContinue={(id) => go({ staff: id, step: 'time' })}
+        onChange={(id) => replace({ staff: id ?? 'any', step })}
+        onBack={(id) => go({ staff: id ?? 'any' })}
+        onContinue={(id) => go({ staff: id ?? 'any', step: 'time' })}
       />
     )
   }
-  if (step === 'time' && chosen.length) return <Placeholder title="Choose a time" screen="C5 · Date & time" />
-  return <Services salon={salon} categories={categories} chosen={chosen} onChange={toggle} onContinue={() => go({ staff: staffId, step: 'stylist' })} />
+  // Changing the stylist or the services drops date and time (only C5 writes them): they belong to that choice.
+  if (step === 'time' && chosen.length) {
+    const person = staff.find((s) => s.id === staffId && chosen.every((id) => s.serviceIds.includes(id))) ?? null
+    const at = { staff: person?.id ?? 'any' }
+    return (
+      <TimeStep
+        salon={salon}
+        person={person}
+        picked={picked}
+        date={params.get('date')}
+        time={params.get('time')}
+        onChange={(when) => replace({ ...at, ...when, step })}
+        onBack={() => go({ ...at, step: 'stylist' })}
+        onContinue={(when) => go({ ...at, ...when, step: 'confirm' })}
+      />
+    )
+  }
+  if (step === 'confirm' && chosen.length) return <Placeholder title="Confirm & pay" screen="C7 · Confirm & pay" />
+  return <Services salon={salon} categories={categories} chosen={chosen} onChange={toggle} onContinue={() => go({ staff: staffId ?? 'any', step: 'stylist' })} />
 }
 
 export const Component = () => <WithSalon skeleton={skeleton}>{(data) => <Booking {...data} />}</WithSalon>

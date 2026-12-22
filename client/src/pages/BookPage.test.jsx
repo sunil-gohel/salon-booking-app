@@ -71,7 +71,7 @@ describe('C3 choose services', () => {
     fireEvent.click(box('Beard trim'))
     await waitFor(() => expect(box('Beard trim').checked).toBe(true))
     fireEvent.click(next())
-    await waitFor(() => expect(search(r)).toBe(`?services=${HAIRCUT},${BEARD}&step=stylist`))
+    await waitFor(() => expect(search(r)).toBe(`?services=${HAIRCUT},${BEARD}&staff=any&step=stylist`))
     expect(await screen.findByRole('heading', { name: 'Choose a stylist' })).toBeTruthy()
     await act(() => r.navigate(-1))
     expect(box('Haircut').checked && box('Beard trim').checked).toBe(true)
