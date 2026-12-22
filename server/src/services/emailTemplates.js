@@ -95,6 +95,8 @@ export const cancelled = (d) => render(`Cancelled: ${d.salon.name}, ${when(d.boo
   d.booking.cancelledBy === 'salon'
     ? `Hi ${d.booking.customer.name}, we are sorry: ${d.salon.name} had to cancel your visit.`
     : `Hi ${d.booking.customer.name}, your visit is cancelled. You cancelled it yourself, nothing more to do.`,
+  // The owner's cancel sheet says that the customer reads this.
+  ...(d.booking.cancelledBy === 'salon' && d.booking.cancelReason ? [`Reason: ${d.booking.cancelReason}`] : []),
   { list: visit(d) },
   ...(d.refund ? [`Your refund of ${rupees(d.refund.amountPaise)} is on its way to the account you paid from. Banks usually need 5 to 7 working days.`] : []),
   { button: 'Book another time', href: d.bookLink },

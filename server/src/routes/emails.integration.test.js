@@ -162,8 +162,18 @@ describe('cancelled', () => {
     await owner('POST', `/bookings/${r.body.booking.id}/cancel`, {})
     const [m] = await mails()
     expect(m.text).toContain('Glow Studio had to cancel')
+    expect(m.text).not.toContain('Reason')
     expect((await owner('POST', `/bookings/${r.body.booking.id}/cancel`, {})).status).toBe(409)
     expect(await mails()).toEqual([])
+  })
+
+  it("the salon's reason is in the email, as text and never as HTML", async () => {
+    const r = await book('at_salon')
+    await mails()
+    await owner('POST', `/bookings/${r.body.booking.id}/cancel`, { reason: ' Stylist unwell <b>today</b> ' })
+    const [m] = await mails()
+    expect(m.text).toContain('Reason: Stylist unwell <b>today</b>\n')
+    expect(m.html).toContain('Reason: Stylist unwell &lt;b&gt;today&lt;/b&gt;')
   })
 })
 
