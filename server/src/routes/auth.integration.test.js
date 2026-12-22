@@ -2,13 +2,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
+import { NO_LIMITS } from '../test/harness.js'
 import { Owner, Salon } from '../models/index.js'
 
 // Owner auth through the real app + in-memory MongoDB. Cookies are carried by hand, like a browser.
 let mongod, server, base
 
 async function start(options) {
-  const s = createApp(options).listen(0)
+  const s = createApp({ limits: NO_LIMITS, ...options }).listen(0)
   return { s, base: `http://127.0.0.1:${s.address().port}/api` }
 }
 

@@ -16,6 +16,11 @@ export const at = (hhmm, date = MONDAY) => {
   return zonedToUtc(date, h * 60 + m, IST)
 }
 
+// All tests share one IP and a clock that restarts at 10:05, so real limits would add up.
+// rateLimits.integration.test.js tests the real numbers.
+const high = { max: 1_000_000, windowMs: 60_000 }
+export const NO_LIMITS = { booking: high, manage: high, general: high }
+
 export const TEST_ENV = {
   JWT_ACCESS_SECRET: 'access-secret',
   JWT_REFRESH_SECRET: 'refresh-secret',
@@ -37,7 +42,7 @@ export function useTestApp(appOptions = () => ({})) {
     Object.assign(process.env, TEST_ENV)
     mongod = await MongoMemoryServer.create()
     await mongoose.connect(mongod.getUri())
-    server = createApp(appOptions()).listen(0)
+    server = createApp({ limits: NO_LIMITS, ...appOptions() }).listen(0)
     ctx.origin = `http://127.0.0.1:${server.address().port}`
     ctx.base = `${ctx.origin}/api`
   }, 120_000)

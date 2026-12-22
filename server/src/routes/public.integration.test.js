@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
+import { NO_LIMITS } from '../test/harness.js'
 import { Booking, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { addDays, utcToZoned, weekdayOf, zonedToUtc } from '../lib/time.js'
@@ -16,7 +17,7 @@ beforeAll(async () => {
   mongod = await MongoMemoryServer.create()
   await mongoose.connect(mongod.getUri())
   await Promise.all(mongoose.modelNames().map((n) => mongoose.model(n).init()))
-  server = createApp({ razorpay: fakeRazorpay() }).listen(0) // no network in tests
+  server = createApp({ limits: NO_LIMITS, razorpay: fakeRazorpay() }).listen(0) // no network in tests
   base = `http://127.0.0.1:${server.address().port}/api`
 }, 120_000)
 

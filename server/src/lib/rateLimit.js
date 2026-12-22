@@ -20,3 +20,23 @@ export function rateLimit({ max, windowMs }) {
     next()
   }
 }
+
+const TEN_MIN = 10 * 60 * 1000
+export const DEFAULT_LIMITS = {
+  booking: { max: 10, windowMs: TEN_MIN }, // POST /api/bookings
+  manage: { max: 30, windowMs: TEN_MIN }, // /api/manage/*
+  general: { max: 300, windowMs: TEN_MIN }, // every other /api route
+}
+
+// Mounts the limits on the app. Express matches the paths itself, so "/api/Bookings/" cannot
+// slip past. A request counts in one counter only: its own, or the general one.
+export function applyRateLimits(app, limits = {}) {
+  const own = (limit) => {
+    const check = rateLimit(limit)
+    return (req, res, next) => { req.hasOwnLimit = true; check(req, res, next) }
+  }
+  const general = rateLimit(limits.general ?? DEFAULT_LIMITS.general)
+  app.post('/api/bookings', own(limits.booking ?? DEFAULT_LIMITS.booking))
+  app.use('/api/manage', own(limits.manage ?? DEFAULT_LIMITS.manage))
+  app.use('/api', (req, res, next) => (req.hasOwnLimit ? next() : general(req, res, next)))
+}

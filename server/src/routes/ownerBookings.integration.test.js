@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
+import { NO_LIMITS } from '../test/harness.js'
 import { Booking, Staff, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { signAccess } from '../lib/auth.js'
@@ -28,7 +29,7 @@ beforeAll(async () => {
   process.env.BOOKING_LINK_SECRET = 'link-secret'
   mongod = await MongoMemoryServer.create()
   await mongoose.connect(mongod.getUri())
-  server = createApp().listen(0)
+  server = createApp({ limits: NO_LIMITS }).listen(0)
   base = `http://127.0.0.1:${server.address().port}/api`
 }, 120_000)
 

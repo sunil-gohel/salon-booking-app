@@ -8,10 +8,12 @@ import { jobsRouter } from './routes/jobs.js'
 import { manageRouter } from './routes/manage.js'
 import { webhookRouter } from './routes/webhook.js'
 import { errorHandler, notFound } from './lib/errors.js'
+import { applyRateLimits } from './lib/rateLimit.js'
 import { createRazorpay } from './services/razorpay.js'
 
 // Builds the Express app without starting it, so tests can import it
 // without opening a port. `options.authLimit` lets tests raise the login rate limit;
+// `options.limits` { booking, manage, general } the other rate limits;
 // `options.razorpay` lets tests inject a fake payment client (no network).
 export function createApp(options = {}) {
   const app = express()
@@ -19,6 +21,8 @@ export function createApp(options = {}) {
   app.set('trust proxy', 1) // Render/Vercel sit in front: req.ip = the real visitor for rate limits
   // Before express.json(): the webhook needs the raw bytes to check the signature.
   app.use('/api/payments/razorpay/webhook', webhookRouter())
+  // After the webhook (never limited: Razorpay retries) and before any parsing work. /jobs has its secret.
+  applyRateLimits(app, options.limits)
   app.use(express.json({ limit: '20kb' }))
   app.use(cookieParser())
 
