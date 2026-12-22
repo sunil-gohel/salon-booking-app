@@ -22,7 +22,7 @@ export const at = (hhmm, date = MONDAY) => {
 // All tests share one IP and a clock that restarts at 10:05, so real limits would add up.
 // rateLimits.integration.test.js tests the real numbers.
 const high = { max: 1_000_000, windowMs: 60_000 }
-export const NO_LIMITS = { booking: high, manage: high, general: high }
+export const NO_LIMITS = { booking: high, manageRead: high, manage: high, general: high }
 
 export const TEST_ENV = {
   JWT_ACCESS_SECRET: 'access-secret',

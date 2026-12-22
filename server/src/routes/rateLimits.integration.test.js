@@ -34,12 +34,23 @@ describe('rate limits', () => {
     expect((await book('1.0.1.1', '/Bookings/')).status).toBe(429)
   })
 
-  it('/manage/*: 30 per 10 min, all actions together', async () => {
-    const got = await statuses(30, (i) => manage('2.0.0.1', [undefined, 'confirm', 'cancel'][i % 3]))
+  it('/manage actions: 30 per 10 min, all of them together; reading goes on', async () => {
+    const got = await statuses(30, (i) => manage('2.0.0.1', ['confirm', 'cancel', 'rebook'][i % 3]))
     expect(got).toEqual(Array(30).fill(404))
-    expect((await manage('2.0.0.1')).status).toBe(429)
     expect((await manage('2.0.0.1', 'refund')).status).toBe(429)
+    expect((await manage('2.0.0.1')).status).toBe(404)
     expect((await salon('2.0.0.1')).status).toBe(200)
+  })
+
+  it('GET /manage/:token: three payment tries of 30 s polling (every 2 s) pass, and actions still work', async () => {
+    const polls = 3 * (30 / 2 + 1)
+    expect(await statuses(polls, () => manage('2.0.1.1'))).toEqual(Array(polls).fill(404))
+    expect((await manage('2.0.1.1', 'pay-at-salon')).status).toBe(404)
+  })
+
+  it('GET /manage/:token: 120 per 10 min, then 429', async () => {
+    expect(await statuses(120, () => manage('2.0.2.1'))).toEqual(Array(120).fill(404))
+    expect((await manage('2.0.2.1')).status).toBe(429)
   })
 
   it('everything else: 300 per 10 min together; booking keeps its own counter', async () => {
@@ -51,7 +62,7 @@ describe('rate limits', () => {
 
   it('no limit on the Razorpay webhook and /jobs, even with every limit at 1', async () => {
     const one = { max: 1, windowMs: 60_000 }
-    const strict = createApp({ limits: { booking: one, manage: one, general: one } }).listen(0)
+    const strict = createApp({ limits: { booking: one, manage: one, manageRead: one, general: one } }).listen(0)
     try {
       const url = `http://127.0.0.1:${strict.address().port}`
       expect(await statuses(5, () => call(`${url}/api/payments/razorpay/webhook`, { method: 'POST', body: {} }))).toEqual(Array(5).fill(400))

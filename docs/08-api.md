@@ -56,11 +56,12 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 |---|---|
 | `POST /api/auth/login`, `/signup` | 10 / 10 min, one shared counter for both (plus the per-account lock in `owners`) |
 | `POST /api/bookings` | 10 / 10 min |
-| `/api/manage/*` | 30 / 10 min |
+| `GET /api/manage/:token` | 120 / 10 min (C8/C9 polls it) |
+| Every other method on `/api/manage/*` (the actions) | 30 / 10 min, all actions together |
 | Everything else under `/api` | 300 / 10 min |
 
 A request counts in one counter only. The Razorpay webhook and `/jobs/*` are never limited (they have a signature / a secret). Over the limit → 429 `RATE_LIMITED` with `Retry-After`. `createApp({ limits })` overrides the numbers in tests.
-- C8/C9 polling of endpoint 6 (every 2 s, max 30 s) is up to 15 requests, half of the manage limit: poll more slowly or stop early if a customer may need two payment tries.
+- C8/C9 polling of endpoint 6 (every 2 s, max 30 s) is up to 16 requests, so even several payment tries fit in the 120. Polling never uses up the limit of the actions.
 - **Check at deploy:** the limit is per `req.ip` with `trust proxy = 1`. Behind Vercel's rewrite **and** Render there may be two proxies; then every customer would share one IP and one counter. Log `req.ip` once in production and set the number of proxies to match.
 
 An in-memory counter resets when Render restarts; good enough for a single free instance.
