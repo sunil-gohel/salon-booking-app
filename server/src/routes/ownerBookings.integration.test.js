@@ -126,6 +126,18 @@ describe('GET /owner/today', () => {
     expect(stats).toEqual({ booked: 4, inChair: 1, waiting: 1, toCheckOut: 1, takenPaise: 60000, refundsNeedingAttention: 0 })
   })
 
+  it('a waiting card says since when, in salon time; other cards do not', async () => {
+    const id = await book({ time: '10:30' })
+    await book({ staff: demo.staff.ravi, time: '12:00' })
+    setNow('10:28')
+    await owner().patch(`/owner/bookings/${id}/status`, { status: 'waiting' })
+    setNow('10:40')
+    const [shreya, ravi] = (await owner().get('/owner/today')).body.staff
+    expect(shreya.role).toBe(demo.staff.shreya.role)
+    expect(shreya.bookings[0].waitingSince).toBe('10:28')
+    expect(ravi.bookings[0]).not.toHaveProperty('waitingSince')
+  })
+
   it('an inactive stylist still shows up on a day they have bookings; another date can be asked for', async () => {
     await book({ staff: demo.staff.ravi, time: '12:00' })
     await Staff.updateOne({ _id: demo.staff.ravi._id }, { isActive: false })

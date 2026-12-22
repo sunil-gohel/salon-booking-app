@@ -10,6 +10,7 @@ export const serviceLabel = (items) =>
   items.length > 1 ? `${items[0].name} + ${items.length - 1}` : (items[0]?.name ?? '')
 
 export function cardView(b, tz) {
+  const waiting = b.status === 'waiting' && b.history.find((h) => h.status === 'waiting')
   return {
     id: String(b._id),
     time: toClock(utcToZoned(b.start, tz).minutes),
@@ -20,5 +21,6 @@ export function cardView(b, tz) {
     source: b.source,
     paidPaise: b.payment.paidPaise,
     dueAtSalonPaise: b.payment.dueAtSalonPaise,
+    ...(waiting && { waitingSince: toClock(utcToZoned(waiting.at, tz).minutes) }), // "Priya · since 10:28"
   }
 }

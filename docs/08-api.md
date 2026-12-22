@@ -36,7 +36,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 409 | `NO_SHOW_TOO_EARLY` | Owner marks a no-show before the booking's start time | O4 hides the No-show button until then |
 | 409 | `SETUP_INCOMPLETE` | Go-live while setup is unfinished; `details.missing` ⊆ `["openingHours", "services", "staff"]` | O2 checklist marks the missing steps |
 | 410 | `HOLD_EXPIRED` | Acting on a hold whose 10 min are over | C8 · Hold expired |
-| 423 | `ACCOUNT_LOCKED` | 5 failed logins → `details.retryAt` | O1 "wait 10 minutes" |
+| 423 | `ACCOUNT_LOCKED` | 5 failed logins → `details.retryAt` and the salon's `details.timezone` | O1 "Try again at 7:42 pm" |
 | 429 | `RATE_LIMITED` | Too many requests from one IP | Toast "Try again in a minute" |
 | 500 | `INTERNAL` | Bug; logged on the server, no stack trace sent | Generic error |
 | 503 | `STILL_WORKING` | The same booking request is still being carried out | C7 "try again in a moment" (same key) |
@@ -105,7 +105,7 @@ There is deliberately **no** "verify payment" endpoint called by the browser: th
 | 14 | `POST /api/auth/login` | O1 Log in | Check password (bcrypt), lockout after 5 tries, set cookies |
 | 15 | `POST /api/auth/refresh` | silent | New access cookie if refresh cookie + `tokenVersion` are valid |
 | 16 | `POST /api/auth/logout` | O3 menu | Clear cookies; `?all=true` bumps `tokenVersion` (log out everywhere) |
-| 17 | `GET /api/auth/me` | app start | Owner + salon summary, or 401 |
+| 17 | `GET /api/auth/me` | owner pages start | Owner + salon summary (with `timezone`, `area`, `city`), or 401 |
 | 18 | `GET /api/auth/socket-token` | O3 | 60-second token to open the Socket.io connection |
 
 ### 2.5 Owner — salon setup (login required)
@@ -334,9 +334,10 @@ Actions (all 404 for a bad, old or forged link):
 `date` is optional (default: salon-local today).
 ```json
 { "date": "2026-12-14",
-  "stats": { "booked": 12, "inChair": 2, "waiting": 1, "toCheckOut": 1, "takenPaise": 845000, "refundsNeedingAttention": 0 },
+  "stats": { "booked": 12, "inChair": 2, "waiting": 1, "toCheckOut": 1, "takenPaise": 845000, "refundsNeedingAttention": 1 },
+  "refunds": [ { "bookingId": "…", "customer": "Priya Shah", "amountPaise": 20000, "tries": 5 } ],
   "staff": [
-    { "id": "…b81", "name": "Shreya", "isActive": true, "breaks": [ { "start": "14:00", "end": "15:00" } ],
+    { "id": "…b81", "name": "Shreya", "role": "Senior stylist", "isActive": true, "breaks": [ { "start": "14:00", "end": "15:00" } ],
       "bookings": [ { "id": "…", "time": "10:30", "end": "12:15", "customer": "Priya Shah",
                       "serviceLabel": "Haircut & blow dry + 1", "status": "booked", "source": "online",
                       "paidPaise": 20000, "dueAtSalonPaise": 141900 } ] }
@@ -346,11 +347,12 @@ Actions (all 404 for a bad, old or forged link):
 - `staff` = active stylists + inactive ones who still have bookings that day; `breaks` are that weekday's.
 - Money is **paise only**; the client formats "₹200 paid · ₹1,419 to collect".
 - `stats.booked` = bookings shown · `toCheckOut` = `in_chair` whose end has passed · `takenPaise` = full total of `completed` + `paidPaise` of the rest · `refundsNeedingAttention` = refunds of the whole salon (any day) that failed 5 times.
+- `refunds` = the same refunds one by one, oldest first, so O3 can open the booking. A `waiting` card also has `waitingSince` ("10:28", salon time).
 - Also the 30-second polling fallback when the socket is down.
 
 `GET /api/owner/bookings` (O6): `q` (name or phone, case-insensitive, regex characters escaped), `from`, `to` (salon-local dates; default from today), `staffId`, `status` (incl. `cancelled`), `page`, `limit` (default 20, max 50). Sorted by `start` ascending → `{ bookings, total, page }`.
 
-`GET /api/owner/bookings/:id` (O4) adds `visitCount` (completed bookings with this phone in this salon; `null` for a walk-in without phone) and `allowedActions` (e.g. `["waiting", "in_chair", "move", "cancel"]`).
+`GET /api/owner/bookings/:id` (O4) adds `visitCount` (completed bookings with this phone in this salon; `null` for a walk-in without phone) and `allowedActions` (e.g. `["waiting", "in_chair", "move", "cancel"]`), and `refund: { status, amountPaise, tries }` if one was started. An `expired` booking opens only if it has a refund (late payment); it has no actions.
 
 ### 3.8 `PATCH /api/owner/bookings/:id/status`
 Body `{ "status": "waiting" | "in_chair" | "completed" | "no_show" }`. Allowed moves (docs/06 §4): `booked → waiting | in_chair | no_show`, `waiting → in_chair`, `in_chair → completed`; anything else → 409 `INVALID_STATUS`. `no_show` only once the start time has passed, else 409 `NO_SHOW_TOO_EARLY`. Each change appends `{ status, at, by: "salon" }` to `history`. On `completed` / `no_show` the booking's blocks from the next 15-minute mark on are deleted, so the stylist shows as free for walk-ins. Sends `booking.updated` (§4).

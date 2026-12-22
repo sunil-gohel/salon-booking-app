@@ -15,6 +15,12 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const invalidLogin = () => new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is wrong')
 const unauthenticated = () => new ApiError(401, 'UNAUTHENTICATED', 'Please log in again')
 
+// The timezone goes along: O1 says "Try again at 7:42 pm" on the salon's clock, and nobody is logged in yet.
+async function accountLocked(owner, retryAt) {
+  const salon = await Salon.findById(owner.salonId, { timezone: 1 }).lean()
+  return new ApiError(423, 'ACCOUNT_LOCKED', 'Too many wrong tries. Please wait 10 minutes.', { retryAt, timezone: salon?.timezone })
+}
+
 // "Glow Studio!" → "glow-studio"; adds -2, -3 … if the slug is taken.
 export async function uniqueSlug(name) {
   const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'salon'
@@ -26,7 +32,10 @@ export async function uniqueSlug(name) {
 
 const ownerView = (owner, salon) => ({
   owner: { id: String(owner._id), name: owner.name, email: owner.email, phone: owner.phone },
-  salon: salon && { id: String(salon._id), name: salon.name, slug: salon.slug, isLive: salon.isLive },
+  salon: salon && {
+    id: String(salon._id), name: salon.name, slug: salon.slug, isLive: salon.isLive,
+    timezone: salon.timezone, area: salon.address?.area, city: salon.address?.city, // the frame of every owner page
+  },
 })
 
 export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } } = {}) {
@@ -71,7 +80,7 @@ export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } }
     }
     const now = new Date()
     if (owner.lockedUntil > now) {
-      throw new ApiError(423, 'ACCOUNT_LOCKED', 'Too many wrong tries. Please wait 10 minutes.', { retryAt: owner.lockedUntil })
+      throw await accountLocked(owner, owner.lockedUntil)
     }
     if (!(await checkPassword(password, owner.passwordHash))) {
       // $inc is atomic, so parallel wrong tries all count
@@ -79,7 +88,7 @@ export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } }
       if (updated.failedLogins >= MAX_FAILED_LOGINS) {
         const retryAt = new Date(now.getTime() + LOCK_MS)
         await Owner.updateOne({ _id: owner._id }, { $set: { lockedUntil: retryAt, failedLogins: 0 } })
-        throw new ApiError(423, 'ACCOUNT_LOCKED', 'Too many wrong tries. Please wait 10 minutes.', { retryAt })
+        throw await accountLocked(owner, retryAt)
       }
       throw invalidLogin()
     }

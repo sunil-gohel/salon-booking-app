@@ -86,6 +86,9 @@ describe('signup', () => {
     const me = await call(j, 'GET', '/auth/me')
     expect(me.status).toBe(200)
     expect(me.body.salon.slug).toBe('glow-studio')
+    expect(me.body.salon.timezone).toBe('Asia/Kolkata')
+    await Salon.updateOne({}, { $set: { address: { line: '1 Road', area: 'Satellite', city: 'Ahmedabad' } } })
+    expect((await call(j, 'GET', '/auth/me')).body.salon).toMatchObject({ area: 'Satellite', city: 'Ahmedabad' })
   })
 
   it('the hidden salon is not public yet', async () => {
@@ -139,6 +142,9 @@ describe('login', () => {
     const retryIn = new Date(fifth.body.error.details.retryAt) - Date.now()
     expect(retryIn).toBeGreaterThan(9 * 60_000)
     expect(retryIn).toBeLessThanOrEqual(10 * 60_000)
+    // O1 shows the time on the salon's clock, before anyone is logged in
+    expect(fifth.body.error.details.timezone).toBe('Asia/Kolkata')
+    expect((await wrong()).body.error.details.timezone).toBe('Asia/Kolkata')
 
     const right = await call(jar(), 'POST', '/auth/login', { email: 'meera@example.com', password: 'salon-pass-123' })
     expect(right.status).toBe(423)

@@ -50,8 +50,9 @@ function listView(b, tz, staffNames) {
 }
 
 export async function detailView(b, salon) {
-  const [staff, visitCount] = await Promise.all([
+  const [staff, refund, visitCount] = await Promise.all([
     Staff.findById(b.staffId, { name: 1 }).lean(),
+    refundOf(b),
     // "3rd visit" in O4: completed visits of this phone here. Walk-in without phone → unknown.
     b.customer.phone
       ? Booking.countDocuments({ salonId: salon._id, 'customer.phone': b.customer.phone, status: 'completed' })
@@ -65,11 +66,23 @@ export async function detailView(b, salon) {
     items: b.items.map(({ name, durationMin, pricePaise }) => ({ name, durationMin, pricePaise })),
     totalPaise: b.totalPaise,
     payment: { mode: b.payment.mode, paidPaise: b.payment.paidPaise, dueAtSalonPaise: b.payment.dueAtSalonPaise },
+    ...(refund && { refund: { status: refund.refundStatus, amountPaise: refund.amountPaise, tries: refund.refundAttempts } }),
     ...(b.cancelledBy && { cancelledBy: b.cancelledBy, cancelReason: b.cancelReason }),
     history: b.history.map(({ status, at, by }) => ({ status, at, by })),
     visitCount,
     allowedActions: allowedActions(b),
   }
+}
+
+// The refund of a booking, if one was ever started. The same one that "retry-refund" would try again.
+const refundOf = (b) => Payment.findOne({ bookingId: b._id, refundStatus: { $exists: true } }).lean()
+
+// Refunds of the whole salon (any day) that failed 5 times: the owner has to act. Oldest first.
+async function refundsNeedingAttention(salon) {
+  const payments = await Payment.find({ salonId: salon._id, refundStatus: 'needs_attention' }).sort({ createdAt: 1 }).lean()
+  const bookings = await Booking.find({ _id: { $in: payments.map((p) => p.bookingId) } }, { customer: 1 }).lean()
+  const names = new Map(bookings.map((b) => [String(b._id), b.customer.name]))
+  return payments.map((p) => ({ bookingId: String(p.bookingId), customer: names.get(String(p.bookingId)), amountPaise: p.amountPaise, tries: p.refundAttempts }))
 }
 
 // A booking of this salon that the owner may see (held / expired → 404).
@@ -133,12 +146,14 @@ export function registerBookingRoutes(router) {
     const columns = staff.map((s) => ({
       id: String(s._id),
       name: s.name,
+      role: s.role,
       isActive: s.isActive,
       breaks: s.breaks.filter((b) => b.day === weekday).map(({ start, end }) => ({ start, end })),
       bookings: bookings.filter((b) => String(b.staffId) === String(s._id)).map((b) => cardView(b, tz)),
     }))
 
     const count = (status) => bookings.filter((b) => b.status === status).length
+    const refunds = await refundsNeedingAttention(salon)
     const stats = {
       booked: bookings.length,
       inChair: count('in_chair'),
@@ -147,9 +162,9 @@ export function registerBookingRoutes(router) {
       // Money already with the salon: full price of finished visits + advances of the rest.
       takenPaise: bookings.reduce((t, b) => t + (b.status === 'completed' ? b.totalPaise : b.payment.paidPaise), 0),
       // Of the whole salon, not only this day: refunds Razorpay refused 5 times, to be done by hand.
-      refundsNeedingAttention: await Payment.countDocuments({ salonId: salon._id, refundStatus: 'needs_attention' }),
+      refundsNeedingAttention: refunds.length,
     }
-    res.json({ date, stats, staff: columns })
+    res.json({ date, stats, staff: columns, refunds })
   })
 
   // 27. O6 bookings list: search + filters, paged, oldest first
@@ -199,8 +214,10 @@ export function registerBookingRoutes(router) {
   })
 
   // 28. O4 drawer: one booking + visit count + allowed actions
+  // An expired booking opens only if it has a refund (late payment): the O3 banner leads there.
   router.get('/bookings/:id', async (req, res) => {
-    const [salon, booking] = await Promise.all([ownSalon(req), ownBooking(req)])
+    const [salon, booking] = await Promise.all([ownSalon(req), ownDoc(Booking, req, 'Booking', { status: { $in: [...LIST_STATUSES, 'expired'] } })])
+    if (booking.status === 'expired' && !(await refundOf(booking))) throw notFound('Booking not found')
     res.json({ booking: await detailView(booking, salon) })
   })
 

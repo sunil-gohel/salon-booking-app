@@ -198,3 +198,40 @@ describe('POST /api/owner/bookings/:id/retry-refund', () => {
     expect(razorpay.calls.refund).toHaveLength(1)
   })
 })
+
+// How the owner gets from the O3 banner to the booking.
+describe('refunds that need the owner: GET /owner/today and /owner/bookings/:id', () => {
+  const get = (path, salon = t.demo.salon) => call(`${t.base}/owner${path}`, { headers: ownerHeaders(salon) })
+  const giveUp = (id) => Payment.updateOne({ razorpayPaymentId: id }, { $set: { refundStatus: 'needs_attention', refundAttempts: 5 } })
+
+  it('/today names each one: booking, customer, amount, tries. Only this salon, only "needs attention"', async () => {
+    await failedRefund('15:00', 'pay_1')
+    expect((await get('/today')).body.refunds).toEqual([]) // the job is still trying
+    await failedRefund('16:00', 'pay_2')
+    await giveUp('pay_2')
+    const bookingId = String((await payment('pay_2')).bookingId)
+    expect((await get('/today')).body.refunds).toEqual([{ bookingId, customer: 'Priya Shah', amountPaise: 10000, tries: 5 }])
+    expect((await get('/today', t.other.salon)).body.refunds).toEqual([])
+  })
+
+  it('the booking says how its refund is doing; no refund, no field', async () => {
+    await failedRefund()
+    await giveUp('pay_1')
+    const id = String((await payment()).bookingId)
+    expect((await get(`/bookings/${id}`)).body.booking.refund).toEqual({ status: 'needs_attention', amountPaise: 10000, tries: 5 })
+    const paid = await bookOnline('12:00')
+    await captured(paid, 'pay_2')
+    expect((await get(`/bookings/${paid.body.booking.id}`)).body.booking).not.toHaveProperty('refund')
+  })
+
+  it('an expired booking opens only if it has a refund, and has no actions', async () => {
+    await failedRefund()
+    await giveUp('pay_1')
+    const id = String((await payment()).bookingId)
+    await Booking.updateOne({ _id: id }, { $set: { status: 'expired' } })
+    expect((await get(`/bookings/${id}`)).body.booking).toMatchObject({ status: 'expired', allowedActions: [], refund: { status: 'needs_attention' } })
+    expect((await get(`/bookings/${id}`, t.other.salon)).status).toBe(404)
+    await Payment.updateOne({}, { $unset: { refundStatus: 1 } })
+    expect((await get(`/bookings/${id}`)).status).toBe(404)
+  })
+})
