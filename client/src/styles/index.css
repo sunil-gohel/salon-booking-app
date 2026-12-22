@@ -1,0 +1,21 @@
+/* Tailwind without its default theme: every token comes from tailwind.config.js (= Figma). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source("../");
+@config "../../tailwind.config.js";
+
+/* Component states with one extra door: data-preview="hover" shows a state without a mouse, so
+   /dev/components can display every Figma variant side by side. */
+@custom-variant hovered {
+  @media (hover: hover) { &:hover { @slot; } }
+  &[data-preview="hover"] { @slot; }
+}
+@custom-variant focused (&:is(:focus-visible, [data-preview="focus"]));
+/* After "hovered", so a hovered field that has the focus keeps its focus border. */
+@custom-variant field-focused (&:is(:focus-within, [data-preview="focus"]));
+@custom-variant pressed (&:is(:active, [data-preview="pressed"]));
+
+@layer base {
+  html { font-family: theme(fontFamily.sans); }
+  body { background: theme(colors.bg-canvas); color: theme(colors.text-primary); font-size: 0.875rem; line-height: 1.25rem; }
+}
