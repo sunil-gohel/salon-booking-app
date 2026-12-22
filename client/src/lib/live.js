@@ -42,7 +42,10 @@ export function watchToday({ onData, onError, onLive, onCreated }) {
     if (!socket.active) { clearTimeout(retry); retry = setTimeout(() => socket.connect(), POLL_MS) }
   }
   socket.on('connect', () => { onLive(true); load() }) // also catches up on what we missed
-  socket.on('disconnect', down)
+  socket.on('disconnect', () => {
+    down()
+    if (!socket.active) load() // closed by the server: "log out everywhere". The 401 opens the login.
+  })
   socket.on('connect_error', down)
   socket.on('booking.created', (card) => { load(); onCreated(card) })
   socket.on('booking.updated', load)

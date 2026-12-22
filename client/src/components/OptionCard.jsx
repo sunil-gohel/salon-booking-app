@@ -11,10 +11,11 @@ const RING = { no: 'border-border-strong', yes: 'border-brand-primary', disabled
 /**
  * @param {string} name  the same for all cards of the group
  * @param {string} [description]  second line; for a disabled card: the reason
+ * @param {boolean} [positive]  good news in the second line: green (not on the selected card: too little contrast there)
  * @param {boolean} [disabled]  can still get the focus, so the reason is read, but not be selected
  * @param {() => void} onSelect
  */
-export function OptionCard({ name, title, description, selected = false, disabled = false, onSelect, ...rest }) {
+export function OptionCard({ name, title, description, positive = false, selected = false, disabled = false, onSelect, ...rest }) {
   const state = disabled ? 'disabled' : selected ? 'yes' : 'no'
   return (
     <label className={`relative flex items-center gap-3 rounded-md px-4 py-3 outline-border-focus child-focused:outline-width-strong child-focused:outline-offset-2 ${LOOK[state]}`} {...rest}>
@@ -25,7 +26,7 @@ export function OptionCard({ name, title, description, selected = false, disable
       </span>
       <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-body-strong">{title}</span>
-        {description && <span data-description className={`text-caption ${disabled ? '' : 'text-text-secondary'}`}>{description}</span>}
+        {description && <span data-description className={`text-caption ${disabled ? '' : positive && !selected ? 'text-status-success' : 'text-text-secondary'}`}>{description}</span>}
       </span>
     </label>
   )

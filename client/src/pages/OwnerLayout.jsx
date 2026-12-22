@@ -1,7 +1,9 @@
-// The frame of every owner page: only for logged-in owners, with menu and log out.
+// The frame of every owner page: only for logged-in owners, with the menu.
+// On a phone the menu is under the page and log out is in the AccountMenu of Today.
 import { Calendar, House, Scissors, Settings, Share2, Users } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
+import { Account } from '../components/AccountMenu.jsx'
 import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
 import { NavItem } from '../components/NavItem.jsx'
@@ -19,48 +21,13 @@ const PAGES = [
   ['/owner/settings', 'Settings', Settings],
 ]
 
-function Account({ owner }) {
-  const navigate = useNavigate()
-  const sending = useRef(false)
-  const [busy, setBusy] = useState(null)
-  const [error, setError] = useState(null)
-  const logOut = (path, name) => async () => {
-    if (sending.current) return
-    sending.current = true
-    setBusy(name)
-    setError(null)
-    try {
-      await api.post(path)
-    } catch (err) {
-      if (err.code !== 'UNAUTHENTICATED') { // that one means: logged out already
-        sending.current = false
-        setBusy(null)
-        return setError(err.message)
-      }
-    }
-    navigate('/owner/login', { replace: true })
-  }
+function Menu() {
   return (
-    <section aria-label="Account" className="flex flex-col items-start gap-1">
-      <p className="max-w-full text-caption break-words text-text-secondary">{owner.email}</p>
-      {error && <Banner variant="error" title="You are still logged in" message={error} />}
-      <Button variant="ghost" className="-ml-6" loading={busy === 'one'} loadingLabel="Logging out…" onClick={logOut('/auth/logout', 'one')}>Log out</Button>
-      <Button variant="ghost" className="-ml-6" aria-describedby="log-out-everywhere" loading={busy === 'all'} loadingLabel="Logging out…" onClick={logOut('/auth/logout?all=true', 'all')}>Log out everywhere</Button>
-      <p id="log-out-everywhere" className="text-caption text-text-secondary">Also on your other devices, within 15 minutes.</p>
-    </section>
-  )
-}
-
-function Menu({ me }) {
-  return (
-    <>
-      <nav aria-label="Salon">
-        <ul className="flex flex-col gap-1">
-          {PAGES.map(([to, name, icon]) => <li key={to}><NavItem to={to} end={to === '/owner'} icon={icon}>{name}</NavItem></li>)}
-        </ul>
-      </nav>
-      <Account owner={me.owner} />
-    </>
+    <nav aria-label="Salon">
+      <ul className="flex flex-col gap-1">
+        {PAGES.map(([to, name, icon]) => <li key={to}><NavItem to={to} end={to === '/owner'} icon={icon}>{name}</NavItem></li>)}
+      </ul>
+    </nav>
   )
 }
 
@@ -115,11 +82,12 @@ export function Component() {
             <p className="text-body-strong">{me.salon.name}</p>
             {place && <p className="text-caption text-text-secondary">{place}</p>}
           </div>
-          <Menu me={me} />
+          <Menu />
+          <Account email={me.owner.email} />
         </div>
       )}
-      <div key="page" className="min-w-0 flex-1"><Outlet context={{ salon: me.salon, wide, onLoggedOut }} /></div>
-      {!wide && <div key="menu-below" className="flex flex-col gap-6 border-t border-border-default bg-bg-surface p-4 pb-16"><Menu me={me} /></div>}
+      <div key="page" className="min-w-0 flex-1"><Outlet context={{ salon: me.salon, email: me.owner.email, wide, onLoggedOut }} /></div>
+      {!wide && <div key="menu-below" className="border-t border-border-default bg-bg-surface p-4 pb-16"><Menu /></div>}
     </div>
   )
 }

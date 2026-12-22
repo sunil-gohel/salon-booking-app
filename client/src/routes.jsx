@@ -12,9 +12,9 @@ export const routes = [
   {
     ...page('/owner', () => import('./pages/OwnerLayout.jsx')), // checks the login once for all pages below
     children: [
-      { ...page(undefined, () => import('./pages/OwnerTodayPage.jsx')), index: true }, // O3
-      ...['bookings', 'bookings/new', 'walk-in', 'services', 'staff', 'settings', 'share']
-        .map((path) => page(path, () => import('./pages/OwnerSoonPage.jsx'))), // O5–O10
+      { ...page(undefined, () => import('./pages/OwnerTodayPage.jsx')), index: true }, // O3, O4, O5
+      ...['bookings', 'services', 'staff', 'settings', 'share']
+        .map((path) => page(path, () => import('./pages/OwnerSoonPage.jsx'))), // O6–O10
     ],
   },
   // Vite replaces DEV with false in the build, so this page and its import are dropped there.

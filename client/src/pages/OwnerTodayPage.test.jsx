@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changesSince, paymentLine } from '../lib/today.js'
-import { ANJALI, answerOwner, card, detail, loggedOut, MEERA, NOW, openOwner, PRIYA, RAHUL, setWide, socket, todayData } from '../test/owner.jsx'
+import { ANJALI, answerOwner, card, detail, done, loggedOut, meData, MEERA, NOW, openOwner, PRIYA, RAHUL, setWide, socket, todayData } from '../test/owner.jsx'
 import { offline, ok, refuse } from '../test/salon.jsx'
 
 vi.mock('socket.io-client', () => import('../test/owner.jsx'))
@@ -59,7 +59,49 @@ describe('O3 on a phone', () => {
   })
 })
 
+describe('account menu on a phone', () => {
+  const names = (role) => within(screen.getByRole('dialog', { name: 'Account' })).getAllByRole(role).map((x) => x.textContent || x.getAttribute('aria-label'))
+
+  it('opens a sheet with settings, link and both ways to log out; closing gives the focus back', async () => {
+    await openToday()
+    expect(screen.queryByRole('button', { name: /^Log out/ })).toBeNull() // not under the list any more
+    await press('Account menu')
+    expect(names('link')).toEqual(['Salon settings', 'Share booking link'])
+    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/owner/settings', '/owner/share'])
+    expect(names('button')).toEqual(['Close', 'Log out', 'Log out everywhere'])
+    await press('Close')
+    await pass(10)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement.getAttribute('aria-label')).toBe('Account menu')
+  })
+
+  it.each([['Log out', 'POST /auth/logout'], ['Log out everywhere', 'POST /auth/logout?all=true']])('%s', async (name, request) => {
+    const { fetch, router } = await openToday({ [request]: done, 'GET /auth/me': [ok(meData()), loggedOut] })
+    await press('Account menu')
+    await press(name)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/owner/login'))
+    expect(fetch.count(request)).toBe(1)
+  })
+
+  it('a toast waits while it is open', async () => {
+    await openToday({ [TODAY]: [ok(todayData()), ok(todayData({ shreya: [PRIYA, MEERA, NEEL] }))] })
+    await press('Account menu')
+    await socket.emit('booking.created', { ...NEEL, date: '2026-12-14' })
+    await screen.findByText('Neel K.')
+    expect(toast()).toBe('')
+    await press('Close')
+    expect(toast()).toContain('Neel K.')
+  })
+})
+
 describe('O3 on a desktop', () => {
+  it('no account menu button: log out is in the sidebar', async () => {
+    setWide(true)
+    await openToday()
+    expect(screen.queryByRole('button', { name: 'Account menu' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Log out everywhere' })).toBeTruthy()
+  })
+
   it('menu with the current page, and one headed column per stylist with the break in its place', async () => {
     setWide(true)
     await openToday()
@@ -185,6 +227,14 @@ describe('live', () => {
 
   it('a new day has no "new" bookings', () => {
     expect(changesSince(todayData(), todayData({ date: '2026-12-15', shreya: [NEEL], ravi: [] }))).toEqual({ created: [], changed: [] })
+  })
+
+  it('the server closes the connection ("log out everywhere") → looked at at once, so the login opens', async () => {
+    const { router } = await openToday({ [TODAY]: [ok(todayData()), ok(todayData()), loggedOut], 'GET /auth/me': [ok(meData()), loggedOut] })
+    await socket.emit('connect')
+    socket.active = false // Socket.io: closed by the server, no reconnect by itself
+    await socket.emit('disconnect')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/owner/login'))
   })
 
   it('logged out meanwhile → login; leaving the page closes the socket', async () => {

@@ -2,12 +2,14 @@
 import { Calendar, Plus } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
+import { AccountMenu } from '../components/AccountMenu.jsx'
 import { Banner } from '../components/Banner.jsx'
 import { BookingCard, bookingCardId } from '../components/BookingCard.jsx'
 import { BookingDrawer } from '../components/BookingDrawer.jsx'
 import { Button, ButtonLink } from '../components/Button.jsx'
 import { StatCard } from '../components/StatCard.jsx'
 import { useToast } from '../components/Toast.jsx'
+import { WalkInSheet } from '../components/WalkInSheet.jsx'
 import { api } from '../lib/api.js'
 import { formatClock, formatDate, formatLongDate, formatPaise, joinWords } from '../lib/format.js'
 import { useSalonClock } from '../lib/owner.js'
@@ -139,30 +141,50 @@ function Column({ person, clock, onOpen }) {
 }
 
 export function Component() {
-  const { salon, wide, onLoggedOut } = useOutletContext()
+  const { salon, email, wide, onLoggedOut } = useOutletContext()
   const toast = useToast()
   const { date, clock } = useSalonClock(salon.timezone)
   const [openId, setOpenId] = useState(null)
   const [said, setSaid] = useState('')
   const heading = useRef(null)
-  const waitingToast = useRef(null) // a toast under an open drawer is neither seen nor heard
-  const drawerOpen = useRef(false)
+  const [walkIn, setWalkIn] = useState(false)
+  const opener = useRef(null)
+  const ownWalkIn = useRef(null) // added here: gets its own toast, not "New booking"
+  const waiting = useRef([]) // bookings to tell about: a toast under an open sheet is neither seen nor heard
+  const sheetOpen = useRef(false)
 
-  const open = useCallback((id) => { drawerOpen.current = true; setOpenId(id) }, [])
-  const tell = (message) => {
-    if (drawerOpen.current) waitingToast.current = message
-    else toast.show({ atEnd: true, ...message })
+  const onSheetOpen = useCallback(() => { sheetOpen.current = true }, [])
+  function onSheetClosed() {
+    sheetOpen.current = false
+    tell([])
+  }
+  const open = useCallback((id) => { onSheetOpen(); setOpenId(id) }, [onSheetOpen])
+  /** New bookings → one toast, now or when the sheet is closed. */
+  function tell(bookings) {
+    waiting.current.push(...bookings)
+    if (sheetOpen.current) return
+    const own = ownWalkIn.current
+    const others = waiting.current.filter((b) => b.id !== own?.id)
+    const [b] = others
+    waiting.current = []
+    if (own && !own.told) {
+      own.told = true
+      const more = others.length ? ` · ${plural(others.length, 'more new booking')}` : ''
+      toast.show({ atEnd: true, variant: 'success', message: `Walk-in added for ${own.staffName}${more}` })
+    } else if (others.length > 1) toast.show({ atEnd: true, message: `${others.length} new bookings` })
+    else if (b) {
+      const day = b.date ? `${formatDate(b.date)}, ` : '' // only when it is not on this page
+      const who = b.staffName ? ` with ${b.staffName}` : ''
+      toast.show({ atEnd: true, message: `New booking · ${b.customer} · ${day}${formatClock(b.time)}${who}`, actionLabel: 'View', onAction: () => open(b.id) })
+    }
   }
   const { data, error, live, load } = useToday({
     onLoggedOut,
     onChanges({ created, changed }) {
       if (changed.length) setSaid(changed.join('. '))
-      if (created.length === 1) {
-        const [b] = created
-        tell({ message: `New booking · ${b.customer} · ${formatClock(b.time)} with ${b.staffName}`, actionLabel: 'View', onAction: () => open(b.id) })
-      } else if (created.length) tell({ message: `${created.length} new bookings today` })
+      if (created.length) tell(created)
     },
-    onOtherDay: (b) => tell({ message: `New booking · ${b.customer} · ${formatDate(b.date)}, ${formatClock(b.time)}`, actionLabel: 'View', onAction: () => open(b.id) }),
+    onOtherDay: (b) => tell([b]),
   })
 
   // Midnight: a page left open must not keep showing yesterday.
@@ -174,29 +196,46 @@ export function Component() {
 
   function closeDrawer() {
     const id = openId
-    drawerOpen.current = false
     setOpenId(null)
     // The card may have moved to another group meanwhile, so the browser's own way back is not enough.
     setTimeout(() => (document.getElementById(bookingCardId(id)) ?? heading.current)?.focus())
-    if (waitingToast.current) { toast.show({ atEnd: true, ...waitingToast.current }); waitingToast.current = null }
+    onSheetClosed()
+  }
+
+  const openWalkIn = (e) => { opener.current = e.currentTarget; onSheetOpen(); setWalkIn(true) }
+  function closeWalkIn() {
+    setWalkIn(false)
+    opener.current?.focus()
+    onSheetClosed()
+  }
+  function onWalkInAdded(booking) {
+    ownWalkIn.current = { id: booking.id, staffName: booking.staffName }
+    load()
+    tell([]) // waits for closeWalkIn, unless the sheet was closed while sending
   }
 
   const day = data?.date ?? date
   const bookings = data ? allBookings(data) : []
   const groups = groupBookings(bookings, clock)
   const opened = bookings.find((b) => b.id === openId)
-  const addWalkIn = <ButtonLink to="/owner/walk-in" icon={Plus}>Add walk-in</ButtonLink>
+  // Who is free changes with every booking, and with every quarter of an hour (the next start).
+  const [h, m] = clock.split(':')
+  const dayVersion = [h * 4 + Math.ceil(m / 15), ...bookings.map((b) => `${b.id} ${b.status} ${b.time} ${b.end} ${b.staffName}`)].join()
+  const addWalkIn = <Button icon={Plus} onClick={openWalkIn}>Add walk-in</Button>
   const subtitle = wide
     ? [formatClock(clock), ...(data ? [plural(bookings.length, 'booking'), plural(data.staff.length, 'stylist')] : [])]
     : [salon.name, formatClock(clock)]
   return (
     <main className={wide ? 'flex flex-col gap-6 p-8' : 'flex flex-col'}>
       <header className={wide ? 'flex flex-wrap items-center justify-between gap-4' : 'flex flex-col gap-3 border-b border-border-default bg-bg-surface p-4'}>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 ref={heading} tabIndex={-1} className="rounded-sm text-heading-h1 outline-border-focus focused:outline-width-strong focused:outline-offset-2">{`Today · ${wide ? formatLongDate(day) : formatDate(day)}`}</h1>
-          <p className="flex flex-wrap items-center gap-x-3 text-caption text-text-secondary"><span>{subtitle.join(' · ')}</span><LiveStatus live={live} failed={Boolean(error)} /></p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 ref={heading} tabIndex={-1} className="rounded-sm text-heading-h1 outline-border-focus focused:outline-width-strong focused:outline-offset-2">{`Today · ${wide ? formatLongDate(day) : formatDate(day)}`}</h1>
+            <p className="flex flex-wrap items-center gap-x-3 text-caption text-text-secondary"><span>{subtitle.join(' · ')}</span><LiveStatus live={live} failed={Boolean(error)} /></p>
+          </div>
+          {!wide && <AccountMenu email={email} onOpen={onSheetOpen} onClose={onSheetClosed} />}
         </div>
-        {wide ? <div className="flex flex-wrap gap-3"><ButtonLink variant="secondary" icon={Calendar} to="/owner/bookings/new">New booking</ButtonLink>{addWalkIn}</div> : addWalkIn}
+        {wide ? <div className="flex flex-wrap gap-3"><Button variant="secondary" icon={Calendar} onClick={openWalkIn}>New booking</Button>{addWalkIn}</div> : addWalkIn}
       </header>
       <p role="status" aria-live="polite" className="sr-only">{said || (!data && !error ? 'Loading…' : '')}</p>
       <div className={`flex flex-col ${wide ? 'gap-6' : 'gap-4 p-4'}`}>
@@ -226,6 +265,7 @@ export function Component() {
           </>
         )}
       </div>
+      {walkIn && <WalkInSheet version={dayVersion} onAdded={onWalkInAdded} onClose={closeWalkIn} onLoggedOut={onLoggedOut} />}
       {openId && <BookingDrawer key={openId} id={openId} version={opened && `${opened.status} ${opened.time}`} today={day} onChanged={load} onClose={closeDrawer} onLoggedOut={onLoggedOut} />}
     </main>
   )

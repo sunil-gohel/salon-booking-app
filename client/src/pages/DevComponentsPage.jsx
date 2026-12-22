@@ -9,6 +9,7 @@ import { Input } from '../components/Input.jsx'
 import { NavItem } from '../components/NavItem.jsx'
 import { OptionCard } from '../components/OptionCard.jsx'
 import { ServiceCard } from '../components/ServiceCard.jsx'
+import { ServiceChip } from '../components/ServiceChip.jsx'
 import { StatCard } from '../components/StatCard.jsx'
 import { StatusPill } from '../components/StatusPill.jsx'
 import { Stepper } from '../components/Stepper.jsx'
@@ -137,6 +138,14 @@ export function Component() {
         <StickyFooter summary="Advance now · ₹1,419 at salon" total="₹200" spoken="" loading loadingLabel="Booking…" />
       </Section>
 
+      <Section title="ServiceChip (not in Figma yet)">
+        <div className="flex flex-wrap gap-2">
+          <ServiceChip name="Haircut" onToggle={() => {}} />
+          <ServiceChip name="Beard trim" selected onToggle={() => {}} />
+          <ServiceChip name="Hair spa" tag="Not shown online" onToggle={() => {}} />
+          <ServiceChip name="Head massage" data-preview="focus" onToggle={() => {}} />
+        </div>
+      </Section>
       <Section title="StatCard">
         <dl className="flex flex-wrap gap-4">
           <StatCard label="Booked" value="12" hint="3 still to come" />
