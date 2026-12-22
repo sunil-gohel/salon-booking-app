@@ -2,6 +2,9 @@
 // Money is always paise; the client formats ₹.
 import { toClock, utcToZoned } from '../lib/time.js'
 
+// held / expired are never shown to the owner (docs/06 §4); cancelled only in the O6 list.
+export const DAY_STATUSES = ['booked', 'waiting', 'in_chair', 'completed', 'no_show']
+
 // "Haircut + 1" for the BookingCard; the drawer shows the full list.
 export const serviceLabel = (items) =>
   items.length > 1 ? `${items[0].name} + ${items.length - 1}` : (items[0]?.name ?? '')

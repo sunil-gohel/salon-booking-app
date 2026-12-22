@@ -3,6 +3,8 @@
 import crypto from 'node:crypto'
 import { Router } from 'express'
 import { ApiError } from '../lib/errors.js'
+import { sendDailySummaries, sendReminders } from '../services/emailJobs.js'
+import { retryRefunds } from '../services/payments.js'
 import { releaseExpiredHolds } from '../services/holds.js'
 
 // Constant-time compare: hashing both first gives two buffers of equal length,
@@ -26,9 +28,20 @@ export function jobsRouter() {
     res.json({ released: await releaseExpiredHolds(new Date()) })
   })
 
-  // TODO step 6: the one 24 h reminder (Resend) and the owner's 8 am summary email
-  for (const name of ['send-reminders', 'daily-summary']) {
-    router.post(`/${name}`, () => { throw new ApiError(501, 'NOT_IMPLEMENTED', 'Coming in step 6') })
-  }
+  // hourly: the one reminder, in the last 24 h before the visit
+  router.post('/send-reminders', async (req, res) => {
+    res.json({ sent: await sendReminders(new Date()) })
+  })
+
+  // 8 am IST: today's visits for each owner, one email per salon and day
+  router.post('/daily-summary', async (req, res) => {
+    res.json({ sent: await sendDailySummaries(new Date()) })
+  })
+
+  // every 30 min: refunds Razorpay refused, at most 5 tries in all
+  router.post('/retry-refunds', async (req, res) => {
+    res.json({ retried: await retryRefunds(req.app.locals.razorpay, new Date()) })
+  })
+
   return router
 }

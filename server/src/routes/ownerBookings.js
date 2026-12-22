@@ -2,7 +2,7 @@
 // Registered on the /api/owner router, so requireOwner already ran and every
 // query below is scoped to req.owner.salonId.
 import mongoose from 'mongoose'
-import { Booking, Service, Staff, TimeBlock } from '../models/index.js'
+import { Booking, Payment, Service, Staff, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest, notFound } from '../lib/errors.js'
 import { ownDoc, ownSalon } from '../lib/ownerScope.js'
 import { isLocalDate, isObject } from '../lib/ownerInput.js'
@@ -12,14 +12,12 @@ import {
 } from '../services/bookings.js'
 import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
 import { refundPaidBooking } from '../services/payments.js'
-import { cardView } from '../services/bookingViews.js'
+import { DAY_STATUSES, cardView } from '../services/bookingViews.js'
 import { emailCancelled } from '../services/bookingEmails.js'
 import { bookingCreated, bookingUpdated } from '../services/events.js'
 import { canDoAll, dayAvailability } from '../slots/availability.js'
 import { BLOCK_MIN } from '../slots/freeStarts.js'
 
-// held / expired are never shown to the owner (docs/06 §4); cancelled only in the O6 list.
-export const DAY_STATUSES = ['booked', 'waiting', 'in_chair', 'completed', 'no_show']
 export const LIST_STATUSES = [...DAY_STATUSES, 'cancelled']
 
 // Allowed status moves by the salon (docs/06 §4). Anything else → 409 INVALID_STATUS.
@@ -148,6 +146,8 @@ export function registerBookingRoutes(router) {
       toCheckOut: bookings.filter((b) => b.status === 'in_chair' && b.end <= now).length,
       // Money already with the salon: full price of finished visits + advances of the rest.
       takenPaise: bookings.reduce((t, b) => t + (b.status === 'completed' ? b.totalPaise : b.payment.paidPaise), 0),
+      // Of the whole salon, not only this day: refunds Razorpay refused 5 times, to be done by hand.
+      refundsNeedingAttention: await Payment.countDocuments({ salonId: salon._id, refundStatus: 'needs_attention' }),
     }
     res.json({ date, stats, staff: columns })
   })

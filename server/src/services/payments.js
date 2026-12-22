@@ -80,7 +80,10 @@ async function paymentCaptured(entity, now) {
   }
   // 3c. Late payment (slow UPI): hold over → try to take the same time again.
   if (fresh.status === 'held' || fresh.status === 'expired') return lateCapture(fresh, payment, paid, now)
-  console.error(`Payment ${entity.id} captured for booking ${fresh._id} in status ${fresh.status}`) // TODO step 6: tell the owner
+  // 3d. "Pay at salon" won and the visit is cancelled by now: the money goes back with the next
+  // retry-refunds run. Any later status (in the chair, completed): the salon has to look at it.
+  await Payment.updateOne({ _id: payment._id }, { $set: { refundStatus: fresh.status === 'cancelled' ? 'failed' : 'needs_attention' } })
+  console.error(`Payment ${entity.id} captured for booking ${fresh._id} in status ${fresh.status}`)
 }
 
 async function lateCapture(booking, payment, paid, now) {
@@ -90,7 +93,7 @@ async function lateCapture(booking, payment, paid, now) {
       { _id: booking._id, status: 'held' },
       { $set: { status: 'expired' }, $push: { history: { status: 'expired', at: now, by: 'system' } } },
     )
-    // TODO step 6: email with the link to C8 · Paid after hold ended (rebook / refund)
+    // No email for this yet: only the three customer emails are planned (docs/08 §3.5).
   }
   if (booking.start <= now) return markLate()
   try {
@@ -136,29 +139,50 @@ export const claimLateChoice = (payment, choice) => Payment.findOneAndUpdate(
 )
 export const releaseLateChoice = (payment) => Payment.updateOne({ _id: payment._id, lateChoice: 'rebook' }, { $unset: { lateChoice: 1 } })
 
+export const MAX_REFUND_TRIES = 5
+const RETRY_GAP_MS = 25 * 60 * 1000 // the job runs every 30 min; a double call must not burn a try
+const RETRY_BATCH = 20 // a slow Razorpay must not keep the cron call open for minutes
+
 /**
- * Starts a full refund through Razorpay, at most once per payment.
- * The claim comes first: an atomic { refundStatus: not pending/processed } → "pending",
- * so two taps (or a tap and a cancel) never create two refunds. If Razorpay refuses,
- * refundStatus becomes "failed": the booking change stays, and a later try (another
- * tap, or a retry job in step 6) can claim it again.
+ * Starts a full refund through Razorpay, never twice for one payment.
+ * The claim comes first: an atomic update to "pending" that only succeeds while no refund is
+ * running, done or given up, so two taps (or a tap and the job) never create two refunds.
+ * If Razorpay refuses, the booking change stays and refundStatus becomes "failed" for the
+ * retry-refunds job, or "needs_attention" after MAX_REFUND_TRIES.
+ * `retryBefore` (job only): claim only a failed refund whose last try is older than this;
+ * returns null if there was nothing to claim.
  * @returns {{ pending: true, amountPaise: number }} what the customer is told
  */
-export async function startRefund(razorpay, payment, amountPaise = payment.amountPaise) {
+export async function startRefund(razorpay, payment, amountPaise = payment.amountPaise, { retryBefore, now = new Date() } = {}) {
+  const claimable = retryBefore
+    ? { refundStatus: 'failed', refundTriedAt: { $not: { $gt: retryBefore } } } // $not: also "never tried"
+    : { refundStatus: { $nin: ['pending', 'processed', 'needs_attention'] } }
   const claimed = await Payment.findOneAndUpdate(
-    { _id: payment._id, status: 'captured', refundStatus: { $nin: ['pending', 'processed'] } },
-    { $set: { refundStatus: 'pending' } },
+    { _id: payment._id, status: 'captured', ...claimable },
+    { $set: { refundStatus: 'pending', refundTriedAt: now }, $inc: { refundAttempts: 1 } },
     { returnDocument: 'after' },
   )
-  if (!claimed) return { pending: true, amountPaise } // already asked for
+  if (!claimed) return retryBefore ? null : { pending: true, amountPaise } // already asked for
   try {
     const r = await razorpay.refund({ paymentId: claimed.razorpayPaymentId, amountPaise })
     await Payment.updateOne({ _id: claimed._id }, { $set: { refundId: r.id } })
   } catch (err) {
-    await Payment.updateOne({ _id: claimed._id }, { $set: { refundStatus: 'failed' } })
-    console.error(`Refund of payment ${claimed.razorpayPaymentId} failed: ${err.message}`) // TODO step 6: retry job
+    // Only from "pending": after a timeout the refund.processed webhook may already be here.
+    const refundStatus = claimed.refundAttempts >= MAX_REFUND_TRIES ? 'needs_attention' : 'failed'
+    await Payment.updateOne({ _id: claimed._id, refundStatus: 'pending' }, { $set: { refundStatus } })
+    console.error(`Refund of payment ${claimed.razorpayPaymentId} failed (try ${claimed.refundAttempts}): ${err.message}`)
   }
   return { pending: true, amountPaise }
+}
+
+// Job "retry-refunds", every 30 min → how many refunds were tried again.
+export async function retryRefunds(razorpay, now = new Date()) {
+  const retryBefore = new Date(now.getTime() - RETRY_GAP_MS)
+  const due = await Payment.find({ status: 'captured', refundStatus: 'failed', refundTriedAt: { $not: { $gt: retryBefore } } })
+    .sort({ refundTriedAt: 1 }).limit(RETRY_BATCH).lean()
+  let retried = 0
+  for (const p of due) if (await startRefund(razorpay, p, p.amountPaise, { retryBefore, now })) retried += 1
+  return retried
 }
 
 // Cancel (customer or salon): give back what was paid online.

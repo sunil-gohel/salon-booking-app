@@ -1,5 +1,8 @@
 // The emails as { subject, html, text }. Pure functions: data in, strings out.
 // One list of lines feeds both versions, so HTML and plain text always say the same.
+import { toClock, utcToZoned } from '../lib/time.js'
+import { serviceLabel } from './bookingViews.js'
+
 const escape = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 export const rupees = (paise) => `₹${(paise / 100).toLocaleString('en-IN')}`
@@ -11,6 +14,9 @@ export function when(date, tz) {
   }).formatToParts(date).map((x) => [x.type, x.value]))
   return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()}`
 }
+
+// "2026-12-21" → "Mon 21 Dec"
+const dayName = (dateStr) => when(new Date(`${dateStr}T00:00:00Z`), 'UTC').split(',')[0]
 
 // blocks: 'text' | { list: [...] } | { button, href }
 function render(subject, blocks) {
@@ -74,3 +80,18 @@ export const cancelled = (d) => render(`Cancelled: ${d.salon.name}, ${when(d.boo
   ...(d.refund ? [`Your refund of ${rupees(d.refund.amountPaise)} is on its way to the account you paid from. Banks usually need 5 to 7 working days.`] : []),
   { button: 'Book another time', href: d.bookLink },
 ])
+
+// For the owner, 8 am: today's visits in order.
+export const dailySummary = ({ salon, owner, bookings, staffNames, today, todayLink }) => {
+  const line = (b) => [
+    `${toClock(utcToZoned(b.start, salon.timezone).minutes)} ${b.customer.name}`,
+    `${serviceLabel(b.items)} with ${staffNames.get(String(b.staffId)) ?? 'a stylist'}`,
+    b.payment.dueAtSalonPaise > 0 ? `to pay ${rupees(b.payment.dueAtSalonPaise)}` : 'paid',
+  ].join(', ')
+  return render(`${salon.name}: ${bookings.length} ${bookings.length === 1 ? 'visit' : 'visits'} on ${dayName(today)}`, [
+    `Good morning ${owner.name}, this is your day at ${salon.name}.`,
+    ...(bookings.length ? [{ list: bookings.map(line) }] : ['No visits booked yet.']),
+    { button: 'Open Today', href: todayLink },
+    'You can switch this email off in Settings.',
+  ])
+}

@@ -20,20 +20,13 @@ const freeTimes = async (staff = t.demo.staff.shreya) => {
 }
 
 describe('jobs secret', () => {
-  it('403 FORBIDDEN without the header or with a wrong secret (same length too)', async () => {
-    for (const secret of [null, '', 'wrong', 'jobs-secret-for-testX']) {
-      const r = await job('release-holds', secret)
-      expect(r.status).toBe(403)
-      expect(r.body.error.code).toBe('FORBIDDEN')
-    }
-  })
-
-  it('reminders and daily summary are not built yet: 501 (after the secret check)', async () => {
-    expect((await job('send-reminders', null)).status).toBe(403)
-    for (const name of ['send-reminders', 'daily-summary']) {
-      const r = await job(name)
-      expect(r.status).toBe(501)
-      expect(r.body.error.code).toBe('NOT_IMPLEMENTED')
+  it('403 FORBIDDEN on every job without the header or with a wrong secret (same length too)', async () => {
+    for (const name of ['release-holds', 'send-reminders', 'daily-summary', 'retry-refunds']) {
+      for (const secret of [null, '', 'wrong', 'jobs-secret-for-testX']) {
+        const r = await job(name, secret)
+        expect(r.status).toBe(403)
+        expect(r.body.error.code).toBe('FORBIDDEN')
+      }
     }
   })
 })

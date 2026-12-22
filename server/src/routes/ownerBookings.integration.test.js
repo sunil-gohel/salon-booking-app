@@ -124,7 +124,7 @@ describe('GET /owner/today', () => {
 
     setNow('12:50')
     const { stats } = (await owner().get('/owner/today')).body
-    expect(stats).toEqual({ booked: 4, inChair: 1, waiting: 1, toCheckOut: 1, takenPaise: 60000 })
+    expect(stats).toEqual({ booked: 4, inChair: 1, waiting: 1, toCheckOut: 1, takenPaise: 60000, refundsNeedingAttention: 0 })
   })
 
   it('an inactive stylist still shows up on a day they have bookings; another date can be asked for', async () => {

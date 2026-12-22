@@ -17,8 +17,11 @@ const paymentSchema = new mongoose.Schema(
       default: 'created',
     },
     refundId: String,
-    // pending = asked Razorpay, processed = refund.processed webhook, failed = the API call failed (retry later)
-    refundStatus: { type: String, enum: ['pending', 'processed', 'failed'] },
+    // pending = asked Razorpay, processed = refund.processed webhook, failed = the retry-refunds job
+    // tries (again), needs_attention = gave up after 5 tries, the owner sees it in O3
+    refundStatus: { type: String, enum: ['pending', 'processed', 'failed', 'needs_attention'] },
+    refundAttempts: { type: Number, default: 0 }, // calls to Razorpay so far, the first one included
+    refundTriedAt: Date,
     lateAfterHold: { type: Boolean, default: false }, // C8 · Paid after hold ended
     // The customer's one choice for a late payment, claimed atomically so rebook and refund can't both win.
     lateChoice: { type: String, enum: ['rebook', 'refund'] },
@@ -26,5 +29,7 @@ const paymentSchema = new mongoose.Schema(
   },
   { timestamps: true },
 )
+
+paymentSchema.index({ refundStatus: 1, refundTriedAt: 1 }) // retry-refunds job, O3 count
 
 export const Payment = mongoose.model('Payment', paymentSchema)
