@@ -3,10 +3,10 @@ import { api } from '../lib/api.js'
 import { formatPaise, speakPaise } from '../lib/format.js'
 import { Banner } from './Banner.jsx'
 import { Button } from './Button.jsx'
+import { Sheet } from './Sheet.jsx'
 
 /**
  * Stands in for Razorpay's popup while the server runs with PAYMENT_PROVIDER=demo. Not in Figma yet.
- * A native <dialog>: the browser keeps the focus inside, closes on Esc and blocks the page behind.
  * @param {string} orderId  @param {number} amountPaise  to show; the server knows the real amount
  * @param {number} [seconds]  closes itself when the hold ends, like Razorpay's
  * @param {(outcome: 'paid'|'failed'|'cancelled') => void} onDone
@@ -18,7 +18,6 @@ export function DemoCheckout({ orderId, amountPaise, salonName, seconds, onDone 
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
 
-  useEffect(() => { dialog.current.showModal() }, [])
   useEffect(() => {
     if (!seconds) return
     const timer = setTimeout(() => dialog.current.close(), seconds * 1000)
@@ -41,12 +40,11 @@ export function DemoCheckout({ orderId, amountPaise, salonName, seconds, onDone 
   }
 
   return (
-    <dialog
+    <Sheet
       ref={dialog}
-      aria-labelledby={id}
+      labelledBy={id}
       onCancel={(e) => { if (sending.current) e.preventDefault() }} // Esc while an answer is on its way
       onClose={() => onDone('cancelled')}
-      className="mx-auto mt-auto mb-0 w-full max-w-customer rounded-t-lg bg-bg-surface p-4 text-text-primary backdrop:bg-text-primary/50"
     >
       <div className="flex flex-col gap-4">
         <Banner title="Demo payment — no real money" message="Nothing is charged. Choose how the payment should end." />
@@ -64,6 +62,6 @@ export function DemoCheckout({ orderId, amountPaise, salonName, seconds, onDone 
           <Button variant="ghost" onClick={() => { if (!sending.current) dialog.current.close() }}>Close</Button>
         </div>
       </div>
-    </dialog>
+    </Sheet>
   )
 }

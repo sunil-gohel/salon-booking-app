@@ -1,14 +1,20 @@
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, matchRoutes, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SOON } from './pages/OwnerSoonPage.jsx'
 import { routes } from './routes.jsx'
+import { ToastProvider } from './components/Toast.jsx'
+import { answerOwner, loggedOut } from './test/owner.jsx'
 import { answer, manageData, ok } from './test/salon.jsx'
+
+vi.mock('socket.io-client', () => import('./test/owner.jsx'))
 
 afterEach(() => vi.unstubAllGlobals())
 
 const open = async (path) => {
-  answer(path.startsWith('/m/') ? ok(manageData()) : ok())
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />)
+  if (path.startsWith('/owner')) answerOwner(/login|signup/.test(path) && { 'GET /auth/me': loggedOut })
+  else answer(path.startsWith('/m/') ? ok(manageData()) : ok())
+  render(<ToastProvider><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></ToastProvider>)
   return (await screen.findByRole('heading', { level: 1 })).textContent
 }
 
@@ -17,12 +23,17 @@ describe('routes', () => {
     ['/s/glow-studio', 'Glow Studio'],
     ['/s/glow-studio/book', 'Choose services'],
     ['/m/some.token', 'Booking confirmed'],
-    ['/owner/login', 'Log in'],
-    ['/owner', 'Today'],
+    ['/owner/login', 'Welcome back'],
+    ['/owner/signup', 'Get your salon online'],
+    ...Object.entries(SOON).map(([path, [title]]) => [`/owner/${path}`, title]),
     ['/', 'Salon Booking'],
     ['/nothing/here', 'Page not found'],
   ])('%s → %s', async (path, heading) => {
     expect(await open(path)).toBe(heading)
+  })
+
+  it('/owner → Today, with the date', async () => {
+    expect(await open('/owner')).toMatch(/^Today · /)
   })
 
   it('slug and token reach the page as params', () => {

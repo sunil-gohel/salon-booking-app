@@ -20,6 +20,12 @@ describe('design tokens', () => {
     expect(css).toContain('768px')
   })
 
+  it('overlay/scrim is text/primary at 50 %, and the sheets use it', async () => {
+    expect(await build(['backdrop:bg-overlay-scrim'])).toMatch(/::backdrop\s*{\s*background-color: #1A171680/i)
+    expect(colors['overlay-scrim']).toBe(`${colors['text-primary']}80`)
+    expect(await readFile('src/components/Sheet.jsx', 'utf8')).toContain('backdrop:bg-overlay-scrim')
+  })
+
   it('sizes, border widths and the toast shadow', async () => {
     const css = await build(['size-touch', 'h-control', 'min-w-button-min-width', 'size-icon-sm', 'size-icon-md', 'size-icon-lg', 'border-width-strong', 'outline-width-strong', 'border', 'shadow-toast'])
     const rule = (name) => css.match(new RegExp(`\\.${name}\\s*{([^}]*)}`))?.[1]
@@ -42,7 +48,7 @@ describe('design tokens', () => {
       expect(await page(name), name).toContain('max-w-customer')
       expect(await page(name), name).not.toContain('768px')
     }
-    for (const name of ['pages/OwnerLoginPage', 'pages/OwnerTodayPage']) expect(await page(name), name).toContain('owner ')
+    for (const name of ['pages/OwnerLayout', 'pages/OwnerTodayPage']) expect(await page(name), name).not.toContain('max-w-customer')
     expect(await page('pages/WithSalon')).toContain('bg-border-default')
   })
 
@@ -61,8 +67,8 @@ describe('design tokens', () => {
     for (const c of outside) expect(css, c).not.toContain(`.${c}`)
   })
 
-  it('has the 29 semantic colors, 11 spacings, 5 radii, 6 sizes, 2 border widths and 10 text styles of the Figma file', () => {
-    expect(Object.keys(colors)).toHaveLength(29)
+  it('has the 30 semantic colors, 11 spacings, 5 radii, 6 sizes, 2 border widths and 10 text styles of the Figma file', () => {
+    expect(Object.keys(colors)).toHaveLength(30)
     expect(Object.keys(config.theme.spacing)).toHaveLength(11)
     expect(Object.keys(config.theme.borderRadius)).toHaveLength(5)
     expect(Object.keys(sizes)).toHaveLength(6)

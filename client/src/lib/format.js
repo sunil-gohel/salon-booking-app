@@ -26,6 +26,18 @@ export function formatClock(time) {
   return `${Number(h) % 12 || 12}:${m} ${h < 12 ? 'am' : 'pm'}`
 }
 
+// ("10:30", "13:15") → "10:30 – 1:15": on a booking card the day makes am / pm clear
+export const formatClockRange = (start, end) => [start, end].map((t) => formatClock(t).slice(0, -3)).join(' – ')
+
+// "+919825012345" → "98250 12345"; any other number as it is
+export const formatPhone = (phone) => phone.replace(/^\+91(\d{5})(\d{5})$/, '$1 $2')
+
+// 1 → "1st", 12 → "12th", 23 → "23rd"
+export function ordinal(n) {
+  const suffix = { one: 'st', two: 'nd', few: 'rd', other: 'th' }[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)]
+  return `${n}${suffix}`
+}
+
 // "10:30 am – 12:15 pm"
 export const formatTimeRange = (start, end, timeZone) => `${formatTime(start, timeZone)} – ${formatTime(end, timeZone)}`
 
@@ -37,6 +49,12 @@ export function formatDay(moment, timeZone) {
 
 // The API's salon-local dates, "2026-12-14" → "Mon 14 Dec". Read and written in UTC, so it cannot shift.
 export const formatDate = (date) => formatDay(`${date}T00:00:00Z`, 'UTC')
+
+// "2026-12-14" → "Monday, 14 Dec"
+export function formatLongDate(date) {
+  const p = parts(`${date}T00:00:00Z`, 'UTC', { weekday: 'long', day: 'numeric', month: 'short' })
+  return `${p.weekday}, ${p.day} ${p.month}`
+}
 
 // "Today", "Tomorrow", then "Wed 16 Dec". `today` comes from the API: the salon's date, not the phone's.
 export function formatDayWord(date, today) {

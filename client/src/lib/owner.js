@@ -1,0 +1,33 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { nowIn } from './format.js'
+
+/** Where to go after the login. Only our own owner pages: `next` comes from the address bar. */
+export function safeNext(next) {
+  return next && /^\/owner(?=$|[/?])/.test(next) && !/^\/owner\/(login|signup)/.test(next) ? next : '/owner'
+}
+export const loginUrl = ({ pathname, search }) => {
+  const from = safeNext(pathname + search)
+  return from === '/owner' ? '/owner/login' : `/owner/login?next=${encodeURIComponent(from)}`
+}
+
+// From "tablet" on: sidebar and a column per stylist. Below: one list, the menu under it.
+const WIDE = '(min-width: 768px)'
+const watchWide = (cb) => {
+  const list = window.matchMedia?.(WIDE)
+  list?.addEventListener('change', cb)
+  return () => list?.removeEventListener('change', cb)
+}
+export const useWide = () => useSyncExternalStore(watchWide, () => window.matchMedia?.(WIDE).matches ?? false)
+
+const TICK_MS = 15_000
+/** The salon's clock, running. @returns {{ date: string, clock: string }} "2026-12-14", "10:40" */
+export function useSalonClock(timeZone) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), TICK_MS)
+    return () => clearInterval(timer)
+  }, [])
+  const { date, minutes } = nowIn(timeZone)
+  const two = (n) => String(n).padStart(2, '0')
+  return { date, clock: `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}` }
+}

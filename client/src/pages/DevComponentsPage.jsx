@@ -1,12 +1,15 @@
 // Dev only (see routes.jsx): every Figma variant side by side, to compare with 03.1 Components.
-import { ChevronLeft, Phone, Scissors } from 'lucide-react'
+import { ChevronLeft, House, Phone, Scissors } from 'lucide-react'
 import { Banner } from '../components/Banner.jsx'
+import { BookingCard } from '../components/BookingCard.jsx'
 import { Button } from '../components/Button.jsx'
 import { DateChip } from '../components/DateChip.jsx'
 import { IconButton } from '../components/IconButton.jsx'
 import { Input } from '../components/Input.jsx'
+import { NavItem } from '../components/NavItem.jsx'
 import { OptionCard } from '../components/OptionCard.jsx'
 import { ServiceCard } from '../components/ServiceCard.jsx'
+import { StatCard } from '../components/StatCard.jsx'
 import { StatusPill } from '../components/StatusPill.jsx'
 import { Stepper } from '../components/Stepper.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
@@ -36,6 +39,7 @@ const INPUT_STATES = {
   Error: { defaultValue: '98250 12345', error: 'Enter a valid 10-digit mobile number' }, 'Error + Focus': { 'data-preview': 'focus', defaultValue: '98250 12345', error: 'Enter a valid 10-digit mobile number' }, Disabled: { defaultValue: '98250 12345', disabled: true },
 }
 const HAIRCUT = { name: 'Haircut & blow dry', durationMin: 45, staffNames: ['Shreya', 'Ravi'], pricePaise: 71900, onToggle: () => {} }
+const BOOKING = { customer: 'Priya Shah', time: '10:30', end: '12:15', serviceLabel: 'Haircut & blow dry + 1', status: 'booked', paidPaise: 20000, dueAtSalonPaise: 141900 }
 const TOAST = { message: 'New booking · Priya Shah · 10:30 am', actionLabel: 'View' }
 
 export function Component() {
@@ -131,6 +135,28 @@ export function Component() {
         <StickyFooter summary="2 services · 1h 45m" total="₹1,619" spoken="" />
         <StickyFooter summary="Pick at least 1 service" total="₹0" spoken="" disabled />
         <StickyFooter summary="Advance now · ₹1,419 at salon" total="₹200" spoken="" loading loadingLabel="Booking…" />
+      </Section>
+
+      <Section title="StatCard">
+        <dl className="flex flex-wrap gap-4">
+          <StatCard label="Booked" value="12" hint="3 still to come" />
+          <StatCard tone="brand" label="Taken today" value="₹6,480" hint="₹1,419 to collect" />
+        </dl>
+      </Section>
+
+      <Section title="BookingCard">
+        <div className="flex flex-wrap gap-4">
+          {['', 'hover', 'focus', 'pressed'].map((state) => (
+            <Cell key={state} name={state || 'default'}><BookingCard booking={{ ...BOOKING, id: state }} staffName="Shreya" onOpen={() => {}} data-preview={state || undefined} /></Cell>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="NavItem">
+        <div className="flex flex-wrap gap-4">
+          {['', 'hover', 'focus'].map((state) => <Cell key={state} name={state || 'default'}><NavItem to="/owner" icon={House} data-preview={state || undefined}>Today</NavItem></Cell>)}
+          <Cell name="current"><NavItem to="/dev/components" icon={House}>Today</NavItem></Cell>
+        </div>
       </Section>
 
       <Section title="StatusPill">

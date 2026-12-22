@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatDate, formatClock, formatDay, formatDayWord, formatDuration, formatPaise, formatTime, formatTimeRange, formatMonths, joinWords, nowIn, speakDuration, speakPaise } from './format.js'
+import { formatDate, formatClock, formatDay, formatDayWord, formatDuration, formatClockRange, formatLongDate, formatPaise, formatPhone, ordinal, formatTime, formatTimeRange, formatMonths, joinWords, nowIn, speakDuration, speakPaise } from './format.js'
 
 const IST = 'Asia/Kolkata'
 
@@ -70,5 +70,15 @@ describe('nowIn', () => {
   it('date and minutes in the salon, also just after its midnight', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:40:00Z') })
     expect(nowIn(IST)).toEqual({ date: '2026-12-15', minutes: 10 })
+  })
+})
+
+describe('owner pages', () => {
+  it('card times, long date, phone, ordinals', () => {
+    expect(formatClockRange('10:30', '13:15')).toBe('10:30 – 1:15')
+    expect(formatLongDate('2026-12-14')).toBe('Monday, 14 Dec')
+    expect(formatPhone('+919825012345')).toBe('98250 12345')
+    expect(formatPhone('+44 20 1234')).toBe('+44 20 1234')
+    expect([1, 2, 3, 4, 11, 12, 21, 102].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '21st', '102nd'])
   })
 })

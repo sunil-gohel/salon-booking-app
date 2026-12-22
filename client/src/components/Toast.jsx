@@ -23,7 +23,7 @@ export function Toast({ variant = 'default', message, actionLabel, onAction, onD
 const HIDE_AFTER_MS = 6000
 const ToastContext = createContext(null)
 
-/** const toast = useToast(); toast.show({ variant, message, actionLabel, onAction }) */
+/** const toast = useToast(); toast.show({ variant, message, actionLabel, onAction, atEnd }) — atEnd: bottom right on wide owner pages */
 export const useToast = () => use(ToastContext)
 
 // One toast at a time, a new one replaces the old. Never takes the focus.
@@ -49,7 +49,7 @@ export function ToastProvider({ children }) {
     <ToastContext value={value}>
       {children}
       {/* Always in the page: screen readers only announce changes inside a region they already know. */}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center">
+      <div role="status" aria-live="polite" className={`pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center ${current?.atEnd ? 'tablet:justify-end' : ''}`}>
         {current && (
           <div className="pointer-events-auto w-full max-w-[328px]">
             <Toast

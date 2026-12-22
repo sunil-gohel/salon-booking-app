@@ -10,6 +10,9 @@ const STATUS = {
   no_show: ['No-show', CircleAlert, 'bg-bg-subtle text-text-primary'],
 }
 
+/** The same word in a sentence, e.g. for a screen reader. */
+export const statusWord = (status) => (Object.hasOwn(STATUS, status) ? STATUS[status][0] : '')
+
 export function StatusPill({ status }) {
   if (!Object.hasOwn(STATUS, status)) return null
   const [word, Icon, look] = STATUS[status]

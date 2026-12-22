@@ -8,7 +8,15 @@ export const routes = [
   page('/s/:slug/book', () => import('./pages/BookPage.jsx')), // C3–C7
   page('/m/:token', () => import('./pages/ManagePage.jsx')), // C8–C10
   page('/owner/login', () => import('./pages/OwnerLoginPage.jsx')), // O1
-  page('/owner', () => import('./pages/OwnerTodayPage.jsx')), // O3
+  page('/owner/signup', () => import('./pages/OwnerLoginPage.jsx')), // O1
+  {
+    ...page('/owner', () => import('./pages/OwnerLayout.jsx')), // checks the login once for all pages below
+    children: [
+      { ...page(undefined, () => import('./pages/OwnerTodayPage.jsx')), index: true }, // O3
+      ...['bookings', 'bookings/new', 'walk-in', 'services', 'staff', 'settings', 'share']
+        .map((path) => page(path, () => import('./pages/OwnerSoonPage.jsx'))), // O5–O10
+    ],
+  },
   // Vite replaces DEV with false in the build, so this page and its import are dropped there.
   ...(import.meta.env.DEV ? [page('/dev/components', () => import('./pages/DevComponentsPage.jsx'))] : []),
   page('*', () => import('./pages/NotFoundPage.jsx')),

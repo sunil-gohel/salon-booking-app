@@ -18,9 +18,10 @@ const FOCUS_RING = 'relative field-focused:after:pointer-events-none field-focus
  * All other props (type, value, onChange, autoComplete, inputMode, ref …) go to the <input>.
  * @param {string} label  always visible; a placeholder is only an example
  * @param {string} [prefix]  fixed text before the value, e.g. "+91"
+ * @param {React.ReactNode} [trailing]  a control at the end of the field, e.g. "Show" for a password
  * @param {string} [error]  replaces the helper text; say how to fix it
  */
-export function Input({ label, helperText, error, icon: Icon, prefix, disabled = false, id, className = '', 'data-preview': preview, ...rest }) {
+export function Input({ label, helperText, error, icon: Icon, prefix, trailing, disabled = false, id, className = '', 'data-preview': preview, ...rest }) {
   const autoId = useId()
   const fieldId = id ?? autoId
   const noteId = `${fieldId}-note`
@@ -40,6 +41,7 @@ export function Input({ label, helperText, error, icon: Icon, prefix, disabled =
           className="h-full w-full min-w-0 scroll-mt-10 bg-transparent text-body-large text-text-primary outline-none placeholder:text-text-secondary placeholder:opacity-100 disabled:text-text-disabled"
           {...rest}
         />
+        {trailing}
       </div>
       {note && (
         <p id={noteId} className={`flex items-center gap-1 text-caption ${error ? 'text-status-error' : muted}`}>

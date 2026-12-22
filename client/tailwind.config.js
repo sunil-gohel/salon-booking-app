@@ -42,6 +42,7 @@ export const colors = {
   'status-error-subtle': red[50],
   'status-info': blue[600],
   'status-info-subtle': blue[50],
+  'overlay-scrim': `${neutral[900]}80`, // text/primary at 50 %: the page behind a sheet
 }
 
 // px in Figma, rem here: text and layout grow when someone sets a larger font size in the browser.
