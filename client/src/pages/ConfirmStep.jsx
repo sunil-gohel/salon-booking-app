@@ -11,6 +11,7 @@ import { RadioGroup } from '../components/RadioGroup.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
 import { SummaryCard } from '../components/SummaryCard.jsx'
 import { api } from '../lib/api.js'
+import { endAttempt, openAttempt, startAttempt } from '../lib/attempt.js'
 import { useAvailability } from '../lib/availability.js'
 import { loadCheckout, openCheckout } from '../lib/checkout.js'
 import { mobileDigits, rememberCustomer, rememberedCustomer, rememberOwnTime } from '../lib/customer.js'
@@ -74,7 +75,9 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
   const ids = picked.map((s) => s.id)
   // The start and the stylist of this time, and a last look whether it is still free.
   const day = useAvailability(salon.slug, `?serviceIds=${ids.join(',')}&staffId=${person?.id ?? 'any'}&date=${date}`)
-  const slot = day.data?.groups.flatMap((g) => g.slots).find((s) => s.time === time)
+  // An attempt without an answer keeps its own slot: the time may look taken because it did go through.
+  const visit = [salon.slug, ids, person?.id ?? 'any', date, time].join('|')
+  const slot = day.data && (openAttempt(visit)?.slot ?? day.data.groups.flatMap((g) => g.slots).find((s) => s.time === time))
 
   const [values, setValues] = useState(() => ({ ...rememberedCustomer(), email: '' }))
   const [tried, setTried] = useState(false) // errors show after the first tap on the button, not while typing
@@ -115,6 +118,7 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
     rememberCustomer({ name: customer.name, phone: values.phone.trim() })
     // First the popup's script: without it a booking would only block the time for 10 minutes.
     if (online) await loadCheckout().catch(() => { throw Object.assign(new Error(), { code: 'PAYMENT_UNAVAILABLE' }) })
+    const { key } = startAttempt(visit, slot)
     const { manageToken, razorpay, holdMinutes } = await api.post('/bookings', {
       salonSlug: salon.slug,
       serviceIds: ids,
@@ -122,11 +126,14 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
       start: slot.start,
       customer,
       paymentMode: option.mode,
-    })
+    }, { headers: { 'Idempotency-Key': key } })
+    endAttempt()
     rememberOwnTime(salon.slug, date, time)
     if (!razorpay) return onBooked(manageToken)
+    // A lost online attempt, and now "Pay at salon": the time is held, C8 finishes it.
+    if (!online) return onBooked(manageToken, { paid: false, razorpay })
     // The hold exists now, so whatever happens to the popup, C8 is the right place.
-    const paid = await openCheckout({ razorpay, salonName: salon.name, customer, seconds: holdMinutes * 60 }).catch(() => false)
+    const paid = await openCheckout({ razorpay, salonName: salon.name, customer, seconds: Math.floor(holdMinutes * 60) }).catch(() => false)
     onBooked(manageToken, { paid, razorpay })
   }
 
@@ -144,7 +151,10 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
     } catch (err) {
       sending.current = false
       setBusy(false)
-      if (err.code === 'SLOT_TAKEN') return onTaken()
+      if (err.code === 'SLOT_TAKEN') {
+        endAttempt()
+        return onTaken()
+      }
       const fields = FIELDS.filter((f) => err.details?.fields?.includes(`customer.${f}`))
       if (fields.length) {
         setRefused(fields)

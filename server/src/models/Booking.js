@@ -47,6 +47,9 @@ const bookingSchema = new mongoose.Schema(
     reminderSentAt: Date, // exactly one reminder
     cancelledBy: { type: String, enum: ['customer', 'salon'] },
     cancelReason: String,
+    // One per tap on "Pay" / "Confirm booking", made by the client: a retry finds the first booking again.
+    // Whoever has it gets the manage link, so queries never return it.
+    idempotencyKey: { type: String, select: false },
     history: [
       new mongoose.Schema(
         { status: String, at: { type: Date, default: Date.now }, by: String },
@@ -67,5 +70,8 @@ bookingSchema.index({ staffId: 1, start: 1 }) // stylist column, slot engine
 bookingSchema.index({ salonId: 1, 'customer.phone': 1 }) // O6 search, "3rd visit"
 bookingSchema.index({ status: 1, holdExpiresAt: 1 }) // release-holds job
 bookingSchema.index({ status: 1, start: 1, reminderSentAt: 1 }) // reminder job
+// Partial, not sparse: a compound sparse index also holds documents that have only the salonId,
+// so the second booking without a key (every walk-in) would count as a duplicate.
+bookingSchema.index({ salonId: 1, idempotencyKey: 1 }, { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } })
 
 export const Booking = mongoose.model('Booking', bookingSchema)

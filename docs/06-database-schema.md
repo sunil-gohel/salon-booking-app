@@ -111,6 +111,7 @@ Why `serviceIds` lives on staff, not on services: the owner edits skills per per
 | holdExpiresAt | Date | Only while `status = "held"` (10 min) |
 | manageTokenVersion | Number, default 0 | Bump to invalidate old "Manage booking" links |
 | reminderSentAt | Date | Exactly one reminder (24 h before) |
+| idempotencyKey | String, `select: false` | The client's UUID for one booking attempt; a retry finds this booking (docs/08 §3.4). Missing for walk-ins |
 | cancelledBy, cancelReason | `"customer" \| "salon"`, String | Salon cancel → full refund |
 | history | `[{ status, at, by }]` | Audit trail for disputes; small |
 
@@ -180,6 +181,7 @@ StatusPill mapping: `booked` → Booked · `waiting` → Waiting · `in_chair` �
 | bookings | `{ salonId: 1, "customer.phone": 1 }` | O6 search, "3rd visit" |
 | bookings | `{ status: 1, holdExpiresAt: 1 }` | Release-holds job |
 | bookings | `{ status: 1, start: 1, reminderSentAt: 1 }` | Reminder job |
+| bookings | `{ salonId: 1, idempotencyKey: 1 }` **unique, partial** (only documents with a key) | Retry of `POST /bookings`. Not `sparse`: a compound sparse index also holds documents that have only the `salonId`, so a second walk-in would be a duplicate |
 | timeblocks | `{ staffId: 1, start: 1 }` **unique** | Double-booking guard + free-slot lookup |
 | timeblocks | `{ expiresAt: 1 }` TTL (`expireAfterSeconds: 0`) | Auto-release |
 | payments | `{ razorpayOrderId: 1 }` unique, `{ razorpayPaymentId: 1 }` unique sparse | Webhook |

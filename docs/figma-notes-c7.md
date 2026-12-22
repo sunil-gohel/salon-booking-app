@@ -26,6 +26,7 @@ Notes in Figma: the order is what matters first; the footer follows the chosen o
 - **Errors** appear on submit: Banner "Check 2 fields", all fields at once, focus on the first wrong one.
 - **Cancel line:** start minus `cancellationHours`, in the salon's time zone. If that moment is over: "… can't be cancelled online. Please call the salon."
 - **No online payment** (502, or Razorpay's script does not load): "Online payment isn't available right now. You can pay at the salon." The button only selects "Pay at salon"; the customer still confirms.
+- **The answer got lost** (no connection after the tap): the form stays, and the next tap gets the same booking, not "Just booked" (`lib/attempt.js`). Also after a reload.
 - **After booking** C7 is replaced in the history, so "back" cannot book twice.
 
 ## Decided in code — C8 and C9 (`client/src/pages/ManagePage.jsx`)

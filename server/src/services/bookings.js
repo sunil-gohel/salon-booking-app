@@ -1,5 +1,5 @@
 // Creating a booking and claiming its time blocks (docs/08 §3.4).
-import { Booking, TimeBlock, BLOCK_MS } from '../models/index.js'
+import { Booking, Payment, TimeBlock, BLOCK_MS } from '../models/index.js'
 import { ApiError } from '../lib/errors.js'
 
 export const HOLD_MS = 10 * 60 * 1000 // fixed 10-minute hold (CLAUDE.md product rule)
@@ -50,7 +50,7 @@ export const confirmedBlockExpiry = (end) => new Date(end.getTime() + DAY_MS)
 // Walk-ins (O5) pass source 'walk_in', their own status ('in_chair' for "now") and by 'salon'.
 export async function createBooking({
   salon, staffId, services, start, customer, paymentMode, now = new Date(),
-  source = 'online', status: wantedStatus, by = 'customer',
+  source = 'online', status: wantedStatus, by = 'customer', idempotencyKey,
 }) {
   const totalMin = services.reduce((t, s) => t + s.durationMin, 0)
   const totalPaise = services.reduce((t, s) => t + s.pricePaise, 0)
@@ -71,6 +71,7 @@ export async function createBooking({
     payment: { mode: paymentMode, paidPaise: 0, dueAtSalonPaise: totalPaise },
     status,
     holdExpiresAt,
+    idempotencyKey,
     history: [{ status, at: now, by }],
   })
 
@@ -82,6 +83,32 @@ export async function createBooking({
   }
   return booking
 }
+
+const WAIT_MS = 200
+const MAX_WAITS = 60 // 12 s: a little more than the 10 s Razorpay gets for creating an order
+
+export const stillWorking = () => new ApiError(503, 'STILL_WORKING', 'Your booking is still being made. Please try again in a moment.')
+
+/**
+ * The booking an earlier request made with this key, or null. If that request is still running,
+ * waits for it: until its blocks (and its Razorpay order) exist, it can still fail and be deleted.
+ */
+export async function bookingForKey(salonId, idempotencyKey) {
+  for (let i = 0; i < MAX_WAITS; i += 1) {
+    const booking = await Booking.findOne({ salonId, idempotencyKey })
+    if (!booking || await isComplete(booking)) return booking
+    await new Promise((resolve) => setTimeout(resolve, WAIT_MS))
+  }
+  throw stillWorking()
+}
+
+async function isComplete(booking) {
+  if (booking.status === 'held') return Boolean(await Payment.exists({ bookingId: booking._id }))
+  if (booking.status !== 'booked') return true
+  return await TimeBlock.countDocuments({ bookingId: booking._id }) >= Math.ceil((booking.end - booking.start) / BLOCK_MS)
+}
+
+export const isDuplicateKey = (err) => err?.code === 11000 && Boolean(err.keyPattern?.idempotencyKey)
 
 // Done early or no-show: free the stylist from the next 15-minute mark on,
 // so O3 / "Who's free now?" can give that time to a walk-in. Blocks already

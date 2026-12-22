@@ -39,6 +39,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 423 | `ACCOUNT_LOCKED` | 5 failed logins → `details.retryAt` | O1 "wait 10 minutes" |
 | 429 | `RATE_LIMITED` | Too many requests from one IP | Toast "Try again in a minute" |
 | 500 | `INTERNAL` | Bug; logged on the server, no stack trace sent | Generic error |
+| 503 | `STILL_WORKING` | The same booking request is still being carried out | C7 "try again in a moment" (same key) |
 | 502 | `PAYMENT_UNAVAILABLE` | Razorpay order could not be created; nothing was kept | C7 "Try again or pay at salon" |
 
 ### 1.2 Auth
@@ -229,6 +230,12 @@ Request (C7):
 ```
 `staffId` may be `"any"`; the server then picks a stylist for that start with `pickStylist`. `paymentMode` is `advance` | `full` | `at_salon` and must be allowed by the salon's settings.
 
+Header `Idempotency-Key: <UUID>` (optional, the client always sends it): one per booking attempt, kept in `sessionStorage` until the server has answered. On slow 4G the answer can get lost after the booking was made; the next tap then sends the same key.
+- **Same key, same salon** → `200` with the first booking as it is now, its manage token and its Razorpay order. Nothing is created, charged or emailed again. `holdMinutes` is what is left of the hold (may be a fraction); a hold that is over comes back with `razorpay: null`, and C8 explains it. The rest of the body is not compared: the key stands for the attempt.
+- **The first request is still running** → the second one waits for it (up to 12 s, then `503 STILL_WORKING`). If the first one failed (409, 502) nothing was kept, so the key is free again.
+- **Another key, or none** → the normal rules, so 409 for a taken time.
+- Guard: unique index on `{ salonId, idempotencyKey }`, so two requests at the same moment cannot both create a booking.
+
 Server steps:
 1. Validate input; load salon (live), services (active, same salon), stylist (can do all services).
 2. Re-check the start with the slot engine (rules 1–9, docs/07 §2). Price and duration come from the database, **never from the client**.
@@ -258,6 +265,7 @@ Responses:
 The client stores nothing secret; `manageToken` is what the confirmation email links to, and C8/C9 use it right away.
 
 ### 3.5 `POST /api/payments/razorpay/webhook`
+- **Testing on a laptop:** `npm run tunnel` in `server/` (Cloudflare quick tunnel, free, no account, needs `cloudflared`) prints a public webhook URL for `localhost:4100`. Put it into the Razorpay test dashboard with the `RAZORPAY_WEBHOOK_SECRET` from `server/.env`, events `payment.captured`, `payment.failed`, `refund.processed`. The URL is new at every start.
 - Mounted **before** `express.json()` with `express.raw({ type: 'application/json' })`, because the signature is computed on the exact raw bytes: hex HMAC-SHA256 with `RAZORPAY_WEBHOOK_SECRET`, compared in constant time. Wrong or missing → 400 `INVALID_SIGNATURE`.
 - `payment.captured`:
   1. Set `razorpayPaymentId` + `captured` on the `payments` doc found by `razorpayOrderId`, **only if no payment id is set yet** (filter + unique index). A repeated webhook — even one arriving after a refund — changes nothing and gets 200.
@@ -377,4 +385,5 @@ Each step: integration tests with `mongodb-memory-server` and Node's built-in `f
 3. Bookings are confirmed only from the signed Razorpay webhook; the browser polls the manage endpoint.
 4. A failed block claim deletes its own partial blocks (chosen over a transaction in Step 3) — `insertMany` does not roll back.
 5. Customers act through a signed manage token; owners through httpOnly cookies scoped to their own salon.
-6. One error shape with stable `code`s; screens react to the code, not the message text.
+6. A retried booking is recognised by its `Idempotency-Key`; the database (unique index) decides, not a check in code.
+7. One error shape with stable `code`s; screens react to the code, not the message text.

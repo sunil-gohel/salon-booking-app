@@ -12,14 +12,15 @@ export class ApiError extends Error {
   }
 }
 
-async function send(method, path, body, signal) {
+async function send(method, path, { body, signal, headers } = {}) {
   let res
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'include',
       signal,
-      ...(body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     })
   } catch (err) {
     if (err.name === 'AbortError') throw err // we stopped it ourselves
@@ -45,15 +46,15 @@ function refresh() {
 
 const isLoggedOut = (err) => err.code === 'UNAUTHENTICATED'
 
-async function request(method, path, { body, signal } = {}) {
+async function request(method, path, options) {
   const countBefore = refreshCount
   try {
-    return await send(method, path, body, signal)
+    return await send(method, path, options)
   } catch (err) {
     if (!isLoggedOut(err)) throw err
     // A refresh that finished while this request was on its way already gave us new cookies.
     if (refreshCount === countBefore) await refresh()
-    return send(method, path, body, signal) // once; a second 401 goes to the screen
+    return send(method, path, options) // once; a second 401 goes to the screen
   }
 }
 

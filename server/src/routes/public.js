@@ -1,11 +1,11 @@
 // Public customer endpoints (docs/08 §2.1, §3.1–§3.4). No login. Manage link: routes/manage.js.
 import { Router } from 'express'
-import { Booking, Payment, Service, TimeBlock } from '../models/index.js'
+import { Booking, Payment, Service, Staff, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest } from '../lib/errors.js'
 import { addDays, dayLabel, toClock, toMinutes, utcToZoned, zonedToUtc } from '../lib/time.js'
 import { canDoAll, dayAvailability, groupOf, nearbySlots, salonClosed } from '../slots/availability.js'
 import { loadLiveSalon, loadServices, loadStaff, loadTaken } from '../services/availabilityData.js'
-import { createBooking, publicBooking, SlotTakenError, HOLD_MS } from '../services/bookings.js'
+import { bookingForKey, createBooking, isDuplicateKey, publicBooking, stillWorking, SlotTakenError, HOLD_MS } from '../services/bookings.js'
 import { emailConfirmed } from '../services/bookingEmails.js'
 import { bookingCreated } from '../services/events.js'
 import { manageTokenFor } from '../lib/manageToken.js'
@@ -113,6 +113,24 @@ publicRouter.get('/salons/:slug/availability/next', async (req, res) => {
 })
 
 // 5. POST /api/bookings — C7 Confirm & pay
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+/** The same key again: the first booking as it is now, without doing anything twice. */
+async function sameBooking(req, booking, now) {
+  const running = booking.status === 'held' && booking.holdExpiresAt > now
+  const [staff, payment] = await Promise.all([
+    Staff.findById(booking.staffId, { name: 1 }).lean(),
+    running && Payment.findOne({ bookingId: booking._id }).lean(),
+  ])
+  return {
+    booking: publicBooking(booking, staff?.name),
+    manageToken: manageTokenFor(booking),
+    // Nothing to pay any more once the hold is over: C8 says so.
+    razorpay: payment ? { orderId: payment.razorpayOrderId, keyId: req.app.locals.razorpay.keyId(), amountPaise: payment.amountPaise } : null,
+    holdMinutes: running ? (booking.holdExpiresAt - now) / 60000 : undefined, // what is left of the 10
+  }
+}
+
 publicRouter.post('/bookings', async (req, res) => {
   const b = req.body ?? {}
   const missing = []
@@ -122,9 +140,20 @@ publicRouter.post('/bookings', async (req, res) => {
   if (!/^\+?\d[\d\s-]{8,14}$/.test(b.customer?.phone ?? '')) missing.push('customer.phone')
   if (b.customer?.email && !/^\S+@\S+\.\S+$/.test(b.customer.email)) missing.push('customer.email')
   if (!PAYMENT_MODES.includes(b.paymentMode)) missing.push('paymentMode')
+  const idempotencyKey = req.get('Idempotency-Key') // optional
+  if (idempotencyKey !== undefined && !UUID.test(idempotencyKey)) missing.push('Idempotency-Key')
   if (missing.length) throw badRequest('Please check the highlighted fields', missing)
 
   const salon = await loadLiveSalon(b.salonSlug)
+  // Answers a retry of a request that was already carried out; false = there is none.
+  const answeredBefore = async () => {
+    const earlier = idempotencyKey && await bookingForKey(salon._id, idempotencyKey)
+    if (!earlier) return false
+    res.json(await sameBooking(req, earlier, new Date()))
+    return true
+  }
+  if (await answeredBefore()) return
+
   if (b.paymentMode === 'at_salon' && !salon.settings.payAtSalonAllowed) throw badRequest('This salon does not take pay at salon', ['paymentMode'])
   if (b.paymentMode === 'advance' && !salon.settings.advance?.enabled) throw badRequest('This salon does not take an advance', ['paymentMode'])
   const { services, ids, totalMin } = await loadServices(salon, b.serviceIds)
@@ -154,15 +183,23 @@ publicRouter.post('/bookings', async (req, res) => {
 
   const day = await check()
   const slot = day.slots.find((s) => s.minutes === local.minutes)
-  if (!slot) throw slotTaken(day.slots)
+  if (!slot) {
+    // Perhaps taken by this same request, sent twice, a moment ago.
+    if (await answeredBefore()) return
+    throw slotTaken(day.slots)
+  }
 
   let booking
   try {
     booking = await createBooking({
-      salon, staffId: slot.staffId, services, start, paymentMode: b.paymentMode, now,
+      salon, staffId: slot.staffId, services, start, paymentMode: b.paymentMode, now, idempotencyKey,
       customer: { name: b.customer.name.trim(), phone, ...(b.customer.email && { email: b.customer.email.trim() }) },
     })
   } catch (err) {
+    if (isDuplicateKey(err)) { // sent twice at once, and the other one was faster
+      if (await answeredBefore()) return
+      throw stillWorking() // it failed meanwhile: the customer's next try is a fresh one
+    }
     if (err instanceof SlotTakenError) throw slotTaken((await check()).slots)
     throw err
   }

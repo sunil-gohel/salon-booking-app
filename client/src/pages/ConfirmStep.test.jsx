@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { endAttempt } from '../lib/attempt.js'
 import { clearSalonCache } from '../lib/salon.js'
 import { answerAll, COLOUR, dayData, HAIRCUT, manageData, never, offline, ok, openPage, refuse, salonData } from '../test/salon.jsx'
 
 const now = (utc) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(utc) })
-beforeEach(() => { clearSalonCache(); localStorage.clear(); now('2026-12-14T02:00:00Z') }) // 7:30 am in the salon
+beforeEach(() => { clearSalonCache(); localStorage.clear(); endAttempt(); now('2026-12-14T02:00:00Z') }) // 7:30 am in the salon
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); document.head.querySelectorAll('script').forEach((s) => fireEvent.error(s)) }) // = never loaded, start fresh
 
 const WHEN = '&date=2026-12-14&time=10:30'
@@ -265,6 +266,107 @@ describe('C7 pay at salon', () => {
     await screen.findByRole('radio', { name: /^12:30 pm/ })
     expect(r.state.location.search).toContain('step=time') // C7 is not in the history any more
     expect(screen.queryByText('Just booked — here are nearby times')).toBeNull()
+  })
+})
+
+describe('C7 the answer gets lost', () => {
+  const keys = (f) => f.mock.calls.filter(([u]) => u === '/api/bookings').map(([, o]) => o.headers['Idempotency-Key'])
+  const gone = ok(dayData({ times: ['12:30'] })) // the first try did book: the time is not free any more
+  /** A server as in docs/08 §3.4: books on the first request, whose answer never arrives. */
+  function lossyServer(answer) {
+    let bookedWith = null
+    return (q, body, method, headers) => {
+      const key = headers['Idempotency-Key']
+      if (!bookedWith) { bookedWith = key; return offline() }
+      return key === bookedWith ? answer() : refuse(409, 'SLOT_TAKEN')()
+    }
+  }
+  const loseAnswer = async () => {
+    fill()
+    fireEvent.click(go())
+    await screen.findByText('Your booking did not go through')
+  }
+
+  it('pay at salon: the retry sends the same key and reaches C9', async () => {
+    const { f } = await open(url(), { book: lossyServer(booked) })
+    pick(/^Pay at salon/)
+    await loseAnswer()
+    fireEvent.click(go())
+    await screen.findByRole('heading', { name: 'Booking confirmed' })
+    expect(keys(f)[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect(keys(f)[1]).toBe(keys(f)[0])
+    expect(sessionStorage).toHaveLength(0)
+  })
+
+  it('online: the popup opens with the first order, for the rest of the hold', async () => {
+    const popup = fakeRazorpay()
+    const rest = ok({ booking: { status: 'held' }, manageToken: 'tok.1', holdMinutes: 7.255, razorpay: { orderId: 'order_1', keyId: 'k', amountPaise: 20000 } })
+    const r = await open(url(), { book: lossyServer(rest), manage: ok(manageData({ status: 'held' })) })
+    await loseAnswer()
+    fireEvent.click(go())
+    await waitFor(() => expect(popup.open).toHaveBeenCalled())
+    expect([popup.options.order_id, popup.options.timeout]).toEqual(['order_1', 435])
+    await act(async () => popup.options.modal.ondismiss())
+    await screen.findByRole('heading', { name: 'Payment not finished' })
+    expect(r.state.location.pathname).toBe('/m/tok.1')
+  })
+
+  it('the page is reloaded before the retry: still here with the same stylist, not on C5', async () => {
+    const book = lossyServer(booked)
+    const first = await open(url('any', '&date=2026-12-14&time=14:00'), { book })
+    pick(/^Pay at salon/)
+    await loseAnswer()
+    expect(JSON.parse(sessionStorage.getItem('salon-booking:attempt')).key).toBe(keys(first.f)[0]) // what a real reload finds
+    cleanup()
+    await open(url('any', '&date=2026-12-14&time=14:00'), { book, day: gone })
+    pick(/^Pay at salon/)
+    expect(screen.getByText('Ravi')).toBeTruthy()
+    fireEvent.click(go())
+    expect(await screen.findByRole('heading', { name: 'Booking confirmed' })).toBeTruthy()
+  })
+
+  it('it was not booked, and somebody else was faster: C5 as always, and a new key next time', async () => {
+    const { f } = await open(url(), { book: [offline, refuse(409, 'SLOT_TAKEN')], day: [ok(dayData()), gone] })
+    pick(/^Pay at salon/)
+    await loseAnswer()
+    fireEvent.click(go())
+    expect(await screen.findByText('Just booked — here are nearby times')).toBeTruthy()
+    expect(keys(f)[1]).toBe(keys(f)[0])
+    expect(sessionStorage).toHaveLength(0)
+  })
+
+  it('held online without an answer, then "Pay at salon": no popup, C8 finishes it', async () => {
+    const popup = fakeRazorpay()
+    await open(url(), { book: lossyServer(held), manage: ok(manageData({ status: 'held' })) })
+    await loseAnswer()
+    pick(/^Pay at salon/)
+    fireEvent.click(go())
+    expect(await screen.findByRole('button', { name: 'Pay at salon instead' })).toBeTruthy()
+    expect(popup.open).not.toHaveBeenCalled()
+  })
+
+  it('another visit is another attempt', async () => {
+    const { f } = await open(url(), { book: offline })
+    pick(/^Pay at salon/)
+    await loseAnswer()
+    cleanup()
+    const second = await open(url('shreya', '&date=2026-12-14&time=11:15'), { book: offline })
+    pick(/^Pay at salon/)
+    await loseAnswer()
+    expect(keys(second.f)[0]).not.toBe(keys(f)[0])
+  })
+
+  it('no storage and no crypto.randomUUID: the retry still has the same, valid key', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied') })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied') })
+    let byte = 0xff
+    vi.stubGlobal('crypto', { getRandomValues: (a) => a.fill(byte--) })
+    const { f } = await open(url(), { book: lossyServer(booked) })
+    pick(/^Pay at salon/)
+    await loseAnswer()
+    fireEvent.click(go())
+    await screen.findByRole('heading', { name: 'Booking confirmed' })
+    expect(keys(f)).toEqual(['ffffffff-ffff-4fff-bfff-ffffffffffff', 'ffffffff-ffff-4fff-bfff-ffffffffffff'])
   })
 })
 
