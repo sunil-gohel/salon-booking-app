@@ -20,7 +20,7 @@ Next steps build on this: `06-database-schema.md` → `07-slot-engine.md` → `0
 flowchart LR
   subgraph Browser["Browser (phone or laptop) · PWA"]
     C["Customer pages<br/>/s/:salonSlug → book"]
-    O["Owner dashboard<br/>/app/today …"]
+    O["Owner dashboard<br/>/owner …"]
   end
   subgraph Vercel["Vercel (free)"]
     FE["React + Vite build<br/>static files"]
@@ -64,7 +64,7 @@ flowchart LR
 ## 4. Key decisions
 
 ### 4.1 One app, two areas (customer + owner)
-One React app with two route groups: public customer pages (`/s/:salonSlug/...`) and the owner area (`/app/...`, login required). Shared design system, one deploy. Code-splitting keeps the customer bundle small.
+One React app with two route groups: public customer pages (`/s/:salonSlug/...`) and the owner area (`/owner/...`, login required). Shared design system, one deploy. Code-splitting keeps the customer bundle small.
 
 ### 4.2 REST, not GraphQL
 | Option | Good | Bad |
@@ -169,6 +169,13 @@ CLIENT_URL=http://localhost:5173
 - `EMAIL_TRANSPORT`: `log` (default, nothing is sent) or `resend`. Production needs `resend` + `RESEND_API_KEY`.
 - `EMAIL_TEST_TO`: if set, every email goes to this one address, with `[to: real@address]` in the subject. Resend's `onboarding@resend.dev` sender only delivers to your own address, so keep it set until a domain is verified.
 - `CLIENT_URL`: links in emails and the only origin Socket.io accepts.
+
+### 6.1 Client (`client/`)
+- **Routes** (`src/routes.jsx`), each page loaded on demand: `/` C1 · `/s/:slug` C2 · `/s/:slug/book` C3–C7 · `/m/:token` C8–C10 · `/owner/login` O1 · `/owner` O3. `/dev/components` exists only on the dev server.
+- **Tokens**: `tailwind.config.js` holds the Figma variables under their Figma names (`brand/primary` → `bg-brand-primary`) and replaces Tailwind's theme, so a value that is not in Figma has no class.
+- **API**: only through `src/lib/api.js`. Cookies always, errors as `{ code, message, details }` (plus `NETWORK_ERROR`, `BAD_RESPONSE`), one shared `/auth/refresh` after a 401 `UNAUTHENTICATED`, then the request once more.
+- **Money and time**: `src/lib/format.js`. Every time function needs the salon timezone and throws without it.
+- **PWA**: manifest and icons only; no service worker yet.
 
 ## 7. Free-tier limits we design around (checked 15 Dec 2026)
 

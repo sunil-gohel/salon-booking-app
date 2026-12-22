@@ -11,12 +11,46 @@ React (Vite) · Tailwind CSS · PWA · Node.js · Express · MongoDB · JWT · R
 - [Research](docs/01-research.md)
 - [UX Phase 1 — problem, personas, flows, scope](docs/02-ux-phase1.md)
 - [Design inspiration](docs/03-design-inspiration.md)
+- [Design system rules](docs/04-design-system-rules.md)
+- [Architecture](docs/05-architecture.md) · [Database schema](docs/06-database-schema.md) · [Slot engine](docs/07-slot-engine.md) · [API](docs/08-api.md)
+
+## Run it locally
+You need Node.js 22.12 or newer and a MongoDB connection string (a free Atlas cluster is fine).
+
+**1. API** (terminal 1)
+```bash
+cd server
+npm install
+cp .env.example .env   # fill in MONGODB_URI and the secrets
+npm run seed           # demo salon "glow-studio"
+npm run dev            # http://localhost:4000
+```
+
+**2. Client** (terminal 2)
+```bash
+cd client
+npm install
+npm run dev            # http://localhost:5173
+```
+The dev server passes `/api` on to `localhost:4000`, so app and API share one origin, like in production, and the login cookies work. Both ports must be free.
+
+| Page | What |
+|---|---|
+| `/s/glow-studio` | Salon page (customer) |
+| `/owner` | Owner dashboard |
+| `/dev/components` | All UI components with every Figma variant (dev server only, not in the build) |
+
+**Tests and build**
+```bash
+npm test               # in server/ or client/
+npm run build          # in client/ → client/dist
+```
 
 ## Roadmap
 - [x] Phase 1 — UX discovery
-- [ ] Phase 2 — Screens + design system (Figma)
-- [ ] Phase 3 — Architecture, schema, API design
-- [ ] Phase 4 — Build & deploy
+- [x] Phase 2 — Screens + design system (Figma)
+- [x] Phase 3 — Architecture, schema, API design
+- [ ] Phase 4 — Build & deploy (API done, client foundation done, screens next)
 - [ ] Phase 5 — Case study
 
 ## Author
