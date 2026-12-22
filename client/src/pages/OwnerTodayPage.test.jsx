@@ -325,8 +325,8 @@ describe('O4 drawer', () => {
   })
 
   it.each([
-    [['waiting', 'in_chair', 'no_show', 'move', 'cancel'], ['Close', 'Check in', 'Start', 'No-show']],
-    [['in_chair', 'move', 'cancel'], ['Close', 'Start']],
+    [['waiting', 'in_chair', 'no_show', 'move', 'cancel'], ['Close', 'Check in', 'Start', 'Move to…', 'No-show', 'Cancel booking']],
+    [['in_chair', 'move', 'cancel'], ['Close', 'Start', 'Move to…', 'Cancel booking']],
     [['completed'], ['Close', 'Complete']],
     [[], ['Close']],
   ])('allowedActions %j → %j', async (allowedActions, expected) => {
@@ -334,6 +334,19 @@ describe('O4 drawer', () => {
     await press(/Priya Shah/)
     await screen.findByRole('dialog', { name: 'Priya Shah' })
     expect(buttons()).toEqual(expected)
+  })
+
+  it.each([[0, 'booked', 'First visit'], [1, 'booked', '2nd visit'], [3, 'completed', '3rd visit']])('%i finished visits, now %s → %s', async (visitCount, status, words) => {
+    await openToday({ 'GET /owner/bookings/priya': ok(detail(PRIYA, { visitCount, status, allowedActions: [] })) })
+    await press(/Priya Shah/)
+    expect((await screen.findByRole('dialog', { name: 'Priya Shah' })).textContent).toContain(`98250 12345 · ${words}`)
+  })
+
+  it('walk-in without a phone: no line about visits', async () => {
+    await openToday({ 'GET /owner/bookings/priya': ok(detail(PRIYA, { visitCount: null, customer: { name: 'Walk-in' } })) })
+    await press(/Priya Shah/)
+    expect((await screen.findByRole('dialog', { name: 'Walk-in' })).textContent).not.toMatch(/visit/i)
+    expect(screen.queryByRole('link', { name: /Call/ })).toBeNull()
   })
 
   it('Start: sent once also for a double tap, said aloud, next action offered, Today read again', async () => {

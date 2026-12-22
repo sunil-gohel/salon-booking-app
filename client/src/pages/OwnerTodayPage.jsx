@@ -13,7 +13,7 @@ import { WalkInSheet } from '../components/WalkInSheet.jsx'
 import { api } from '../lib/api.js'
 import { formatClock, formatDate, formatLongDate, formatPaise, joinWords } from '../lib/format.js'
 import { useSalonClock } from '../lib/owner.js'
-import { allBookings, groupBookings, useToday } from '../lib/today.js'
+import { allBookings, dayAndClock, groupBookings, useToday } from '../lib/today.js'
 import { Bone } from './WithSalon.jsx'
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -149,7 +149,7 @@ export function Component() {
   const heading = useRef(null)
   const [walkIn, setWalkIn] = useState(false)
   const opener = useRef(null)
-  const ownWalkIn = useRef(null) // added here: gets its own toast, not "New booking"
+  const own = useRef({ ids: new Set(), message: null }) // added or moved here: gets its own toast, not "New booking"
   const waiting = useRef([]) // bookings to tell about: a toast under an open sheet is neither seen nor heard
   const sheetOpen = useRef(false)
 
@@ -163,14 +163,14 @@ export function Component() {
   function tell(bookings) {
     waiting.current.push(...bookings)
     if (sheetOpen.current) return
-    const own = ownWalkIn.current
-    const others = waiting.current.filter((b) => b.id !== own?.id)
+    const others = waiting.current.filter((b) => !own.current.ids.has(b.id))
+    const { message } = own.current
     const [b] = others
     waiting.current = []
-    if (own && !own.told) {
-      own.told = true
+    if (message) {
+      own.current.message = null
       const more = others.length ? ` · ${plural(others.length, 'more new booking')}` : ''
-      toast.show({ atEnd: true, variant: 'success', message: `Walk-in added for ${own.staffName}${more}` })
+      toast.show({ atEnd: true, variant: 'success', message: `${message}${more}` })
     } else if (others.length > 1) toast.show({ atEnd: true, message: `${others.length} new bookings` })
     else if (b) {
       const day = b.date ? `${formatDate(b.date)}, ` : '' // only when it is not on this page
@@ -208,10 +208,12 @@ export function Component() {
     opener.current?.focus()
     onSheetClosed()
   }
-  function onWalkInAdded(booking) {
-    ownWalkIn.current = { id: booking.id, staffName: booking.staffName }
+  /** The owner did this: told once the sheet is closed, or now if it was closed while sending. */
+  function tellOwn(booking, message) {
+    own.current.ids.add(booking.id)
+    own.current.message = message
     load()
-    tell([]) // waits for closeWalkIn, unless the sheet was closed while sending
+    tell([])
   }
 
   const day = data?.date ?? date
@@ -265,8 +267,8 @@ export function Component() {
           </>
         )}
       </div>
-      {walkIn && <WalkInSheet version={dayVersion} onAdded={onWalkInAdded} onClose={closeWalkIn} onLoggedOut={onLoggedOut} />}
-      {openId && <BookingDrawer key={openId} id={openId} version={opened && `${opened.status} ${opened.time}`} today={day} onChanged={load} onClose={closeDrawer} onLoggedOut={onLoggedOut} />}
+      {walkIn && <WalkInSheet version={dayVersion} onAdded={(b) => tellOwn(b, `Walk-in added for ${b.staffName}`)} onClose={closeWalkIn} onLoggedOut={onLoggedOut} />}
+      {openId && <BookingDrawer key={openId} id={openId} version={opened && `${opened.status} ${opened.time} ${opened.staffName}`} today={day} onChanged={load} onMoved={(b) => tellOwn(b, `Moved to ${dayAndClock(b.date, b.time, day)} with ${b.staffName}`)} onClose={closeDrawer} onLoggedOut={onLoggedOut} />}
     </main>
   )
 }

@@ -1,13 +1,16 @@
 // O3 Today: the data, how it stays fresh, and what the screen makes of it.
 import { useEffect, useRef, useState } from 'react'
 import { statusWord } from '../components/StatusPill.jsx'
-import { formatClock, formatPaise } from './format.js'
+import { formatClock, formatDate, formatPaise } from './format.js'
 import { watchToday } from './live.js'
 
 /** Every booking of the day with the name of its stylist, by time. */
 export const allBookings = (data) => data.staff
   .flatMap((s) => s.bookings.map((b) => ({ ...b, staffName: s.name })))
   .sort((a, b) => a.time.localeCompare(b.time))
+
+/** "12:15 pm", or "Wed 16 Dec, 12:15 pm" when that is not today. */
+export const dayAndClock = (date, time, today) => `${date === today ? '' : `${formatDate(date)}, `}${formatClock(time)}`
 
 /** What needs the owner first: waiting, in the chair, then those whose time has come. */
 export function groupBookings(bookings, clock) {

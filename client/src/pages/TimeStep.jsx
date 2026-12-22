@@ -1,22 +1,17 @@
 // C5 · Pick date & time. All dates and times are the salon's, wherever the customer is.
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
-import { DateChip } from '../components/DateChip.jsx'
-import { IconButton } from '../components/IconButton.jsx'
-import { RadioGroup } from '../components/RadioGroup.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
-import { TimeSlotChip } from '../components/TimeSlotChip.jsx'
+import { DateStrip, TimeGroups } from '../components/TimePicker.jsx'
 import { useAvailability } from '../lib/availability.js'
 import { isOwnTime } from '../lib/customer.js'
-import { formatClock, formatDate, formatDuration, formatMonths, formatPaise, formatTime, formatTimeRange, nowIn, speakPaise } from '../lib/format.js'
+import { formatClock, formatDate, formatDuration, formatPaise, formatTime, formatTimeRange, nowIn, speakPaise } from '../lib/format.js'
 import { StepPage, totalsOf } from './StepPage.jsx'
 import { Bone, CallButton } from './WithSalon.jsx'
 
 const LEAD_MIN = 30 // the server offers nothing sooner than this (docs/07 rule 8)
 const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-const groupOf = (time) => (time < '12:00' ? 'Morning' : time < '17:00' ? 'Afternoon' : 'Evening') // as on the server
 
 /** A time is only "just booked" if it could still have been booked: not if it has passed. */
 function isStillAhead(date, time, timeZone) {
@@ -30,30 +25,6 @@ const LoadError = ({ what, onRetry }) => (
     <Button variant="secondary" className="self-start" onClick={onRetry}>Retry</Button>
   </>
 )
-
-function DateStrip({ days, selected, onSelect }) {
-  const strip = useRef(null)
-  // The selected day is always in view, in the middle: from a link, after a tap at the edge, or when a full day was skipped.
-  useEffect(() => {
-    const chip = strip.current.querySelector('input:checked')?.parentElement
-    if (chip) strip.current.scrollLeft = chip.offsetLeft - strip.current.offsetLeft - strip.current.clientWidth / 2 + chip.offsetWidth / 2
-  }, [selected])
-  // One day stays in view, so people see where they are.
-  const scroll = (direction) => strip.current.scrollBy({ left: direction * Math.max(strip.current.clientWidth - 74, 296) })
-  return (
-    <>
-      <div className="flex items-center gap-1">
-        <h2 className="flex-1 text-body-strong">{formatMonths(days[0].date, days.at(-1).date)}</h2>
-        <IconButton icon={ChevronLeft} label="Earlier dates" onClick={() => scroll(-1)} />
-        <IconButton icon={ChevronRight} label="Later dates" onClick={() => scroll(1)} />
-      </div>
-      {/* The padding leaves room for the focus ring, which scrolling would cut off. */}
-      <RadioGroup label="Date" ref={strip} className="-my-1 -ml-1 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none] motion-safe:scroll-smooth">
-        {days.map((d) => <DateChip key={d.date} {...d} selected={d.date === selected} onSelect={() => onSelect(d.date)} />)}
-      </RadioGroup>
-    </>
-  )
-}
 
 /**
  * @param {object|null} person  the chosen stylist; null = any
@@ -81,8 +52,8 @@ export function TimeStep({ salon, person, picked, date, time, taken: refused = f
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [reloadDays, reloadDay])
 
-  const groups = day.data?.groups ?? []
-  const slot = selected === date ? groups.flatMap((g) => g.slots).find((s) => s.time === time) : undefined
+  const free = day.data?.groups.flatMap((g) => g.slots) ?? []
+  const slot = selected === date ? free.find((s) => s.time === time) : undefined
   const end = slot && new Date(Date.parse(slot.start) + day.data.totalMin * 60_000)
 
   // The chosen time is not free any more. Also the way back from a 409 SLOT_TAKEN on "Confirm & pay".
@@ -90,11 +61,7 @@ export function TimeStep({ salon, person, picked, date, time, taken: refused = f
   const gone = !slot && /^\d\d:\d\d$/.test(time) && (dayFull || (wanted?.status === 'open' && day.data)) && isStillAhead(date, time, salon.timezone) && (refused || !isOwnTime(salon.slug, date, time))
   const taken = gone && !dayFull ? time : null
 
-  const shown = ['Morning', 'Afternoon', 'Evening'].map((name) => {
-    const slots = groups.find((g) => g.name === name)?.slots ?? []
-    const all = taken && groupOf(taken) === name ? [...slots, { time: taken, taken: true }].sort((a, b) => a.time.localeCompare(b.time)) : slots
-    return { name, slots: all }
-  }).filter((g) => g.slots.length)
+  const slots = taken ? [...free, { time: taken, taken: true }].sort((a, b) => a.time.localeCompare(b.time)) : free
 
   const paise = day.data?.totalPaise ?? totals.paise
   const summary = slot ? `${formatDate(date)} · ${formatTimeRange(slot.start, end, salon.timezone)}` : 'Pick a time'
@@ -135,25 +102,8 @@ export function TimeStep({ salon, person, picked, date, time, taken: refused = f
       {!days.error && !day.error && !day.data && (selected || !days.data) && (
         <div aria-hidden="true" data-skeleton className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6].map((n) => <Bone key={n} className="h-[3.25rem] w-[6rem]" />)}</div>
       )}
-      {day.data && days.data && shown.length === 0 && <Banner title={`No free time left on ${formatDate(selected)}`} message="Try another day." />}
-      {days.data && shown.map((g) => (
-        <section key={g.name} className="flex flex-col gap-2">
-          <h2 className="text-body-strong text-text-secondary">{g.name}</h2>
-          <RadioGroup label={g.name} className="flex flex-wrap gap-2">
-            {g.slots.map((s) => (
-              <TimeSlotChip
-                key={s.time}
-                name={`time-${g.name}`}
-                time={s.time}
-                stylist={person ? undefined : s.staffName}
-                selected={s === slot}
-                taken={s.taken}
-                onSelect={() => onChange({ date: selected, time: s.time })}
-              />
-            ))}
-          </RadioGroup>
-        </section>
-      ))}
+      {day.data && days.data && slots.length === 0 && <Banner title={`No free time left on ${formatDate(selected)}`} message="Try another day." />}
+      {days.data && <TimeGroups slots={slots} selected={slot} withStylist={!person} onSelect={(s) => onChange({ date: selected, time: s.time })} />}
     </StepPage>
   )
 }
