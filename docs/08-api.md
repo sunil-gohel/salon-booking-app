@@ -57,6 +57,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 |---|---|
 | `POST /api/auth/login`, `/signup` | 10 / 10 min, one shared counter for both (plus the per-account lock in `owners`) |
 | `POST /api/bookings` | 10 / 10 min |
+| `POST /api/payments/demo/complete` | 30 / 10 min |
 | `GET /api/manage/:token` | 120 / 10 min (C8/C9 polls it) |
 | Every other method on `/api/manage/*` (the actions) | 30 / 10 min, all actions together |
 | Everything else under `/api` | 300 / 10 min |
@@ -93,6 +94,7 @@ An in-memory counter resets when Render restarts; good enough for a single free 
 | # | Method & path | Caller | Purpose |
 |---|---|---|---|
 | 12 | `POST /api/payments/razorpay/webhook` | Razorpay | `payment.captured`, `payment.failed`, `refund.processed` → update booking + payment |
+| 12b | `POST /api/payments/demo/complete` | Demo checkout (C7, C8) | Demo mode only: ends a demo payment (§3.5b) |
 
 There is deliberately **no** "verify payment" endpoint called by the browser: the booking is confirmed only from the signed webhook (docs/05 §4.5). After the popup closes, C8/C9 polls endpoint 6 every 2 s (max 30 s) until the status is `booked`.
 
@@ -278,6 +280,24 @@ The client stores nothing secret; `manageToken` is what the confirmation email l
 - `payment.failed` → `payments.status = failed`; the hold keeps running (C8 · Payment failed). A retry on the same order can still be captured.
 - `refund.processed` → `payments.status = refunded`, `refundStatus = processed`.
 - Always 200 once the signature is valid (unknown events and orders too); Razorpay retries non-2xx responses.
+
+### 3.5b Demo payments: `POST /api/payments/demo/complete`
+`PAYMENT_PROVIDER=demo` (default) | `razorpay`. Razorpay's test keys need a finished onboarding, so the demo shows the whole payment flow without an account and without money.
+
+| Setting | Online payment |
+|---|---|
+| `demo`, or not set | Demo checkout, also if Razorpay keys are filled in |
+| `razorpay` + both keys | The real Razorpay |
+| `razorpay` without keys | 502 `PAYMENT_UNAVAILABLE` and a warning at start. Never the demo: a forgotten key must not make bookings free |
+| anything else | The server does not start |
+
+Request `{ "orderId": "order_demo_…", "outcome": "success" | "failed" }` → `200 { "ok": true }`. Like Razorpay's popup this says nothing about the booking; C8 polls endpoint 6.
+- The server builds the webhook Razorpay would send (`payment.captured` / `payment.failed`), signs it with `RAZORPAY_WEBHOOK_SECRET` and gives it to `receiveWebhook()`, the same function the real webhook route calls. Signature check, duplicates, amount check, late payments and emails are the same code. So the secret is needed in demo mode too; without it an online booking answers 502.
+- The amount comes from the `payments` doc. Anything else in the request is ignored.
+- `razorpay` mode → 404, as if it did not exist. Unknown order → 404.
+- Orders, payments and refunds are called `order_demo_…`, `pay_demo_…`, `rfnd_demo_…`. A refund is `processed` at once.
+- The client learns the mode from `salon.paymentProvider` (`GET /api/salons/:slug`), so C7 never loads Razorpay's script, and from `razorpay.demo: true` in the booking answer, which opens the demo sheet.
+- Bookings paid in one mode cannot be refunded in the other: finish or cancel demo bookings before switching.
 
 ### 3.6 `GET /api/manage/:token`
 ```json

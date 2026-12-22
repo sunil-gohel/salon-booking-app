@@ -35,9 +35,11 @@ Built from existing components; the UI design comes later.
 | State | Shown |
 |---|---|
 | Popup finished | "Checking your payment", asks every 2 s for 30 s, then "Check again" |
-| Popup closed | "Payment not finished", timer, "Try payment again" (same order, no new booking), "Pay at salon instead" if allowed |
+| Popup closed / payment failed | "Payment cancelled" / "Payment failed", timer, "Try payment again" (same order, no new booking), "Pay at salon instead" if allowed |
 | Hold over | "Your 10 minutes are over", "Pick a new time" |
 | Paid too late | "Your payment came after the time was released", "Call salon" |
 | Booked | C9 "Booking confirmed": card, cancel rule, booking link + Copy |
 
-**Not designed:** Edit links, loading and "couldn't check your time" on C7, the errors above, C8 and C9 in UI.
+**Demo checkout** (`components/DemoCheckout.jsx`, only with `PAYMENT_PROVIDER=demo`): a bottom sheet instead of Razorpay's popup. Banner Info "Demo payment — no real money", amount, "Pay ₹200 (demo)", "Simulate failure", "Close". On C7 the Razorpay texts say "demo" then. The page behind is darkened with `text/primary` at 50 %: Figma has no scrim token.
+
+**Not designed:** the demo sheet and a scrim color, Edit links, loading and "couldn't check your time" on C7, the errors above, C8 and C9 in UI.
