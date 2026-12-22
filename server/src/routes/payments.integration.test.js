@@ -260,6 +260,40 @@ describe('late payment: can flags', () => {
   })
 })
 
+describe('GET /api/manage/:token — the money', () => {
+  it('late payment: how much there is to use; after the refund tap: the refund instead', async () => {
+    const r = await paidLate()
+    expect((await manage(r)).body).toMatchObject({ latePayment: { amountPaise: 50000 } })
+    expect((await manage(r)).body).not.toHaveProperty('refund')
+
+    razorpay.failNext('refund') // the retry-refunds job tries again: for the customer it is still on its way
+    await act(r, 'refund')
+    const { body } = await manage(r)
+    expect(body.refund).toEqual({ pending: true, amountPaise: 50000 })
+    expect(body).not.toHaveProperty('latePayment')
+  })
+
+  it('rebooked: no late payment and no refund any more', async () => {
+    const r = await paidLate()
+    const { body } = await act(r, 'rebook', { start: at('15:00').toISOString() })
+    expect(body).not.toHaveProperty('latePayment')
+    expect(body).not.toHaveProperty('refund')
+  })
+
+  it('cancelled after paying: pending, given up (the salon must act), arrived', async () => {
+    const r = await bookOnline('advance', '15:00')
+    await captured(r.body.razorpay.orderId, { amount: 10000 })
+    expect((await manage(r)).body).not.toHaveProperty('refund')
+    await act(r, 'cancel')
+    const refund = async () => (await manage(r)).body.refund
+    expect(await refund()).toEqual({ pending: true, amountPaise: 10000 })
+    await Payment.updateOne({ bookingId: r.body.booking.id }, { $set: { refundStatus: 'needs_attention' } })
+    expect(await refund()).toEqual({ pending: true, amountPaise: 10000, delayed: true })
+    await webhook(signedWebhook('refund.processed', { refund: { entity: { id: 'rfnd_x', payment_id: 'pay_1', amount: 10000 } } }))
+    expect(await refund()).toEqual({ pending: false, amountPaise: 10000 })
+  })
+})
+
 describe('POST /api/manage/:token/rebook (10)', () => {
   it('a free start: booked there with the late money, new link returned', async () => {
     const r = await paidLate()

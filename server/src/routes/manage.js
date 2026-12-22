@@ -8,7 +8,7 @@ import { manageTokenFor, readManageToken } from '../lib/manageToken.js'
 import { addDays, utcToZoned } from '../lib/time.js'
 import { SlotTakenError, claimBlocks, confirmedBlockExpiry, publicBooking } from '../services/bookings.js'
 import { confirmHold } from '../services/holds.js'
-import { claimLateChoice, lateOptions, latePaymentOf, refundPaidBooking, releaseLateChoice, startRefund } from '../services/payments.js'
+import { claimLateChoice, lateOptions, latePaymentOf, moneyBack, refundPaidBooking, releaseLateChoice, startRefund } from '../services/payments.js'
 import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
 import { emailCancelled, emailConfirmed } from '../services/bookingEmails.js'
 import { bookingConfirmed, bookingUpdated } from '../services/events.js'
@@ -44,15 +44,18 @@ export function canDo(booking, salon, now, late) {
 }
 
 async function view(booking, salon, now) {
-  const [staff, late] = await Promise.all([
+  const [staff, { late, ...money }] = await Promise.all([
     Staff.findById(booking.staffId, { name: 1 }).lean(),
-    booking.status === 'expired' ? latePaymentOf(booking._id).lean() : null,
+    moneyBack(booking),
   ])
   return {
     booking: publicBooking(booking, staff?.name),
     salon: { name: salon.name, slug: salon.slug, phone: salon.phone, address: salon.address, timezone: salon.timezone, cancellationHours: salon.settings.cancellationHours },
     can: canDo(booking, salon, now, late),
     cancelCutoff: cancelCutoff(booking, salon),
+    confirmedByCustomer: booking.history.some((h) => h.status === 'confirmed_by_customer'),
+    cancelledBy: booking.cancelledBy,
+    ...money, // refund or latePayment, if there is one
     now, // the hold timer runs on this clock: the phone's may be wrong
   }
 }

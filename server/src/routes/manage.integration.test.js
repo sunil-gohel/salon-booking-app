@@ -57,6 +57,38 @@ describe('GET /api/manage/:token — can flags (server decides)', () => {
   })
 })
 
+describe('GET /api/manage/:token — what C8 to C10 need besides the flags', () => {
+  it('the services and the stylist, to look for other free times', async () => {
+    const { booking } = (await manage(await book('12:30'))).body
+    expect(booking.staffId).toBe(String(t.demo.staff.shreya._id))
+    expect(booking.serviceIds).toEqual([String(t.demo.services.haircut._id)])
+  })
+
+  it('"Yes, I am coming" is remembered', async () => {
+    const b = await book('12:30')
+    expect((await manage(b)).body.confirmedByCustomer).toBe(false)
+    expect((await manage(b, 'confirm')).body.confirmedByCustomer).toBe(true)
+    expect((await manage(b)).body.confirmedByCustomer).toBe(true)
+  })
+
+  it('who cancelled; no refund line when nothing was paid', async () => {
+    const b = await book('12:30')
+    expect((await manage(b)).body.cancelledBy).toBeUndefined()
+    await manage(b, 'cancel')
+    const { body } = await manage(b)
+    expect(body.cancelledBy).toBe('customer')
+    expect(body).not.toHaveProperty('refund')
+  })
+
+  it('never the phone number or the email address: the link may be passed on', async () => {
+    const b = await book('12:30')
+    await Booking.updateOne({ _id: b._id }, { $set: { 'customer.email': 'priya@example.com' } })
+    const text = JSON.stringify((await manage(b)).body)
+    expect(text).not.toContain('9876543210')
+    expect(text).not.toContain('priya@example.com')
+  })
+})
+
 describe('POST /api/manage/:token/pay-at-salon (7)', () => {
   it('9 min 59 s into the hold: booked, pay at salon, blocks kept until a day after the visit', async () => {
     const b = await book('11:00', { paymentMode: 'full' }) // held at 10:05:00 → until 10:15:00

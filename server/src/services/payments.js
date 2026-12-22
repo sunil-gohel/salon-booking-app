@@ -146,6 +146,24 @@ export function lateOptions(booking, late) {
   }
 }
 
+/** The refund as the customer sees it. A refused one is tried again by the job, so it is still on its way. */
+const refundView = ({ amountPaise, refundStatus }) => ({
+  pending: refundStatus !== 'processed',
+  amountPaise,
+  ...(refundStatus === 'needs_attention' && { delayed: true }), // given up: the salon has to act
+})
+
+/** The money of a booking that did not take place: `refund`, or a `latePayment` nobody has used yet. */
+export async function moneyBack(booking) {
+  if (booking.status === 'cancelled') {
+    const refunded = await Payment.findOne({ bookingId: booking._id, refundStatus: { $exists: true } }).lean()
+    return refunded ? { refund: refundView(refunded) } : {}
+  }
+  const late = booking.status === 'expired' ? await latePaymentOf(booking._id).lean() : null
+  if (!late) return {}
+  return late.lateChoice === 'refund' ? { late, refund: refundView(late) } : { late, latePayment: { amountPaise: late.amountPaise } }
+}
+
 // Atomic claim of the choice: the first of rebook / refund wins, the other gets null.
 // Refund may be claimed again (retry after a failed Razorpay call).
 export const claimLateChoice = (payment, choice) => Payment.findOneAndUpdate(

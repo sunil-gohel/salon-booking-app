@@ -123,7 +123,9 @@ export function publicBooking(b, staffName) {
   return {
     id: String(b._id),
     status: b.status,
+    staffId: String(b.staffId),
     staffName,
+    serviceIds: b.items.map((i) => String(i.serviceId)), // to look for other free times (C8, "Book again")
     customer: { name: b.customer.name },
     items: b.items.map(({ name, durationMin, pricePaise }) => ({ name, durationMin, pricePaise })),
     start: b.start,
