@@ -64,6 +64,8 @@ export function AccountMenu({ salonName, email, onOpen, onClose }) {
               <h2 id={headingId} className="text-heading-h2 break-words">{salonName}</h2>
               <p className="text-caption break-words text-text-secondary">{email}</p>
             </div>
+            <ButtonLink variant="ghost" to="/owner/services">Services</ButtonLink>
+            <ButtonLink variant="ghost" to="/owner/staff">Staff</ButtonLink>
             <ButtonLink variant="ghost" to="/owner/settings">Salon settings</ButtonLink>
             <ButtonLink variant="ghost" to="/owner/share">Share booking link</ButtonLink>
             {/* A line between them, so that nobody logs out by mistake. */}

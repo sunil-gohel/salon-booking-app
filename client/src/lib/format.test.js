@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatDate, formatClock, formatDay, formatDayWord, formatDuration, formatClockRange, formatLongDate, formatPaise, formatPhone, ordinal, formatTime, formatTimeRange, formatMonths, joinWords, nowIn, speakDuration, speakPaise } from './format.js'
+import { formatDate, formatClock, formatDay, formatDayWord, formatDuration, formatClockRange, formatLongDate, formatPaise, formatPhone, ordinal, paiseToRupees, rupeesToPaise, formatTime, formatTimeRange, formatMonths, joinWords, nowIn, speakDuration, speakPaise } from './format.js'
 
 const IST = 'Asia/Kolkata'
 
@@ -81,4 +81,11 @@ describe('owner pages', () => {
     expect(formatPhone('+44 20 1234')).toBe('+44 20 1234')
     expect([1, 2, 3, 4, 11, 12, 21, 102].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '21st', '102nd'])
   })
+})
+
+describe('₹ in a field', () => {
+  it.each([['500', 50000], ['1,200', 120000], ['₹ 719.5', 71950], ['19.99', 1999], ['0', 0], ['', null], ['abc', null], ['-5', null], ['5.999', null], ['1e3', null], ['12345678', null]])('%s → %s paise', (text, paise) => {
+    expect(rupeesToPaise(text)).toBe(paise)
+  })
+  it('and back', () => { expect([paiseToRupees(71950), paiseToRupees(50000)]).toEqual(['719.50', '500']) })
 })

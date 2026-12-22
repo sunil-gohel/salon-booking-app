@@ -6,14 +6,14 @@ import { AccountMenu } from '../components/AccountMenu.jsx'
 import { Banner } from '../components/Banner.jsx'
 import { BookingCard, bookingCardId } from '../components/BookingCard.jsx'
 import { BookingDrawer } from '../components/BookingDrawer.jsx'
-import { Button, ButtonLink } from '../components/Button.jsx'
+import { Button } from '../components/Button.jsx'
+import { SetupWarning } from '../components/SetupWarning.jsx'
 import { StatCard } from '../components/StatCard.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { WalkInSheet } from '../components/WalkInSheet.jsx'
-import { api } from '../lib/api.js'
-import { formatClock, formatDate, formatLongDate, formatPaise, joinWords } from '../lib/format.js'
+import { formatClock, formatDate, formatLongDate, formatPaise } from '../lib/format.js'
 import { useSalonClock } from '../lib/owner.js'
-import { allBookings, dayAndClock, groupBookings, useToday } from '../lib/today.js'
+import { allBookings, groupBookings, movedToast, useToday } from '../lib/today.js'
 import { Bone } from './WithSalon.jsx'
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -43,43 +43,6 @@ function Stats({ data, bookings, clock, wide }) {
       {wide && <StatCard label="To check out" value={toCheckOut.length} hint={toCheckOut.map((b) => `${firstName(b.customer)} · ${formatPaise(b.dueAtSalonPaise)}`).join(', ') || 'Nobody right now'} />}
       <StatCard tone="brand" label="Taken today" value={formatPaise(data.stats.takenPaise)} hint={due ? `${formatPaise(due)} to collect` : 'Nothing to collect'} />
     </dl>
-  )
-}
-
-/** One reason and one action per gap, in the order of the setup. */
-function gapsToShow(gaps, staff) {
-  const active = staff?.filter((s) => s.isActive)
-  const noHours = active?.find((s) => !s.weeklyHours.length)
-  const stylist = !active?.length ? ['you have no stylist yet', 'Add a stylist']
-    : noHours ? [`${noHours.name} has no working hours`, `Add hours for ${noHours.name}`]
-      : ["no stylist's hours and services fit your opening hours", 'Check your stylists']
-  return [
-    gaps.includes('openingHours') && ['your salon has no opening hours', 'Set opening hours', '/owner/settings'],
-    gaps.includes('services') && ['no service is shown online', 'Show a service online', '/owner/services'],
-    gaps.includes('staff') && staff && [...stylist, '/owner/staff'],
-  ].filter(Boolean)
-}
-
-function SetupWarning({ onLoggedOut }) {
-  const [setup, setSetup] = useState(null)
-  useEffect(() => {
-    let current = true
-    async function look() {
-      const { setupGaps: gaps } = await api.get('/owner/salon')
-      const staff = gaps.includes('staff') ? (await api.get('/owner/staff')).staff : undefined // to name the stylist
-      if (current) setSetup(gapsToShow(gaps, staff))
-    }
-    // Only a hint: if it cannot be read, the day itself is what counts.
-    look().catch((err) => { if (current && err.code === 'UNAUTHENTICATED') onLoggedOut() })
-    return () => { current = false }
-  }, [onLoggedOut])
-  if (!setup?.length) return null
-  const why = joinWords(setup.map(([reason]) => reason), 'and')
-  return (
-    <div className="flex flex-col gap-1">
-      <Banner variant="warning" title="Customers can't book right now" message={`${why[0].toUpperCase()}${why.slice(1)}, so your booking link shows no times.`} />
-      {setup.map(([, action, to]) => <ButtonLink key={to} variant="ghost" to={to} className="self-start">{action}</ButtonLink>)}
-    </div>
   )
 }
 
@@ -215,12 +178,6 @@ export function Component() {
     load()
     tell([])
   }
-  /** The customer got an email. Without an address only the owner can tell them: said until dismissed. */
-  function tellMoved(b) {
-    const message = `Moved to ${dayAndClock(b.date, b.time, day)} with ${b.staffName}`
-    const { name, phone, email: hasEmail } = b.customer
-    tellOwn(b, hasEmail || !phone ? { message } : { message: `${message}. No email sent, please call ${name}`, actionLabel: 'Call', actionHref: `tel:${phone}`, stays: true })
-  }
 
   const day = data?.date ?? date
   const bookings = data ? allBookings(data) : []
@@ -274,7 +231,7 @@ export function Component() {
         )}
       </div>
       {walkIn && <WalkInSheet version={dayVersion} onAdded={(b) => tellOwn(b, { message: `Walk-in added for ${b.staffName}` })} onClose={closeWalkIn} onLoggedOut={onLoggedOut} />}
-      {openId && <BookingDrawer key={openId} id={openId} version={opened && `${opened.status} ${opened.time} ${opened.staffName}`} today={day} onChanged={load} onMoved={tellMoved} onClose={closeDrawer} onLoggedOut={onLoggedOut} />}
+      {openId && <BookingDrawer key={openId} id={openId} version={opened && `${opened.status} ${opened.time} ${opened.staffName}`} today={day} onChanged={load} onMoved={(b) => tellOwn(b, movedToast(b, day))} onClose={closeDrawer} onLoggedOut={onLoggedOut} />}
     </main>
   )
 }

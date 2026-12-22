@@ -66,8 +66,8 @@ describe('account menu on a phone', () => {
     await openToday()
     expect(screen.queryByRole('button', { name: /^Log out/ })).toBeNull() // not under the list any more
     await press('Account menu')
-    expect(names('link')).toEqual(['Salon settings', 'Share booking link'])
-    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/owner/settings', '/owner/share'])
+    expect(names('link')).toEqual(['Services', 'Staff', 'Salon settings', 'Share booking link'])
+    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/owner/services', '/owner/staff', '/owner/settings', '/owner/share'])
     expect(names('button')).toEqual(['Log out', 'Log out everywhere', 'Close'])
     expect(screen.getByRole('dialog').textContent).toContain('“Log out everywhere” signs out every phone and laptop right away.')
     await press('Close')
@@ -267,6 +267,12 @@ describe('warnings', () => {
   it('stylists with hours that still do not fit', async () => {
     await openToday(setup(['staff'], [person('Ravi', [{}])]))
     expect(await warning()).toContain("No stylist's hours and services fit your opening hours")
+  })
+
+  it('every service hidden: the stylists are not to blame', async () => {
+    await openToday(setup(['services', 'staff'], [person('Ravi', [{}])]))
+    expect(await warning()).toContain('No service is shown online, so your booking link')
+    expect(screen.queryByRole('link', { name: 'Check your stylists' })).toBeNull()
   })
 
   it('no gap, no warning', async () => {

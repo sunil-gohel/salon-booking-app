@@ -12,7 +12,7 @@ vi.mock('socket.io-client', () => import('./test/owner.jsx'))
 afterEach(() => vi.unstubAllGlobals())
 
 const open = async (path) => {
-  if (path.startsWith('/owner')) answerOwner(/login|signup/.test(path) && { 'GET /auth/me': loggedOut })
+  if (path.startsWith('/owner')) answerOwner(/login|signup/.test(path) ? { 'GET /auth/me': loggedOut } : { 'GET /owner/services': ok({ services: [] }), 'GET /owner/staff': ok({ staff: [] }) })
   else answer(path.startsWith('/m/') ? ok(manageData()) : ok())
   render(<ToastProvider><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></ToastProvider>)
   return (await screen.findByRole('heading', { level: 1 })).textContent
@@ -25,6 +25,8 @@ describe('routes', () => {
     ['/m/some.token', 'Your booking'],
     ['/owner/login', 'Welcome back'],
     ['/owner/signup', 'Get your salon online'],
+    ['/owner/services', 'Services'],
+    ['/owner/staff', 'Staff'],
     ...Object.entries(SOON).map(([path, [title]]) => [`/owner/${path}`, title]),
     ['/', 'SalonBook'],
     ['/nothing/here', 'Page not found'],

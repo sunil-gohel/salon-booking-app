@@ -17,6 +17,7 @@ import { StickyFooter } from '../components/StickyFooter.jsx'
 import { SummaryCard } from '../components/SummaryCard.jsx'
 import { TimeSlotChip } from '../components/TimeSlotChip.jsx'
 import { Toast, useToast } from '../components/Toast.jsx'
+import { Toggle } from '../components/Toggle.jsx'
 
 const Section = ({ title, children }) => (
   <section className="flex flex-col gap-4 rounded-lg bg-bg-surface p-4">
@@ -75,6 +76,7 @@ export function Component() {
               <Input label="Phone number" helperText="We'll send booking updates here" icon={Phone} type="tel" autoComplete="off" placeholder="98765 43210" {...props} />
             </Cell>
           ))}
+          <Cell name="Select"><Input as="select" label="Duration" defaultValue="45"><option>30</option><option>45</option></Input></Cell>
         </div>
       </Section>
 
@@ -150,6 +152,13 @@ export function Component() {
           <FilterChip label="Head massage" data-preview="focus" onToggle={() => {}} />
         </div>
       </Section>
+      <Section title="Toggle">
+        <div className="grid gap-4 tablet:grid-cols-4">
+          {[true, false].flatMap((checked) => [['default', {}], ['hover', { 'data-preview': 'hover' }], ['focus', { 'data-preview': 'focus' }], ['disabled', { disabled: true }]].map(([name, props]) => (
+            <Toggle key={`${checked} ${name}`} label="Ask for advance" description={`${checked ? 'On' : 'Off'} · ${name}`} checked={checked} onToggle={() => {}} {...props} />
+          )))}
+        </div>
+      </Section>
       <Section title="StatCard">
         <dl className="flex flex-wrap gap-4">
           <StatCard label="Booked" value="12" hint="3 still to come" />
@@ -189,6 +198,7 @@ export function Component() {
       <Section title="Toast">
         <div className="grid gap-4 tablet:grid-cols-3">
           {['default', 'success', 'error'].map((v) => <Toast key={v} variant={v} {...TOAST} onDismiss={v === 'error' ? () => {} : undefined} />)}
+          <Toast variant="success" message="Moved to 12:15 pm with Ravi. No email sent, please call Priya Shah" actionLabel="Call" actionHref="tel:+919800000000" onDismiss={() => {}} />
         </div>
         <div className="flex flex-wrap gap-4">
           <Button variant="secondary" onClick={() => toast.show(TOAST)}>Show toast (6 s)</Button>

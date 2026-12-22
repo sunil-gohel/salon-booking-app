@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react'
+import { ChevronDown, CircleAlert } from 'lucide-react'
 import { useId } from 'react'
 
 // Figma: Input. Default, Filled, Hover and Focus come from the browser; `error` and `disabled` are props.
@@ -17,11 +17,13 @@ const FOCUS_RING = 'relative field-focused:after:pointer-events-none field-focus
 /**
  * All other props (type, value, onChange, autoComplete, inputMode, ref …) go to the <input>.
  * @param {string} label  always visible; a placeholder is only an example
+ * @param {boolean} [hideLabel]  only where a heading right above says the same, e.g. "Monday from"
+ * @param {'input'|'select'} [as]  select: a list of <option>s as children, with the look of a field
  * @param {string} [prefix]  fixed text before the value, e.g. "+91"
  * @param {React.ReactNode} [trailing]  a control at the end of the field, e.g. "Show" for a password
  * @param {string} [error]  replaces the helper text; say how to fix it
  */
-export function Input({ label, helperText, error, icon: Icon, prefix, trailing, disabled = false, id, className = '', 'data-preview': preview, ...rest }) {
+export function Input({ as: Field = 'input', label, hideLabel = false, helperText, error, icon: Icon, prefix, trailing, disabled = false, id, className = '', 'data-preview': preview, ...rest }) {
   const autoId = useId()
   const fieldId = id ?? autoId
   const noteId = `${fieldId}-note`
@@ -29,18 +31,19 @@ export function Input({ label, helperText, error, icon: Icon, prefix, trailing, 
   const muted = disabled ? 'text-text-disabled' : 'text-text-secondary'
   return (
     <div className={`flex w-full flex-col gap-2 ${className}`}>
-      <label htmlFor={fieldId} className={`text-body-strong ${disabled ? 'text-text-disabled' : 'text-text-primary'}`}>{label}</label>
+      <label htmlFor={fieldId} className={`${hideLabel ? 'sr-only' : 'text-body-strong'} ${disabled ? 'text-text-disabled' : 'text-text-primary'}`}>{label}</label>
       <div data-preview={preview} className={`${FIELD} ${LOOK[disabled ? 'disabled' : error ? 'error' : 'normal']} ${error && !disabled ? FOCUS_RING : FOCUS}`}>
         {Icon && <Icon aria-hidden="true" className={`size-icon-md shrink-0 ${muted}`} />}
         {prefix && <span aria-hidden="true" className={`text-body-large ${muted}`}>{prefix}</span>}
-        <input
+        <Field
           id={fieldId}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={note ? noteId : undefined}
-          className="h-full w-full min-w-0 scroll-mt-10 bg-transparent text-body-large text-text-primary outline-none placeholder:text-text-secondary placeholder:opacity-100 disabled:text-text-disabled"
+          className={`h-full w-full min-w-0 scroll-mt-10 bg-transparent text-body-large text-text-primary outline-none placeholder:text-text-secondary placeholder:opacity-100 disabled:text-text-disabled ${Field === 'select' ? '-mr-8 cursor-pointer appearance-none pr-8' : ''}`}
           {...rest}
         />
+        {Field === 'select' && <ChevronDown aria-hidden="true" className={`pointer-events-none size-icon-md shrink-0 ${muted}`} />}
         {trailing}
       </div>
       {note && (

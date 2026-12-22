@@ -6,6 +6,14 @@ export function formatPaise(paise) {
   return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 
+// What someone types into a ₹ field: "1,200" → 120000, "719.5" → 71950; null = not a price. No float maths with money.
+export function rupeesToPaise(text) {
+  const m = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(text.replace(/[₹,\s]/g, ''))
+  return m && Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'))
+}
+// 71950 → "719.50", 50000 → "500"
+export const paiseToRupees = (paise) => (paise % 100 ? (paise / 100).toFixed(2) : String(paise / 100))
+
 // Intl falls back to the browser's timezone without a word, so a missing one is an error here:
 // a customer on holiday must still see the salon's clock.
 function parts(moment, timeZone, options) {

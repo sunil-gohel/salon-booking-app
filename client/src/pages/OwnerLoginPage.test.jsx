@@ -167,7 +167,7 @@ describe('session', () => {
   })
 
   it('log out without a network says that you are still logged in', async () => {
-    answerOwner({ 'POST /auth/logout': offline })
+    answerOwner({ 'POST /auth/logout': offline, 'GET /owner/staff': ok({ staff: [] }), 'GET /owner/services': ok({ services: [] }) })
     const router = await openOwner('/owner/staff')
     await press('Log out')
     expect(screen.getByRole('alert').textContent).toContain('You are still logged in')
