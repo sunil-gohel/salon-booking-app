@@ -3,6 +3,7 @@
 import crypto from 'node:crypto'
 import { Booking, Payment, TimeBlock } from '../models/index.js'
 import { SlotTakenError, claimBlocks, confirmedBlockExpiry } from './bookings.js'
+import { emailConfirmed } from './bookingEmails.js'
 import { bookingConfirmed, bookingUpdated } from './events.js'
 import { confirmHold } from './holds.js'
 
@@ -64,7 +65,10 @@ async function paymentCaptured(entity, now) {
   // 3a. Hold still running → booked (same race-safe path as "pay at salon").
   if (booking.status === 'held' && booking.holdExpiresAt > now) {
     const confirmed = await confirmHold(booking, { set: paid, by: 'system', now })
-    if (confirmed) return bookingConfirmed(confirmed)
+    if (confirmed) {
+      emailConfirmed(confirmed)
+      return bookingConfirmed(confirmed)
+    }
   }
   const fresh = await Booking.findById(booking._id)
 
@@ -105,6 +109,7 @@ async function lateCapture(booking, payment, paid, now) {
     await TimeBlock.deleteMany({ bookingId: booking._id })
     return markLate()
   }
+  emailConfirmed(updated)
   await bookingConfirmed(updated)
 }
 

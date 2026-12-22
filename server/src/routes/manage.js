@@ -4,17 +4,17 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import { Booking, Salon, Staff, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest, notFound } from '../lib/errors.js'
-import { createManageToken, readManageToken } from '../lib/manageToken.js'
+import { manageTokenFor, readManageToken } from '../lib/manageToken.js'
 import { addDays, utcToZoned } from '../lib/time.js'
 import { SlotTakenError, claimBlocks, confirmedBlockExpiry, publicBooking } from '../services/bookings.js'
 import { confirmHold } from '../services/holds.js'
 import { claimLateChoice, lateOptions, latePaymentOf, refundPaidBooking, releaseLateChoice, startRefund } from '../services/payments.js'
 import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
+import { emailCancelled, emailConfirmed } from '../services/bookingEmails.js'
 import { bookingConfirmed, bookingUpdated } from '../services/events.js'
 import { dayAvailability } from '../slots/availability.js'
 
 const HOUR_MS = 3600 * 1000
-const DAY_MS = 24 * HOUR_MS
 
 // Bad signature, old version (link replaced), unknown booking: all the same 404,
 // so a stranger learns nothing about which bookings exist.
@@ -93,6 +93,7 @@ export function manageRouter() {
       throw new ApiError(410, 'HOLD_EXPIRED', 'Your 10 minutes are over. Please pick the time again.')
     }
     await bookingConfirmed(updated, salon)
+    emailConfirmed(updated)
     res.json(await view(updated, salon, now))
   })
 
@@ -130,6 +131,7 @@ export function manageRouter() {
     // Paid advance goes back. If Razorpay refuses, the cancel still stands and the
     // payment is marked refundStatus "failed" so it can be retried.
     const refund = await refundPaidBooking(req.app.locals.razorpay, updated)
+    emailCancelled(updated, refund)
     res.json({ ...(await view(updated, salon, now)), ...(refund && { refund }) })
   })
 
@@ -194,8 +196,9 @@ export function manageRouter() {
       throw invalidStatus('This booking changed meanwhile. Please refresh.')
     }
     await bookingConfirmed(updated, salon)
+    emailConfirmed(updated)
     // The old link expired a day after the old visit: send one valid until a day after the new one.
-    const manageToken = createManageToken({ bookingId: updated._id, version: updated.manageTokenVersion, expiresAt: new Date(end.getTime() + DAY_MS) })
+    const manageToken = manageTokenFor(updated)
     return { ...(await view(updated, shown, now)), manageToken }
   }
 

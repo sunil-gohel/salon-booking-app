@@ -1,0 +1,76 @@
+// The emails as { subject, html, text }. Pure functions: data in, strings out.
+// One list of lines feeds both versions, so HTML and plain text always say the same.
+const escape = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+export const rupees = (paise) => `₹${(paise / 100).toLocaleString('en-IN')}`
+
+// "Mon 21 Dec, 3:00 pm" in the salon's timezone
+export function when(date, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
+  }).formatToParts(date).map((x) => [x.type, x.value]))
+  return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()}`
+}
+
+// blocks: 'text' | { list: [...] } | { button, href }
+function render(subject, blocks) {
+  const html = blocks.map((b) => {
+    if (typeof b === 'string') return `<p>${escape(b)}</p>`
+    if (b.list) return `<ul>${b.list.map((x) => `<li>${escape(x)}</li>`).join('')}</ul>`
+    return `<p><a href="${escape(b.href)}">${escape(b.button)}</a></p>`
+  }).join('\n')
+  const text = blocks.map((b) => {
+    if (typeof b === 'string') return b
+    if (b.list) return b.list.map((x) => `- ${x}`).join('\n')
+    return `${b.button}: ${b.href}`
+  }).join('\n\n')
+  return {
+    subject: subject.replace(/\s+/g, ' '), // a line break may never reach a header
+    html: `<!doctype html><html><body style="font-family:sans-serif;font-size:16px;line-height:1.5;max-width:560px">\n${html}\n</body></html>`,
+    text: `${text}\n`,
+  }
+}
+
+const visit = ({ booking, salon, staffName }) => [
+  `When: ${when(booking.start, salon.timezone)}`,
+  `Services: ${booking.items.map((i) => i.name).join(', ')}`,
+  ...(staffName ? [`Stylist: ${staffName}`] : []),
+]
+const place = (salon) => [
+  [salon.name, salon.address?.line, salon.address?.area, salon.address?.city].filter(Boolean).join(', '),
+  ...(salon.phone ? [`Phone: ${salon.phone}`] : []),
+]
+const money = ({ totalPaise, payment }) => [
+  `Total: ${rupees(totalPaise)}`,
+  ...(payment.paidPaise > 0 ? [`Paid: ${rupees(payment.paidPaise)}`] : []),
+  ...(payment.dueAtSalonPaise > 0 ? [`To pay at the salon: ${rupees(payment.dueAtSalonPaise)}`] : []),
+]
+const cancelRule = (salon) => {
+  const h = salon.settings.cancellationHours
+  return h > 0 ? `You can cancel free of charge until ${h} ${h === 1 ? 'hour' : 'hours'} before your visit.` : 'You can cancel free of charge until your visit starts.'
+}
+
+export const confirmed = (d) => render(`Booked: ${d.salon.name}, ${when(d.booking.start, d.salon.timezone)}`, [
+  `Hi ${d.booking.customer.name}, your visit is booked.`,
+  { list: [...visit(d), ...money(d.booking)] },
+  { list: place(d.salon) },
+  cancelRule(d.salon),
+  { button: 'Manage your booking', href: d.manageLink },
+])
+
+export const reminder = (d) => render(`Reminder: ${d.salon.name}, ${when(d.booking.start, d.salon.timezone)}`, [
+  `Hi ${d.booking.customer.name}, see you soon at ${d.salon.name}.`,
+  { list: [...visit(d), ...money(d.booking)] },
+  { list: place(d.salon) },
+  cancelRule(d.salon),
+  { button: 'Confirm or cancel your visit', href: d.manageLink },
+])
+
+export const cancelled = (d) => render(`Cancelled: ${d.salon.name}, ${when(d.booking.start, d.salon.timezone)}`, [
+  d.booking.cancelledBy === 'salon'
+    ? `Hi ${d.booking.customer.name}, we are sorry: ${d.salon.name} had to cancel your visit.`
+    : `Hi ${d.booking.customer.name}, your visit is cancelled. You cancelled it yourself, nothing more to do.`,
+  { list: visit(d) },
+  ...(d.refund ? [`Your refund of ${rupees(d.refund.amountPaise)} is on its way to the account you paid from. Banks usually need 5 to 7 working days.`] : []),
+  { button: 'Book another time', href: d.bookLink },
+])

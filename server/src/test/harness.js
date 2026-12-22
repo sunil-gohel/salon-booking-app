@@ -8,6 +8,7 @@ import { createApp } from '../app.js'
 import { attachSocket } from '../socket.js'
 import { signAccess } from '../lib/auth.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
+import { emailsSettled, outbox } from '../services/email.js'
 import { zonedToUtc } from '../lib/time.js'
 
 export const IST = 'Asia/Kolkata'
@@ -30,6 +31,8 @@ export const TEST_ENV = {
   JOBS_SECRET: 'jobs-secret-for-tests',
   RAZORPAY_WEBHOOK_SECRET: 'webhook-secret-for-tests',
   CLIENT_URL: 'http://localhost:5173',
+  EMAIL_TRANSPORT: 'log', // never a real email from a test
+  EMAIL_TEST_TO: '',
 }
 
 /**
@@ -58,6 +61,7 @@ export function useTestApp(appOptions = () => ({})) {
   })
 
   beforeEach(async () => {
+    outbox.length = 0
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(at('10:05'))
     await mongoose.connection.db.dropDatabase()
@@ -66,7 +70,8 @@ export function useTestApp(appOptions = () => ({})) {
     ctx.other = await seedDemoSalon({ slug: 'other-salon' })
   })
 
-  afterEach(() => {
+  afterEach(async () => {
+    await emailsSettled() // background emails must not leak into the next test
     vi.useRealTimers()
     vi.restoreAllMocks()
   })

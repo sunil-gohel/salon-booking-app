@@ -13,6 +13,7 @@ import {
 import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
 import { refundPaidBooking } from '../services/payments.js'
 import { cardView } from '../services/bookingViews.js'
+import { emailCancelled } from '../services/bookingEmails.js'
 import { bookingCreated, bookingUpdated } from '../services/events.js'
 import { canDoAll, dayAvailability } from '../slots/availability.js'
 import { BLOCK_MIN } from '../slots/freeStarts.js'
@@ -305,6 +306,7 @@ export function registerBookingRoutes(router) {
     // Salon cancel = full refund of what was paid. If Razorpay refuses, the booking stays
     // cancelled and the payment is marked refundStatus "failed" for a retry.
     const refund = await refundPaidBooking(req.app.locals.razorpay, updated)
+    emailCancelled(updated, refund)
     res.json({ booking: await detailView(updated, salon), ...(refund && { refund }) })
   })
 

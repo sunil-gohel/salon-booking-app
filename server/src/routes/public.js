@@ -6,8 +6,9 @@ import { addDays, dayLabel, toClock, toMinutes, utcToZoned, zonedToUtc } from '.
 import { dayAvailability, groupOf, nearbySlots, salonClosed } from '../slots/availability.js'
 import { loadLiveSalon, loadServices, loadStaff, loadTaken } from '../services/availabilityData.js'
 import { createBooking, publicBooking, SlotTakenError, HOLD_MS } from '../services/bookings.js'
+import { emailConfirmed } from '../services/bookingEmails.js'
 import { bookingCreated } from '../services/events.js'
-import { createManageToken } from '../lib/manageToken.js'
+import { manageTokenFor } from '../lib/manageToken.js'
 
 export const publicRouter = Router()
 
@@ -166,9 +167,12 @@ publicRouter.post('/bookings', async (req, res) => {
     }
   }
 
-  if (booking.status === 'booked') await bookingCreated(booking, salon) // holds stay hidden until paid
+  if (booking.status === 'booked') { // holds stay hidden, and without an email, until paid
+    await bookingCreated(booking, salon)
+    emailConfirmed(booking)
+  }
 
-  const manageToken = createManageToken({ bookingId: booking._id, version: booking.manageTokenVersion, expiresAt: new Date(booking.end.getTime() + 24 * 3600 * 1000) })
+  const manageToken = manageTokenFor(booking)
   res.status(201).json({
     booking: publicBooking(booking, names.get(String(booking.staffId))),
     manageToken,

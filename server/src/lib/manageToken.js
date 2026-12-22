@@ -17,6 +17,11 @@ export function createManageToken({ bookingId, version, expiresAt }) {
   return `${payload}.${sign(payload)}`
 }
 
+// The link for one booking, valid until a day after the visit.
+export const manageTokenFor = (booking) => createManageToken({
+  bookingId: booking._id, version: booking.manageTokenVersion, expiresAt: new Date(booking.end.getTime() + 24 * 3600 * 1000),
+})
+
 // Returns { bookingId, version } or null (bad signature, broken, or expired).
 export function readManageToken(token, now = new Date()) {
   if (typeof token !== 'string' || !token.includes('.')) return null
