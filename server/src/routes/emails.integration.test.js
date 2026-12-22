@@ -65,7 +65,7 @@ describe('confirmed', () => {
     expect(await subjects()).toEqual(['Booked: Glow Studio, Mon 21 Dec, 3:00 pm'])
     await book('at_salon', { time: '16:00', email: null })
     await captured(taken, 'pay_c')
-    expect(await subjects()).toEqual([])
+    expect(await subjects()).toEqual(['Payment received, but your slot was taken'])
     await manage(taken, 'rebook', { start: at('17:00').toISOString() })
     expect(await subjects()).toEqual(['Booked: Glow Studio, Mon 21 Dec, 5:00 pm'])
   })
@@ -88,6 +88,49 @@ describe('confirmed', () => {
     await Salon.updateOne({ _id: t.demo.salon._id }, { $set: { name: 'Cut\r\nBcc: x@y.z' } })
     await book('at_salon', { time: '16:00' })
     expect(await subjects()).toEqual(['Booked: Cut Bcc: x@y.z, Mon 21 Dec, 4:00 pm']) // one line, no extra header
+  })
+})
+
+describe('late payment', () => {
+  // Held at 10:05, hold over at 10:15, the time goes to someone else, then the money arrives.
+  async function paidTooLate({ email } = {}) {
+    const r = await book('advance', { email })
+    setNow('10:20')
+    await releaseExpiredHolds(new Date())
+    await book('at_salon', { email: null })
+    await captured(r)
+    return r
+  }
+
+  it('says what was paid and links to rebook or refund; Razorpay retries send nothing more', async () => {
+    const r = await paidTooLate()
+    await Promise.all([captured(r), captured(r)])
+    const [m, ...rest] = await mails()
+    expect(rest).toEqual([])
+    expect(m).toMatchObject({ to: 'priya@example.com', subject: 'Payment received, but your slot was taken' })
+    for (const body of [m.text, m.html]) {
+      for (const part of ['Priya Shah', '₹100', 'Glow Studio', 'Mon 21 Dec, 3:00 pm', 'full refund', 'new time']) expect(body).toContain(part)
+    }
+    const link = m.text.match(/http:\/\/localhost:5173\/m\/(\S+)/)
+    expect(m.html).toContain(link[0])
+    expect((await call(`${t.base}/manage/${link[1]}`)).body.can).toMatchObject({ rebook: true, refund: true })
+  })
+
+  it('no email address: nothing is sent, the payment is still kept as late', async () => {
+    await paidTooLate({ email: null })
+    expect(await mails()).toEqual([])
+    expect(await Payment.countDocuments({ lateAfterHold: true })).toBe(1)
+  })
+
+  it('days late: does not claim the slot was taken, and the link still works', async () => {
+    const r = await book('advance')
+    setNow('12:00', '2026-12-24')
+    await captured(r)
+    const [m] = await mails()
+    expect(m.subject).toBe('Payment received, but too late for your visit')
+    expect(m.text).not.toContain('taken')
+    const token = m.text.match(/\/m\/(\S+)/)[1]
+    expect((await call(`${t.base}/manage/${token}`)).body.can).toMatchObject({ rebook: true, refund: true })
   })
 })
 

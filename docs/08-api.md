@@ -252,7 +252,7 @@ The client stores nothing secret; `manageToken` is what the confirmation email l
   4. "Pay at salon" won a moment earlier → the booking stays as it is, but the money is recorded on it.
   5. Hold over (`expired`, or still `held` because the job has not run) → re-claim the same blocks: free → `booked`; taken, or the visit has already started → `payments.lateAfterHold = true`, booking `expired` (C8 · Paid after hold ended, endpoints 10, 11).
   6. "Pay at salon" won and the visit is already cancelled → `refundStatus: "failed"`, so the next `retry-refunds` run sends the money back. Any other later status → `needs_attention`.
-- No email is sent for a late payment yet (only the three customer emails exist): the customer sees rebook / refund on the manage page.
+- A late payment that could not be booked sends one email (§4.1); setting `lateAfterHold` is the atomic claim, so one per payment.
 - `payment.failed` → `payments.status = failed`; the hold keeps running (C8 · Payment failed). A retry on the same order can still be captured.
 - `refund.processed` → `payments.status = refunded`, `refundStatus = processed`.
 - Always 200 once the signature is valid (unknown events and orders too); Razorpay retries non-2xx responses.
@@ -336,9 +336,10 @@ Connect to the Render URL with the token from endpoint 18: `io(API_URL, { auth: 
 |---|---|---|
 | Confirmed | The booking becomes `booked`, by any path | Visit, price, cancel rule, manage link `CLIENT_URL/m/<token>` |
 | Reminder | `send-reminders` | Link to confirm or cancel |
+| Late payment | Paid after the hold ended and the time is taken (or already over) | Amount, link to rebook or refund; the link lives until a day after the visit or the payment, whichever is later |
 | Cancelled | Customer or salon cancel | Refund amount if something was paid, link to book again |
 
-At most these three per booking; no email address → none. They are sent after the response, and `sendEmail()` never throws, so a slow or failing email service cannot hurt a booking or the webhook. The owner gets the daily summary.
+At most one of each per booking; no email address → none. They are sent after the response, and `sendEmail()` never throws, so a slow or failing email service cannot hurt a booking or the webhook. The owner gets the daily summary.
 
 ## 5. Implementation order (Phase 4)
 1. ✅ Step 1–2: Express skeleton, slot engine, models, unique-index test.

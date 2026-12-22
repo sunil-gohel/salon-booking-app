@@ -81,6 +81,18 @@ export const cancelled = (d) => render(`Cancelled: ${d.salon.name}, ${when(d.boo
   { button: 'Book another time', href: d.bookLink },
 ])
 
+// The money came after the 10-minute hold: the customer picks a new time or gets it back.
+export const latePayment = (d) => {
+  const passed = d.booking.start <= d.now // the visit time is over: nobody "took" the slot
+  return render(passed ? 'Payment received, but too late for your visit' : 'Payment received, but your slot was taken', [
+    `Hi ${d.booking.customer.name}, we received your payment of ${rupees(d.payment.amountPaise)} for ${d.salon.name}, but only after your 10-minute hold had ended.`,
+    passed ? 'The time of your visit had already passed, so nothing is booked right now.' : 'Someone else had booked that time by then, so nothing is booked right now.',
+    { list: visit(d) },
+    'Your money is safe. You can pick a new time with the same payment, or get a full refund.',
+    { button: 'Pick a new time or get a refund', href: d.manageLink },
+  ])
+}
+
 // For the owner, 8 am: today's visits in order.
 export const dailySummary = ({ salon, owner, bookings, staffNames, today, todayLink }) => {
   const line = (b) => [

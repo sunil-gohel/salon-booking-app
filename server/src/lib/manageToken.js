@@ -17,9 +17,10 @@ export function createManageToken({ bookingId, version, expiresAt }) {
   return `${payload}.${sign(payload)}`
 }
 
-// The link for one booking, valid until a day after the visit.
-export const manageTokenFor = (booking) => createManageToken({
-  bookingId: booking._id, version: booking.manageTokenVersion, expiresAt: new Date(booking.end.getTime() + 24 * 3600 * 1000),
+// The link for one booking, valid until a day after the visit. `usableFrom`: a payment can arrive
+// days late, and its rebook / refund link must still work then.
+export const manageTokenFor = (booking, usableFrom = booking.end) => createManageToken({
+  bookingId: booking._id, version: booking.manageTokenVersion, expiresAt: new Date(Math.max(booking.end.getTime(), usableFrom.getTime()) + 24 * 3600 * 1000),
 })
 
 // Returns { bookingId, version } or null (bad signature, broken, or expired).

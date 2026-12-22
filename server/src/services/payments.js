@@ -3,7 +3,7 @@
 import crypto from 'node:crypto'
 import { Booking, Payment, TimeBlock } from '../models/index.js'
 import { SlotTakenError, claimBlocks, confirmedBlockExpiry } from './bookings.js'
-import { emailConfirmed } from './bookingEmails.js'
+import { emailConfirmed, emailLatePayment } from './bookingEmails.js'
 import { bookingConfirmed, bookingUpdated } from './events.js'
 import { confirmHold } from './holds.js'
 
@@ -88,12 +88,13 @@ async function paymentCaptured(entity, now) {
 
 async function lateCapture(booking, payment, paid, now) {
   const markLate = async () => {
-    await Payment.updateOne({ _id: payment._id }, { $set: { lateAfterHold: true } })
+    // Claim: only the call that marks the payment as late sends the email, so one per payment.
+    const marked = await Payment.findOneAndUpdate({ _id: payment._id, lateAfterHold: { $ne: true } }, { $set: { lateAfterHold: true } })
     await Booking.updateOne( // the job may not have run yet
       { _id: booking._id, status: 'held' },
       { $set: { status: 'expired' }, $push: { history: { status: 'expired', at: now, by: 'system' } } },
     )
-    // No email for this yet: only the three customer emails are planned (docs/08 §3.5).
+    if (marked) emailLatePayment(booking, payment, now)
   }
   if (booking.start <= now) return markLate()
   try {
