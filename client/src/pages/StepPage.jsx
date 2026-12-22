@@ -6,12 +6,17 @@ import { IconButton } from '../components/IconButton.jsx'
 import { Stepper } from '../components/Stepper.jsx'
 import { formatDuration, speakDuration, speakPaise } from '../lib/format.js'
 
-export function StepPage({ salon, title, subtitle = [salon.name, salon.address?.area].filter(Boolean).join(' · '), step, backLabel, onBack, footer, gap = 'gap-3', children }) {
-  // The button that led here is gone, and the focus with it. On the heading, a screen reader says the new step.
-  // Not on a page opened by its link ('default'): there the browser starts at the top.
+// The button that led here is gone, and the focus with it. On the heading, a screen reader says the new page.
+// Not on a page opened by its link ('default'): there the browser starts at the top.
+function useHeadingFocus() {
   const heading = useRef(null)
   const opened = useRef(useLocation().key === 'default')
   useEffect(() => { if (!opened.current) heading.current.focus({ preventScroll: true }) }, [])
+  return heading
+}
+
+export function StepPage({ salon, title, subtitle = [salon.name, salon.address?.area].filter(Boolean).join(' · '), step, backLabel, onBack, footer, gap = 'gap-3', children }) {
+  const heading = useHeadingFocus()
   return (
     <main className="flex min-h-dvh flex-col">
       <header className="border-b border-border-default bg-bg-surface">

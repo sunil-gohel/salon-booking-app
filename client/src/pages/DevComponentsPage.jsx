@@ -10,6 +10,7 @@ import { ServiceCard } from '../components/ServiceCard.jsx'
 import { StatusPill } from '../components/StatusPill.jsx'
 import { Stepper } from '../components/Stepper.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
+import { SummaryCard } from '../components/SummaryCard.jsx'
 import { TimeSlotChip } from '../components/TimeSlotChip.jsx'
 import { Toast, useToast } from '../components/Toast.jsx'
 
@@ -116,9 +117,20 @@ export function Component() {
         <div className="grid gap-6 tablet:grid-cols-2">{[1, 2, 3, 4].map((n) => <Stepper key={n} current={n} />)}</div>
       </Section>
 
+      <Section title="SummaryCard">
+        <SummaryCard
+          salonName="Glow Unisex Salon"
+          when="Mon 14 Dec · 10:30 am – 12:15 pm"
+          staffName="Shreya"
+          items={[{ name: 'Hair spa', pricePaise: 90000, durationMin: 60 }, { name: 'Haircut + blow dry', pricePaise: 71900, durationMin: 45 }]}
+          totalPaise={161900}
+          split="Pay now ₹200 · At salon ₹1,419"
+        />
+      </Section>
       <Section title="StickyFooter">
         <StickyFooter summary="2 services · 1h 45m" total="₹1,619" spoken="" />
         <StickyFooter summary="Pick at least 1 service" total="₹0" spoken="" disabled />
+        <StickyFooter summary="Advance now · ₹1,419 at salon" total="₹200" spoken="" loading loadingLabel="Booking…" />
       </Section>
 
       <Section title="StatusPill">

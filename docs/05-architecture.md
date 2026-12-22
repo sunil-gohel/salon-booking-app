@@ -177,6 +177,7 @@ CLIENT_URL=http://localhost:5180
 - **Money and time**: `src/lib/format.js`. Every time function needs the salon timezone and throws without it.
 - **Salon data**: `src/lib/salon.js` keeps the answer of `GET /salons/:slug` in memory for 5 minutes, so C2 → C3 → C4 costs one request. C4 adds one more for the free times (`src/lib/nextFree.js`, never cached). `pages/WithSalon.jsx` handles loading, slow start (after 3 s), 404 and errors for every page that needs a salon.
 - **Booking state** lives in the URL: `/s/:slug/book?services=id1,id2&staff=any|id&date=2026-12-14&time=10:30&step=time`. `pages/StepPage.jsx` is the frame of every step. Each tap replaces the history entry, each step adds one, so "back" goes one step back. Unknown or unavailable ids are ignored.
+- **Checkout (C7 → C8)**: `src/lib/checkout.js` adds Razorpay's script only on C7 and before `POST /bookings`, so a script that fails never leaves a hold behind. When the popup closes, paid or not, the page goes to `/m/:token`. That page asks `GET /manage/:token` every 2 s for at most 30 s, because only the webhook confirms a payment. The hold timer uses the server's clock (`now` in that answer). Name and mobile number stay in `localStorage`; the email does not.
 - **PWA**: manifest and icons only; no service worker yet.
 
 ## 7. Free-tier limits we design around (checked 15 Dec 2026)

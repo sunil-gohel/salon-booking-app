@@ -2,12 +2,12 @@ import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, matchRoutes, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from './routes.jsx'
-import { answer, ok } from './test/salon.jsx'
+import { answer, manageData, ok } from './test/salon.jsx'
 
 afterEach(() => vi.unstubAllGlobals())
 
 const open = async (path) => {
-  answer(ok())
+  answer(path.startsWith('/m/') ? ok(manageData()) : ok())
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />)
   return (await screen.findByRole('heading', { level: 1 })).textContent
 }
@@ -16,7 +16,7 @@ describe('routes', () => {
   it.each([
     ['/s/glow-studio', 'Glow Studio'],
     ['/s/glow-studio/book', 'Choose services'],
-    ['/m/some.token', 'Your booking'],
+    ['/m/some.token', 'Booking confirmed'],
     ['/owner/login', 'Log in'],
     ['/owner', 'Today'],
     ['/', 'Salon Booking'],

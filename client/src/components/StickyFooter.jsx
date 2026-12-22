@@ -17,8 +17,9 @@ export function FooterBar({ children }) {
  * Figma: StickyFooter. Total and next step, always in reach.
  * @param {string} spoken  summary + total in words, announced when it changes
  * @param {boolean} [disabled]  then `summary` says what is missing
+ * @param {string} [form]  id of a form: the button submits it instead of calling onAction
  */
-export function StickyFooter({ summary, total, spoken, disabled = false, actionLabel = 'Continue', onAction }) {
+export function StickyFooter({ summary, total, spoken, disabled = false, actionLabel = 'Continue', onAction, form, loading, loadingLabel }) {
   const id = useId()
   return (
     <FooterBar>
@@ -29,7 +30,7 @@ export function StickyFooter({ summary, total, spoken, disabled = false, actionL
           <p className={`text-price ${disabled ? 'text-text-disabled' : ''}`}>{total}</p>
         </div>
       </div>
-      <Button disabled={disabled} aria-describedby={disabled ? id : undefined} onClick={onAction}>{actionLabel}</Button>
+      <Button type={form ? 'submit' : 'button'} form={form} loading={loading} loadingLabel={loadingLabel} disabled={disabled} aria-describedby={disabled ? id : undefined} onClick={onAction}>{actionLabel}</Button>
     </FooterBar>
   )
 }

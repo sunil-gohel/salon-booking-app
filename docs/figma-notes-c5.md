@@ -25,7 +25,7 @@ Read once on 2026-12-22 (browser), so nobody has to spend Figma MCP calls on it 
 - **URL:** `&date=2026-12-14&time=10:30`. A new day drops the time. A new stylist or new services drop both.
 - **Strip:** fixed chip width, scrolls sideways; the selected day is always scrolled to the middle.
 - **First day:** the first open one. Full and closed days stay in the strip, can get the focus, and cannot be selected.
-- **"Just booked":** the time in the URL is still ahead (30 min lead) but not free any more → Banner "Just booked — here are nearby times", that chip as Taken, Continue off, and a live region says it. If that day became full, the next open day opens. C7 must send people back to this URL after a 409 `SLOT_TAKEN`; then no other code is needed.
+- **"Just booked":** the time in the URL is still ahead (30 min lead) but not free any more → Banner "Just booked — here are nearby times", that chip as Taken, Continue off, and a live region says it. If that day became full, the next open day opens. C7 sends people back to this URL after a 409 `SLOT_TAKEN`. With "Any", another stylist can still be free at that time: then the Banner adds "10:30 am is still free with Ravi." A time this customer booked or holds is never called "just booked".
 - **Taken chips:** only the time the customer had chosen. The API returns free starts only; every booked quarter of an hour would be clutter.
 - **Stylist on the chip** only for "Any" (hidden in the Figma screen, where a stylist is chosen).
 - **Times** come from the API as the salon's clock; the footer range is formatted in the salon's time zone.

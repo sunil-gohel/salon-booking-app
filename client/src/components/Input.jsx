@@ -17,9 +17,10 @@ const FOCUS_RING = 'relative field-focused:after:pointer-events-none field-focus
 /**
  * All other props (type, value, onChange, autoComplete, inputMode, ref …) go to the <input>.
  * @param {string} label  always visible; a placeholder is only an example
+ * @param {string} [prefix]  fixed text before the value, e.g. "+91"
  * @param {string} [error]  replaces the helper text; say how to fix it
  */
-export function Input({ label, helperText, error, icon: Icon, disabled = false, id, className = '', 'data-preview': preview, ...rest }) {
+export function Input({ label, helperText, error, icon: Icon, prefix, disabled = false, id, className = '', 'data-preview': preview, ...rest }) {
   const autoId = useId()
   const fieldId = id ?? autoId
   const noteId = `${fieldId}-note`
@@ -30,12 +31,13 @@ export function Input({ label, helperText, error, icon: Icon, disabled = false, 
       <label htmlFor={fieldId} className={`text-body-strong ${disabled ? 'text-text-disabled' : 'text-text-primary'}`}>{label}</label>
       <div data-preview={preview} className={`${FIELD} ${LOOK[disabled ? 'disabled' : error ? 'error' : 'normal']} ${error && !disabled ? FOCUS_RING : FOCUS}`}>
         {Icon && <Icon aria-hidden="true" className={`size-icon-md shrink-0 ${muted}`} />}
+        {prefix && <span aria-hidden="true" className={`text-body-large ${muted}`}>{prefix}</span>}
         <input
           id={fieldId}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={note ? noteId : undefined}
-          className="h-full w-full min-w-0 bg-transparent text-body-large text-text-primary outline-none placeholder:text-text-secondary placeholder:opacity-100 disabled:text-text-disabled"
+          className="h-full w-full min-w-0 scroll-mt-10 bg-transparent text-body-large text-text-primary outline-none placeholder:text-text-secondary placeholder:opacity-100 disabled:text-text-disabled"
           {...rest}
         />
       </div>

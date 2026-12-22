@@ -8,7 +8,7 @@ export const HAIRCUT = 'a1', COLOUR = 'a2', BEARD = 'b1', KERATIN = 'b2'
 export const salonData = (over = {}) => ({
   salon: {
     name: 'Glow Studio', slug: 'glow-studio', address: { line: '12 CG Road', area: 'Navrangpura', city: 'Ahmedabad' },
-    phone: '+919800000000', timezone: 'Asia/Kolkata', openNow: { isOpen: true, label: 'Open now · Closes 9 pm' }, settings: { bookingWindowDays: 14 }, photos: [], ...over,
+    phone: '+919800000000', timezone: 'Asia/Kolkata', openNow: { isOpen: true, label: 'Open now · Closes 9 pm' }, settings: { bookingWindowDays: 14, cancellationHours: 2, advance: { enabled: true, amountPaise: 20000 }, payAtSalonAllowed: true }, photos: [], ...over,
   },
   categories: [
     { name: 'Hair', services: [
@@ -29,6 +29,7 @@ export const salonData = (over = {}) => ({
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 export const ok = (data = salonData()) => () => Promise.resolve(json(data))
 export const missing = () => Promise.resolve(json({ error: { code: 'NOT_FOUND', message: 'Salon not found', details: {} } }, 404))
+export const refuse = (status, code, message = 'No', details = {}) => () => Promise.resolve(json({ error: { code, message, details } }, status))
 export const offline = () => Promise.reject(new TypeError('Failed to fetch'))
 export const never = () => new Promise(() => {})
 
@@ -48,11 +49,12 @@ export const nextData = (over = {}) => ({
 })
 
 /** Answers by address. Each one gets the query; an array answers in order, the last one repeats. */
-export function answerAll({ salon = ok(), next = ok(nextData()), days = ok(daysData()), day = (q) => ok(dayData({ date: q.get('date') }))() } = {}) {
-  const f = vi.fn((url) => {
+export function answerAll({ salon = ok(), next = ok(nextData()), days = ok(daysData()), day = (q) => ok(dayData({ date: q.get('date') }))(), book, manage } = {}) {
+  const f = vi.fn((url, { body, method } = {}) => {
     const { pathname, searchParams } = new URL(url, 'http://localhost')
-    const a = pathname.endsWith('/next') ? next : pathname.endsWith('/days') ? days : pathname.endsWith('/availability') ? day : salon
-    return (Array.isArray(a) ? (a.length > 1 ? a.shift() : a[0]) : a)(searchParams)
+    const a = pathname.endsWith('/next') ? next : pathname.endsWith('/days') ? days : pathname.endsWith('/availability') ? day
+      : pathname.includes('/manage/') ? manage : pathname.endsWith('/bookings') ? book : salon
+    return (Array.isArray(a) ? (a.length > 1 ? a.shift() : a[0]) : a)(searchParams, body && JSON.parse(body), method)
   })
   vi.stubGlobal('fetch', f)
   return f
@@ -81,4 +83,21 @@ export async function openPage(...paths) {
   const router = createMemoryRouter(routes, { initialEntries: paths })
   await act(async () => { render(<RouterProvider router={router} />) })
   return router
+}
+
+/** GET /manage/:token. `minutes` = what is left of the hold. */
+export function manageData({ status = 'booked', minutes = 9.7, can = {}, payment = {}, ...over } = {}) {
+  const now = Date.now()
+  return {
+    booking: {
+      id: 'x1', status, staffName: 'Shreya', customer: { name: 'Priya Shah' },
+      items: [{ name: 'Haircut', durationMin: 45, pricePaise: 50000 }, { name: 'Hair colour', durationMin: 60, pricePaise: 150000 }],
+      start: '2026-12-14T05:00:00.000Z', end: '2026-12-14T06:45:00.000Z', totalPaise: 200000,
+      payment: { mode: 'at_salon', paidPaise: 0, dueAtSalonPaise: 200000, ...payment },
+      ...(status === 'held' && { holdExpiresAt: new Date(now + minutes * 60_000).toISOString() }),
+    },
+    salon: { name: 'Glow Studio', slug: 'glow-studio', phone: '+919800000000', timezone: 'Asia/Kolkata', cancellationHours: 2 },
+    can: { payAtSalon: status === 'held', confirm: false, cancel: status === 'booked', rebook: false, refund: false, ...can },
+    cancelCutoff: '2026-12-14T03:00:00.000Z', now: new Date(now).toISOString(), ...over,
+  }
 }

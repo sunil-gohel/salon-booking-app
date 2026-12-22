@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { ServiceCard } from '../components/ServiceCard.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
 import { formatPaise } from '../lib/format.js'
-import { Placeholder } from './Placeholder.jsx'
+import { ConfirmStep } from './ConfirmStep.jsx'
 import { StepPage, totalsOf } from './StepPage.jsx'
 import { StylistStep } from './StylistStep.jsx'
 import { TimeStep } from './TimeStep.jsx'
@@ -67,7 +67,7 @@ function Services({ salon, categories, chosen, onChange, onContinue }) {
 }
 
 function Booking({ salon, categories, staff }) {
-  const { search } = useLocation()
+  const { search, state } = useLocation()
   const navigate = useNavigate()
   const params = new URLSearchParams(search)
   const wanted = (params.get('services') ?? '').split(',')
@@ -105,23 +105,41 @@ function Booking({ salon, categories, staff }) {
     )
   }
   // Changing the stylist or the services drops date and time (only C5 writes them): they belong to that choice.
-  if (step === 'time' && chosen.length) {
+  if ((step === 'time' || step === 'confirm') && chosen.length) {
     const person = staff.find((s) => s.id === staffId && chosen.every((id) => s.serviceIds.includes(id))) ?? null
     const at = { staff: person?.id ?? 'any' }
+    const date = params.get('date'), time = params.get('time')
+    if (step === 'confirm' && /^\d{4}-\d\d-\d\d$/.test(date) && /^\d\d:\d\d$/.test(time)) {
+      const to = (what) => ({ search: toSearch(chosen, { ...at, ...what }) })
+      const edit = { services: to(), stylist: to({ step: 'stylist' }), time: to({ date, time, step: 'time' }) }
+      return (
+        <ConfirmStep
+          salon={salon}
+          person={person}
+          picked={picked}
+          date={date}
+          time={time}
+          edit={edit}
+          onBack={() => navigate(edit.time)}
+          onTaken={() => navigate(edit.time, { replace: true, state: { taken: true } })}
+          onBooked={(token, result) => navigate(`/m/${encodeURIComponent(token)}`, { replace: true, state: result })} // replace: "back" must not book again
+        />
+      )
+    }
     return (
       <TimeStep
         salon={salon}
         person={person}
         picked={picked}
-        date={params.get('date')}
-        time={params.get('time')}
-        onChange={(when) => replace({ ...at, ...when, step })}
+        date={date}
+        time={time}
+        taken={state?.taken === true}
+        onChange={(when) => replace({ ...at, ...when, step: 'time' })}
         onBack={() => go({ ...at, step: 'stylist' })}
         onContinue={(when) => go({ ...at, ...when, step: 'confirm' })}
       />
     )
   }
-  if (step === 'confirm' && chosen.length) return <Placeholder title="Confirm & pay" screen="C7 · Confirm & pay" />
   return <Services salon={salon} categories={categories} chosen={chosen} onChange={toggle} onContinue={() => go({ staff: staffId ?? 'any', step: 'stylist' })} />
 }
 

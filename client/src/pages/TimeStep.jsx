@@ -9,6 +9,7 @@ import { RadioGroup } from '../components/RadioGroup.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
 import { TimeSlotChip } from '../components/TimeSlotChip.jsx'
 import { useAvailability } from '../lib/availability.js'
+import { isOwnTime } from '../lib/customer.js'
 import { formatClock, formatDate, formatDuration, formatMonths, formatPaise, formatTime, formatTimeRange, nowIn, speakPaise } from '../lib/format.js'
 import { StepPage, totalsOf } from './StepPage.jsx'
 import { Bone, CallButton } from './WithSalon.jsx'
@@ -57,9 +58,10 @@ function DateStrip({ days, selected, onSelect }) {
 /**
  * @param {object|null} person  the chosen stylist; null = any
  * @param {string|null} date  @param {string|null} time  from the URL: "2026-12-14", "10:30"
+ * @param {boolean} [taken]  C7 was refused: somebody took this time from the chosen stylist
  * @param {(when: {date: string, time?: string}) => void} onChange
  */
-export function TimeStep({ salon, person, picked, date, time, onChange, onBack, onContinue }) {
+export function TimeStep({ salon, person, picked, date, time, taken: refused = false, onChange, onBack, onContinue }) {
   const totals = totalsOf(picked)
   const query = `serviceIds=${picked.map((s) => s.id).join(',')}&staffId=${person?.id ?? 'any'}`
   const days = useAvailability(salon.slug, `/days?${query}`)
@@ -85,7 +87,7 @@ export function TimeStep({ salon, person, picked, date, time, onChange, onBack, 
 
   // The chosen time is not free any more. Also the way back from a 409 SLOT_TAKEN on "Confirm & pay".
   const dayFull = wanted?.status === 'full'
-  const gone = !slot && /^\d\d:\d\d$/.test(time) && (dayFull || (wanted?.status === 'open' && day.data)) && isStillAhead(date, time, salon.timezone)
+  const gone = !slot && /^\d\d:\d\d$/.test(time) && (dayFull || (wanted?.status === 'open' && day.data)) && isStillAhead(date, time, salon.timezone) && (refused || !isOwnTime(salon.slug, date, time))
   const taken = gone && !dayFull ? time : null
 
   const shown = ['Morning', 'Afternoon', 'Evening'].map((name) => {
@@ -111,11 +113,11 @@ export function TimeStep({ salon, person, picked, date, time, onChange, onBack, 
       onBack={onBack}
       footer={<StickyFooter summary={summary} total={formatPaise(paise)} spoken={spoken} disabled={!slot} onAction={() => onContinue({ date, time })} />}
     >
-      {gone && (
+      {(gone || (refused && slot)) && (
         <Banner
           variant="warning"
           title="Just booked — here are nearby times"
-          message={dayFull && firstOpen ? `${formatDate(date)} is full now. The next free day is ${formatDate(firstOpen.date)}.` : undefined}
+          message={slot ? `${formatClock(time)} is still free with ${slot.staffName}.` : dayFull && firstOpen ? `${formatDate(date)} is full now. The next free day is ${formatDate(firstOpen.date)}.` : undefined}
         />
       )}
       {days.error && <LoadError what="dates" onRetry={days.reload} />}
