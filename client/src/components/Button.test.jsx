@@ -1,0 +1,37 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { Button } from './Button.jsx'
+
+describe('Button', () => {
+  it('is a native button that never submits a form by accident', () => {
+    const onClick = vi.fn()
+    render(<Button onClick={onClick}>Book now</Button>)
+    const b = screen.getByRole('button', { name: 'Book now' })
+    expect(b.type).toBe('button')
+    fireEvent.click(b)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('loading: says so, keeps its place and blocks a second tap', () => {
+    const onClick = vi.fn()
+    render(<Button loading loadingLabel="Booking…" onClick={onClick}>Book now</Button>)
+    const b = screen.getByRole('button', { name: 'Booking…' })
+    expect(b.getAttribute('aria-busy')).toBe('true')
+    expect(b.textContent).toContain('Book now') // still there, invisible: holds the width
+    fireEvent.click(b)
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('disabled: can still be focused (so the reason is read), but does nothing, not even submit', () => {
+    const onClick = vi.fn(), onSubmit = vi.fn((e) => e.preventDefault())
+    render(<form onSubmit={onSubmit}><Button type="submit" disabled aria-describedby="why" onClick={onClick}>Pay</Button><p id="why">Select a time first</p></form>)
+    const b = screen.getByRole('button')
+    expect(b.getAttribute('aria-disabled')).toBe('true')
+    expect(b.getAttribute('aria-describedby')).toBe('why')
+    b.focus()
+    expect(document.activeElement).toBe(b)
+    fireEvent.click(b)
+    expect(onClick).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+})

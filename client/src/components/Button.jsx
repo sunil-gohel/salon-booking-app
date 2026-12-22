@@ -1,0 +1,48 @@
+import { LoaderCircle } from 'lucide-react'
+
+// Figma: Button (Style × State). Hover, Focus and Pressed are CSS states, not props.
+const VARIANTS = {
+  primary: 'bg-brand-primary text-text-on-brand',
+  secondary: 'bg-bg-surface text-text-brand border-[1.5px] border-brand-primary',
+  ghost: 'text-text-brand',
+}
+const INTERACTIVE = {
+  primary: 'hovered:bg-brand-primary-hover pressed:bg-brand-primary-pressed',
+  secondary: 'hovered:bg-brand-primary-subtle pressed:bg-brand-primary-muted',
+  ghost: 'hovered:bg-brand-primary-subtle pressed:bg-brand-primary-muted',
+}
+const DISABLED = 'bg-bg-subtle text-text-disabled cursor-not-allowed'
+
+/**
+ * @param {'primary'|'secondary'|'ghost'} [variant]  one primary per screen
+ * @param {import('lucide-react').LucideIcon} [icon]  leading icon
+ * @param {boolean} [loading]  blocks a second tap; the width does not change
+ * @param {string} [loadingLabel]  e.g. "Booking…"
+ * @param {boolean} [disabled]  stays focusable (aria-disabled); say why in a text linked with aria-describedby
+ */
+export function Button({ variant = 'primary', icon: Icon, loading = false, loadingLabel, disabled = false, type = 'button', className = '', onClick, children, ...rest }) {
+  const blocked = disabled || loading
+  const look = disabled ? DISABLED : `${VARIANTS[variant]} ${loading ? 'cursor-progress' : `cursor-pointer ${INTERACTIVE[variant]}`}`
+  return (
+    <button
+      type={type}
+      aria-disabled={blocked || undefined}
+      aria-busy={loading || undefined}
+      // aria-disabled does not stop clicks by itself; preventDefault also stops a form submit
+      onClick={(e) => (blocked ? e.preventDefault() : onClick?.(e))}
+      className={`relative inline-flex h-12 min-w-[88px] items-center justify-center gap-2 rounded-md px-6 text-label-button outline-border-focus focused:outline-2 focused:outline-offset-2 ${look} ${className}`}
+      {...rest}
+    >
+      <span aria-hidden={loading || undefined} className={`inline-flex items-center gap-2 ${loading ? 'invisible' : ''}`}>
+        {Icon && <Icon size={20} aria-hidden="true" />}
+        {children}
+      </span>
+      {loading && (
+        <span className="absolute inset-0 flex items-center justify-center gap-2 whitespace-nowrap">
+          <LoaderCircle size={18} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />
+          {loadingLabel ?? children}
+        </span>
+      )}
+    </button>
+  )
+}

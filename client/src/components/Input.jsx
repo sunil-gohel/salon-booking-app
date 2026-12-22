@@ -1,0 +1,47 @@
+import { CircleAlert } from 'lucide-react'
+import { useId } from 'react'
+
+// Figma: Input. Default, Filled, Hover and Focus come from the browser; `error` and `disabled` are props.
+// The border is an outline drawn inside, so 1px → 2px (focus, error) moves nothing.
+const FIELD = 'flex h-12 items-center gap-2 rounded-md px-4 outline'
+const LOOK = {
+  normal: 'bg-bg-surface outline-1 -outline-offset-1 outline-border-strong hovered:outline-border-hover',
+  error: 'bg-bg-surface outline-2 -outline-offset-2 outline-status-error',
+  disabled: 'bg-bg-subtle outline-1 -outline-offset-1 outline-border-default',
+}
+const FOCUS = 'field-focused:outline-2 field-focused:-outline-offset-2 field-focused:outline-border-focus'
+
+/**
+ * All other props (type, value, onChange, autoComplete, inputMode, ref …) go to the <input>.
+ * @param {string} label  always visible; a placeholder is only an example
+ * @param {string} [error]  replaces the helper text; say how to fix it
+ */
+export function Input({ label, helperText, error, icon: Icon, disabled = false, id, className = '', 'data-preview': preview, ...rest }) {
+  const autoId = useId()
+  const fieldId = id ?? autoId
+  const noteId = `${fieldId}-note`
+  const note = error || helperText
+  const muted = disabled ? 'text-text-disabled' : 'text-text-secondary'
+  return (
+    <div className={`flex w-full flex-col gap-2 ${className}`}>
+      <label htmlFor={fieldId} className={`text-body-strong ${disabled ? 'text-text-disabled' : 'text-text-primary'}`}>{label}</label>
+      <div data-preview={preview} className={`${FIELD} ${LOOK[disabled ? 'disabled' : error ? 'error' : 'normal']} ${FOCUS}`}>
+        {Icon && <Icon size={20} aria-hidden="true" className={`shrink-0 ${muted}`} />}
+        <input
+          id={fieldId}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={note ? noteId : undefined}
+          className="h-full w-full min-w-0 bg-transparent text-body-large text-text-primary outline-none placeholder:text-text-secondary placeholder:opacity-100 disabled:text-text-disabled"
+          {...rest}
+        />
+      </div>
+      {note && (
+        <p id={noteId} className={`flex items-center gap-1 text-caption ${error ? 'text-status-error' : muted}`}>
+          {error && <CircleAlert size={16} aria-hidden="true" className="shrink-0" />}
+          {note}
+        </p>
+      )}
+    </div>
+  )
+}

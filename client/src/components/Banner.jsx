@@ -1,0 +1,28 @@
+import { CircleAlert, CircleCheck, CircleX, Info } from 'lucide-react'
+
+// Figma: Banner. A message that stays on the page; for short-lived ones use a Toast.
+const VARIANTS = {
+  info: [Info, 'bg-status-info-subtle border-status-info', 'text-status-info'],
+  success: [CircleCheck, 'bg-status-success-subtle border-status-success', 'text-status-success'],
+  warning: [CircleAlert, 'bg-status-warning-subtle border-status-warning', 'text-status-warning'],
+  error: [CircleX, 'bg-status-error-subtle border-status-error', 'text-status-error'],
+}
+
+/**
+ * @param {'info'|'success'|'warning'|'error'} [variant]
+ * @param {string} title  what happened
+ * @param {string} [message]  what it means and what to do next
+ * @param {React.Ref} [titleRef]  form errors: move the focus here with titleRef.current.focus()
+ */
+export function Banner({ variant = 'info', title, message, titleRef }) {
+  const [Icon, box, tone] = VARIANTS[variant]
+  return (
+    <div role={variant === 'error' ? 'alert' : 'status'} className={`flex items-start gap-3 rounded-md border px-4 py-3 ${box}`}>
+      <Icon size={20} aria-hidden="true" className={`shrink-0 ${tone}`} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={`rounded-sm text-body-strong outline-border-focus focus:outline-2 focus:outline-offset-2 ${tone}`}>{title}</p>
+        {message && <p className="text-caption text-text-primary">{message}</p>}
+      </div>
+    </div>
+  )
+}
