@@ -86,6 +86,8 @@ _Last updated: 2026-12-22_
 
 - Step 8c ✅ (2026-12-23) Figma sync C8–C10 + Overlays: payment states with the hold timer, C9 with `.ics`, C10 (coming, cancel, past cutoff), one Sheet pattern (handle, tap on the scrim closes), demo checkout and account menu as drawn. Notes: `docs/figma-notes-c8-c10.md`. Next: "Forgot password" or the rest of O4 (move, cancel).
 
+- Step 8d ✅ (2026-12-23) Figma sync O5: FilterChip (was ServiceChip), states loading, just booked (409) and nobody free, "Free now" in `text/primary` on the selected card. Notes: `docs/figma-notes-o5.md`. Next: "Forgot password" or the rest of O4 (move, cancel).
+
 ## Backlog
 - [ ] **"Forgot password": needed before the deploy.** Email with a reset link (Resend): an endpoint, a one-time token that expires, a page for the new password, the link on O1. Until then an owner who forgets the password cannot get back in.
 
@@ -105,7 +107,8 @@ _Last updated: 2026-12-22_
 - [x] C8–C10 are in Figma and built. Not designed yet: the two small sheets (cancel, change payment option) and a few states, listed in `docs/figma-notes-c8-c10.md`. Button labels are on the left in those frames, centered everywhere else: fix in Figma.
 - [x] Scrim behind bottom sheets: `overlay/scrim` = `text/primary` at 50 % (decided 2026-12-23) → `backdrop:bg-overlay-scrim` in `Sheet.jsx`, used by every sheet. In Figma as a variable since 2026-12-23, same value.
 - O1, O4 and O5 have wireframes only; O3 has open questions (page links on a phone, tablet): `docs/figma-notes-o1-o3.md`.
-- Chip with a checkbox (O5 services) is not in the library. Code: `ServiceChip` with the looks of TimeSlotChip. The account menu sheet is in Figma now (05 UI, Overlays).
+- [x] `FilterChip` (`118:2998`) and the O5 screens are in Figma and built; the account menu sheet too (05 UI, Overlays).
+- FilterChip: Hover, Focus and Pressed are not drawn. Code: grey (`bg/subtle`) when not selected, `brand/primary-muted` when selected, the usual focus ring. Its border when not selected is `border/default` (contrast 1.3 on white; OptionCard and TimeSlotChip use `border/strong`): please check.
 - `status/success` on `brand/primary-muted` has a contrast of 4.2: not used for text there.
 - Desktop layout of C2–C5 is not designed. Decided 2026-12-22: customer pages (C2–C10) are one centered column, max 560 (`max-w-customer`); owner pages use the full width; the footer is part of the page from 1440.
 - [x] Skeleton blocks are `border/default` (decided 2026-12-22; `bg/subtle` was too faint on `bg/canvas`).

@@ -1,23 +1,33 @@
 # Figma notes — O5 · Add walk-in
 
-Read once on 2026-12-23 in the browser. Page 04 Wireframes, "Owner · Setup & manage (360)", node `12:666`, notes `12:806`. Wireframe only: no UI screen, no states, no 1440 version.
+Read on 2026-12-23. Page 05 UI, section "UI · Owner · O5 Add walk-in (360)" `118:3007`; component `FilterChip` `118:2998` on 03.1 Components. The older wireframe is `12:666`. No 1440 version: the same sheet, centered, max 560.
 
-Bottom sheet, top to bottom: title "Add walk-in" and X; "Who's free now?" with radio cards (Ravi "Free now", chosen; Neha "Free now"; Shreya "Free at 12:15 pm"; "Free now" in green); "Service" with chips (Haircut, Beard trim chosen, Head massage, "Hair spa · Not shown online"); "Customer phone (optional)", "98xxx xxxxx", "Add it to send a receipt and remember them next time"; button "Add walk-in · start now".
+## The sheet (padding 16, everything 16 apart)
+Handle · "Add walk-in" · "Service" with FilterChips (8 apart) · "45 min · ₹500" (Caption) · "Who's free now?" with OptionCards · "Customer phone (optional)" with the phone icon, "98765 43210", "Add it to remember them next time" · button.
 
-Designer's notes: 1. Two taps, stylist and service; name and phone are optional, so the queue never waits. 2. "Who's free now" uses the same slot engine as online booking, so no double booking. 3. Walk-ins count in the Today stats and in the daily summary.
+| Frame | What is different | Button |
+|---|---|---|
+| Add walk-in `118:3009` | Ravi chosen, "Free now"; Shreya "Free at 12:15 pm"; Neha disabled, "Doesn't do Haircut" | "Add walk-in · start now" |
+| Checking who is free `118:3091` | 3 blocks of 66 in `border/default`, "Checking who is free…" under them | "Add walk-in", disabled |
+| Just booked (409) `118:3161` | Warning under the title: "Ravi just got booked" / "Pick another time or stylist."; nobody chosen | "Pick a stylist", disabled |
+| Nobody free now `118:3250` | Nobody chosen; "Nobody is free right now. Pick a later time, or tell the customer the wait." under the cards | "Pick a stylist", disabled |
 
-In code (`WalkInSheet.jsx`), different on purpose:
-- **Service first, then the stylist** (decided 2026-12-23): who is free depends on how long the services take. Several services can be chosen.
-- One more line under the chips: total time and price ("45 min · ₹500").
-- A stylist who cannot do all of it is listed, disabled, with the reason: "Doesn't do Hair colour". Nothing fits any more: "No time left today".
-- The first free stylist is chosen. If nobody is free now, nobody is chosen: a later start is the owner's decision.
-- While the sheet is open the list is read again after every change on Today and at every new quarter of an hour. The choice never moves to another stylist by itself.
-- **409**: "Shreya just got booked — pick another time or stylist" above the fresh list, the focus goes there, nothing is chosen until the owner taps.
-- The button stays in reach at the bottom of the sheet; while something is missing it says what.
-- "Free now" is not green on the chosen card: green on `brand/primary-muted` has a contrast of 4.2 (4.5 needed).
-- "New booking" (wide screens) opens the same sheet.
-- Own walk-in: only the toast "Walk-in added for Shreya", never also "New booking". The focus goes back to the button that opened the sheet.
+**FilterChip**: 46 high, radius full, Body/Default. Not selected: `bg/surface`, `border/default`. Selected: check mark, `brand/primary-subtle`, `brand/primary` border, `text/brand`. Tag: Caption, `text/secondary`.
 
-**Missing in Figma:** a chip component with a checkbox (code: `ServiceChip`, looks of `TimeSlotChip`); the states loading, nobody free, disabled stylist, 409.
+Designer's notes: 1. Services first, several possible; hidden ones have the tag "Not shown online", because the counter can still sell them. 2. The total under the chips updates live. 3. The first free stylist is chosen only when someone is free now; if nobody is, or after a 409, nobody is chosen. 4. "Free now" on the selected card is `text/primary` (green fails with 4.2). 5. The button says what will happen; "Pick a stylist" when nothing is selected. 6. The phone number is optional, and the helper text promises only what we do. FilterChip: role checkbox, `aria-checked`, Space toggles; not color alone; the tag is part of the name.
 
-**Not true yet:** the helper text promises a receipt, but nothing sends one: there is no email address, and WhatsApp needs a tap on a free `wa.me` link. "Remember them" works: visits are counted by phone number.
+## In code (`WalkInSheet.jsx`, `FilterChip.jsx`)
+- FilterChip is a `<button role="checkbox">`: Tab and Space come from the browser. Name: "Hair spa, Not shown online".
+- **Our suggestion lives only as long as it is true.** If the suggested stylist gets booked while the sheet is open, nobody is chosen any more. A stylist the owner tapped stays, with the new time on the button. The choice never moves to another stylist by itself.
+- The list is read again after every change on Today and at every new quarter of an hour.
+- After a 409 the focus goes to the banner, and the list is read again.
+- When the sheet opens, the focus is on its title. In the phone field it would open the keyboard over half of the sheet.
+- No visible X, as in Figma: Esc or a tap on the scrim closes. A Close button shows when it has the keyboard focus, as in the account menu.
+- "New booking" (wide screens) opens the same sheet. An own walk-in shows only the toast "Walk-in added for Shreya", and the focus goes back to the button that opened the sheet.
+
+## Different from Figma, or not in it: please check
+- The button stays at the bottom of the screen with a line above it, however many stylists there are.
+- "Free now" on a card that is not selected is green, as in the wireframe; the new frames do not show that case.
+- "Pick a service" on the button before a service is chosen, "Choose a service first." under "Who's free now?".
+- Nobody can take the visit today ("No time left today"), or nobody does all of the services: "Add walk-in", disabled.
+- Also not drawn: services loading, no services yet, errors with Retry.
