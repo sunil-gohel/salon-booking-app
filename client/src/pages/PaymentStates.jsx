@@ -1,10 +1,9 @@
 // C8 · Payment: waiting, failed, cancelled, hold ended, paid after the hold ended. Notes: docs/figma-notes-c8-c10.md
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Banner } from '../components/Banner.jsx'
 import { Button, ButtonLink } from '../components/Button.jsx'
 import { RadioGroup } from '../components/RadioGroup.jsx'
-import { Sheet } from '../components/Sheet.jsx'
 import { TimeSlotChip } from '../components/TimeSlotChip.jsx'
 import { useCheckout } from '../components/useCheckout.jsx'
 import { api } from '../lib/api.js'
@@ -109,14 +108,12 @@ function NotPaid({ data, state, timer, act, outcome, onOutcome }) {
   const { booking, salon, can } = data
   const { busy, failure, run } = useAction()
   const [openCheckout, checkoutSheet] = useCheckout()
-  const [choosing, setChoosing] = useState(false)
   const failed = outcome === 'failed'
   // After a reload checkout.js is not here any more: it is loaded only by a tap that books.
   const canPay = Boolean(state?.razorpay) && (state.razorpay.demo || checkoutReady())
-  const pay = (name) => run(name, async () => {
+  const pay = run('pay', async () => {
     onOutcome(await openCheckout({ razorpay: state.razorpay, salonName: salon.name, mode: booking.payment.mode, customer: state.customer, seconds: timer.left }))
   })
-  const atSalon = run('salon', () => act('pay-at-salon'))
   return (
     <Frame salon={salon} title="Payment" step={4} news={WHY[outcome] ?? WHY.unknown}>
       {!timer.over && <Banner title={<>{failed ? 'Your slot is still held ' : 'Slot held for you '}<HoldLeft data={data} timer={timer} /></>} />}
@@ -124,36 +121,14 @@ function NotPaid({ data, state, timer, act, outcome, onOutcome }) {
       <Visit data={data} split={splitOf(data, state)} />
       {!timer.over && (
         <Actions>
-          {canPay && <Button loading={busy === 'pay'} loadingLabel="Opening payment…" onClick={pay('pay')}>{failed ? `Try again · ${formatPaise(state.razorpay.amountPaise)}` : 'Continue payment'}</Button>}
-          {/* The same window: the methods are chosen inside it. */}
-          {canPay && failed && <Button variant="secondary" loading={busy === 'other'} loadingLabel="Opening payment…" onClick={pay('other')}>Use another method</Button>}
-          {can.payAtSalon && (canPay && outcome === 'cancelled'
-            ? <Button variant="ghost" loading={busy === 'salon'} loadingLabel="Booking…" onClick={() => setChoosing(true)}>Change payment option</Button>
-            : <Button variant={canPay ? 'ghost' : 'primary'} loading={busy === 'salon'} loadingLabel="Booking…" onClick={atSalon}>Pay at salon instead</Button>)}
+          {canPay && <Button loading={busy === 'pay'} loadingLabel="Opening payment…" onClick={pay}>{failed ? `Try again · ${formatPaise(state.razorpay.amountPaise)}` : 'Continue payment'}</Button>}
+          {can.payAtSalon && <Button variant={canPay ? 'ghost' : 'primary'} loading={busy === 'salon'} loadingLabel="Booking…" onClick={run('salon', () => act('pay-at-salon'))}>Pay at salon instead</Button>}
           {!canPay && !can.payAtSalon && <CallSalon salon={salon} />}
         </Actions>
       )}
-      {choosing && <OtherOption totalPaise={booking.totalPaise} onClose={() => setChoosing(false)} onSalon={atSalon} />}
       {checkoutSheet}
       <Spoken timer={timer} />
     </Frame>
-  )
-}
-
-function OtherOption({ totalPaise, onClose, onSalon }) {
-  const id = useId()
-  const dialog = useRef(null)
-  return (
-    <Sheet ref={dialog} labelledBy={id} onClose={onClose}>
-      <div className="flex flex-col gap-4">
-        <h2 id={id} className="text-heading-h2">Change payment option</h2>
-        <p>{`Book now and pay ${formatPaise(totalPaise)} at the salon after your visit.`}</p>
-        <Actions>
-          <Button onClick={() => { dialog.current.close(); onSalon() }}>Pay at salon</Button>
-          <Button variant="ghost" onClick={() => dialog.current.close()}>Keep paying online</Button>
-        </Actions>
-      </div>
-    </Sheet>
   )
 }
 

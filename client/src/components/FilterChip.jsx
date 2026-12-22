@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 // Figma: FilterChip. One of several choices that can be on together. Hover, Focus and Pressed are not drawn yet:
 // an unselected chip turns grey, not plum, so that it never looks selected under the mouse.
 const LOOK = {
-  no: 'border-border-default bg-bg-surface text-text-primary hovered:border-border-hover hovered:bg-bg-subtle pressed:bg-bg-subtle',
+  no: 'border-border-strong bg-bg-surface text-text-primary hovered:border-border-hover hovered:bg-bg-subtle pressed:bg-bg-subtle',
   yes: 'border-brand-primary bg-brand-primary-subtle text-text-brand hovered:bg-brand-primary-muted pressed:bg-brand-primary-muted',
 }
 

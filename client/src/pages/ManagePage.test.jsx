@@ -245,7 +245,7 @@ describe('C8 not paid, the hold runs', () => {
     expect(red.getAttribute('role')).toBe('status')
     expect(red.textContent).toContain('No money was taken. If your bank shows a debit, it is refunded automatically in 5–7 days.')
     expect(banner('Your slot is still held').textContent).toContain('· 09:42 left')
-    expect(buttons()).toEqual(['Back to salon', 'Try again · ₹200', 'Use another method', 'Pay at salon instead'])
+    expect(buttons()).toEqual(['Back to salon', 'Try again · ₹200', 'Pay at salon instead'])
     expect(document.activeElement).toBe(document.body)
 
     await act(() => r.navigate('/m/tok.2', { state: { outcome: 'cancelled', razorpay: DEMO } }))
@@ -254,7 +254,7 @@ describe('C8 not paid, the hold runs', () => {
     expect(amber.className).toContain('border-status-warning')
     expect(amber.textContent).toContain('Nothing was charged.')
     expect(banner('Slot held for you').textContent).toContain('· 09:42 left')
-    expect(buttons()).toEqual(['Back to salon', 'Continue payment', 'Change payment option'])
+    expect(buttons()).toEqual(['Back to salon', 'Continue payment', 'Pay at salon instead'])
   })
 
   it("the timer runs on the server's clock, and is said only at 5 minutes and at 1 minute", async () => {
@@ -285,8 +285,8 @@ describe('C8 not paid, the hold runs', () => {
     expect(document.querySelector('[aria-live=polite]').textContent).toBe('')
   })
 
-  it('failed → pay at salon instead', async () => {
-    const { f } = await open(until(held(), ok(manageData())), { outcome: 'failed', razorpay: DEMO })
+  it.each(['failed', 'cancelled'])('%s → pay at salon instead, booked with one tap', async (outcome) => {
+    const { f } = await open(until(held(), ok(manageData())), { outcome, razorpay: DEMO })
     const salon = button('Pay at salon instead')
     fireEvent.click(salon)
     fireEvent.click(salon)
@@ -295,28 +295,16 @@ describe('C8 not paid, the hold runs', () => {
     expect(posts(f).map(([u]) => u)).toEqual(['/api/manage/tok.1/pay-at-salon'])
   })
 
-  it('closed → change payment option → pay at salon', async () => {
-    const { f } = await open(until(held(), ok(manageData())), { outcome: 'cancelled', razorpay: DEMO })
-    await tap('Change payment option')
-    expect(screen.getByRole('dialog', { name: 'Change payment option' }).textContent).toContain('pay ₹2,000 at the salon')
-    await tap('Keep paying online')
-    expect(posts(f)).toEqual([])
-    await tap('Change payment option')
-    await tap('Pay at salon')
-    await pass(100)
-    expect(h1()).toBe("You're booked!")
+  it.each([['failed', 'Try again · ₹200'], ['cancelled', 'Continue payment']])('%s, a salon that does not take pay at salon: not offered', async (outcome, pay) => {
+    await open(held({ can: { payAtSalon: false } }), { outcome, razorpay: DEMO })
+    expect(buttons()).toEqual(['Back to salon', pay])
   })
 
-  it('a salon that does not take pay at salon: not offered', async () => {
-    await open(held({ can: { payAtSalon: false } }), { outcome: 'failed', razorpay: DEMO })
-    expect(buttons()).toEqual(['Back to salon', 'Try again · ₹200', 'Use another method'])
-  })
-
-  it.each(['Try again · ₹200', 'Use another method'])('%s: the same order, no new booking; paid → waits', async (name) => {
+  it('Try again: the same order, no new booking; paid → waits', async () => {
     const popup = { open: vi.fn(), on: vi.fn() }
     vi.stubGlobal('Razorpay', vi.fn(function (o) { popup.options = o; return popup }))
     const { f } = await open(held(), { outcome: 'failed', razorpay: RAZORPAY })
-    await tap(name)
+    await tap('Try again · ₹200')
     expect(popup.options.order_id).toBe('order_1')
     await tap('Pay at salon instead') // not both at once
     await act(async () => popup.options.handler({}))

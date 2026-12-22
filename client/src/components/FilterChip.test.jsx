@@ -8,6 +8,7 @@ it('is a checkbox: role, aria-checked, and it can be reached with Tab', () => {
   const chip = () => screen.getByRole('checkbox', { name: 'Haircut' })
   expect(chip().getAttribute('role')).toBe('checkbox')
   expect(chip().getAttribute('aria-checked')).toBe('false')
+  expect(chip().className).toContain('border-border-strong') // 4.7 on white; WCAG asks for 3
   // A real <button>: Space and Tab come from the browser, and it never submits a form.
   expect([chip().tagName, chip().type, chip().tabIndex]).toEqual(['BUTTON', 'button', 0])
   fireEvent.click(chip())
