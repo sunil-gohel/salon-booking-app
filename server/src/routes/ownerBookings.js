@@ -11,7 +11,7 @@ import {
   SlotTakenError, claimBlocks, confirmedBlockExpiry, createBooking, releaseBlocksFrom,
 } from '../services/bookings.js'
 import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
-import { refundPaidBooking } from '../services/payments.js'
+import { refundPaidBooking, retryRefundOf } from '../services/payments.js'
 import { DAY_STATUSES, cardView } from '../services/bookingViews.js'
 import { emailCancelled } from '../services/bookingEmails.js'
 import { bookingCreated, bookingUpdated } from '../services/events.js'
@@ -308,6 +308,15 @@ export function registerBookingRoutes(router) {
     const refund = await refundPaidBooking(req.app.locals.razorpay, updated)
     emailCancelled(updated, refund)
     res.json({ booking: await detailView(updated, salon), ...(refund && { refund }) })
+  })
+
+  // 30c. Try a refund again that Razorpay refused (O3 "needs attention"). Not ownBooking(): a late
+  // payment belongs to an expired booking, which the owner's lists hide but O3 counts.
+  router.post('/bookings/:id/retry-refund', async (req, res) => {
+    const booking = await ownDoc(Booking, req, 'Booking')
+    const refund = await retryRefundOf(req.app.locals.razorpay, booking._id)
+    if (!refund) throw new ApiError(409, 'INVALID_STATUS', 'This booking has no refund to try again')
+    res.json({ refund })
   })
 
   // 31a. O5 "Who's free now?" (docs/07 §7): free at the next 15-minute mark, else the next free time today

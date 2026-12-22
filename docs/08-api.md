@@ -135,6 +135,7 @@ Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
 | 28 | `GET /api/owner/bookings/:id` | O4 drawer | One booking + visit count for this phone + allowed actions |
 | 29 | `PATCH /api/owner/bookings/:id/status` | O4, O3 | Check in / start / complete / no-show |
 | 30 | `POST /api/owner/bookings/:id/move` · `POST /api/owner/bookings/:id/cancel` | O3 drag, O4 | Move to another stylist/time · salon cancel (full refund) |
+| 30c | `POST /api/owner/bookings/:id/retry-refund` | O3, O4 | Try a refund again that Razorpay refused |
 | 31 | `GET /api/owner/free-now` · `POST /api/owner/walk-ins` | O5 | Who's free now (docs/07 §7) · add walk-in |
 
 ### 2.7 Scheduled jobs (`X-Jobs-Secret`)
@@ -293,6 +294,11 @@ Actions (all 404 for a bad, old or forged link):
 - Rebook **or** refund, never both: the choice (`payments.lateChoice`) is claimed atomically. A rebook that fails on a taken time releases it.
 
 **Refunds** (customer cancel, salon cancel, late payment): `startRefund()` first claims `refundStatus: "pending"` atomically, then calls Razorpay. If Razorpay refuses, the booking change stands and `refundStatus` becomes `failed` and the `retry-refunds` job tries again (§2.7). `refund.processed` webhook → `processed`.
+
+**Retry by the owner** (`POST /owner/bookings/:id/retry-refund`) → `{ "refund": { "status": "pending", "amountPaise": 10000 } }`:
+- Claims only `failed` or `needs_attention`, through the same `startRefund()`. It never starts a refund that was not asked for before → 409 `INVALID_STATUS`.
+- Atomic and idempotent: a double tap, or a tap while the `retry-refunds` job runs, makes one Razorpay call; every answer is the refund's current status (`pending`, `processed`, or `needs_attention` / `failed` if Razorpay refused again).
+- Another salon's booking → 404. An expired booking works too: a late payment belongs to one.
 
 ### 3.7 `GET /api/owner/today?date=2026-12-14`
 `date` is optional (default: salon-local today).

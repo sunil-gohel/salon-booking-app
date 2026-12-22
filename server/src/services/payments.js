@@ -152,12 +152,15 @@ const RETRY_BATCH = 20 // a slow Razorpay must not keep the cron call open for m
  * retry-refunds job, or "needs_attention" after MAX_REFUND_TRIES.
  * `retryBefore` (job only): claim only a failed refund whose last try is older than this;
  * returns null if there was nothing to claim.
+ * `retry` (the owner's button): claim only a refund Razorpay refused, also one the job gave up on.
  * @returns {{ pending: true, amountPaise: number }} what the customer is told
  */
-export async function startRefund(razorpay, payment, amountPaise = payment.amountPaise, { retryBefore, now = new Date() } = {}) {
-  const claimable = retryBefore
-    ? { refundStatus: 'failed', refundTriedAt: { $not: { $gt: retryBefore } } } // $not: also "never tried"
-    : { refundStatus: { $nin: ['pending', 'processed', 'needs_attention'] } }
+export async function startRefund(razorpay, payment, amountPaise = payment.amountPaise, { retryBefore, retry = false, now = new Date() } = {}) {
+  const claimable = retry
+    ? { refundStatus: { $in: ['failed', 'needs_attention'] } }
+    : retryBefore
+      ? { refundStatus: 'failed', refundTriedAt: { $not: { $gt: retryBefore } } } // $not: also "never tried"
+      : { refundStatus: { $nin: ['pending', 'processed', 'needs_attention'] } }
   const claimed = await Payment.findOneAndUpdate(
     { _id: payment._id, status: 'captured', ...claimable },
     { $set: { refundStatus: 'pending', refundTriedAt: now }, $inc: { refundAttempts: 1 } },
@@ -184,6 +187,16 @@ export async function retryRefunds(razorpay, now = new Date()) {
   let retried = 0
   for (const p of due) if (await startRefund(razorpay, p, p.amountPaise, { retryBefore, now })) retried += 1
   return retried
+}
+
+// The owner's "Retry refund": what the refund looks like afterwards, or null if none was refused before.
+// A tap that comes second (or while the job runs) claims nothing and just reads the result.
+export async function retryRefundOf(razorpay, bookingId) {
+  const payment = await Payment.findOne({ bookingId, refundStatus: { $exists: true } }).lean()
+  if (!payment) return null
+  await startRefund(razorpay, payment, payment.amountPaise, { retry: true })
+  const { refundStatus: status, amountPaise } = await Payment.findById(payment._id).lean()
+  return { status, amountPaise }
 }
 
 // Cancel (customer or salon): give back what was paid online.

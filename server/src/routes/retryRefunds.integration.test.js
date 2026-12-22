@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { Payment } from '../models/index.js'
+import { Booking, Payment } from '../models/index.js'
 import { retryRefunds, startRefund } from '../services/payments.js'
 import { fakeRazorpay, signedWebhook } from '../test/fakeRazorpay.js'
 import { at, call, ownerHeaders, useTestApp } from '../test/harness.js'
@@ -123,5 +123,78 @@ describe('POST /jobs/retry-refunds', () => {
     expect((await payment()).refundStatus).toBe('failed') // waiting for the job
     expect((await job()).body).toEqual({ retried: 1 })
     expect(razorpay.calls.refund).toEqual([{ paymentId: 'pay_1', amountPaise: 10000 }])
+  })
+})
+
+// The owner's button for refunds the job gave up on (O3 "needs attention", O4).
+describe('POST /api/owner/bookings/:id/retry-refund', () => {
+  const retry = (id, salon = t.demo.salon) => call(`${t.base}/owner/bookings/${id}/retry-refund`, { method: 'POST', body: {}, headers: ownerHeaders(salon) })
+  const idOf = async () => String((await payment()).bookingId)
+  const giveUp = () => Payment.updateOne({}, { $set: { refundStatus: 'needs_attention', refundAttempts: 5 } })
+
+  it.each(['failed', 'needs_attention'])('%s: one full refund, and O3 stops counting it', async (refundStatus) => {
+    await failedRefund()
+    if (refundStatus === 'needs_attention') await giveUp()
+    const r = await retry(await idOf())
+    expect([r.status, r.body]).toEqual([200, { refund: { status: 'pending', amountPaise: 10000 } }])
+    expect(razorpay.calls.refund).toHaveLength(2)
+    expect(razorpay.calls.refund.at(-1)).toEqual({ paymentId: 'pay_1', amountPaise: 10000 })
+    expect(await payment()).toMatchObject({ refundStatus: 'pending', refundId: expect.stringMatching(/^rfnd_/) })
+    expect(await attention(t.demo.salon)).toBe(0)
+  })
+
+  it('taps at the same moment and later taps: the same answer, one Razorpay call', async () => {
+    await failedRefund()
+    await giveUp()
+    const id = await idOf()
+    const taps = await Promise.all([retry(id), retry(id), retry(id)])
+    expect(taps.map((r) => r.status)).toEqual([200, 200, 200])
+    expect((await retry(id)).body.refund.status).toBe('pending')
+    expect(razorpay.calls.refund).toHaveLength(2) // the refused one + one retry
+    await webhook('refund.processed', { refund: { entity: { id: 'rfnd_2', payment_id: 'pay_1', amount: 10000 } } })
+    expect((await retry(id)).body.refund.status).toBe('processed')
+    expect(razorpay.calls.refund).toHaveLength(2)
+  })
+
+  it('a tap while the job runs: one Razorpay call', async () => {
+    await failedRefund()
+    minutes(30)
+    await Promise.all([job(), retry(await idOf())])
+    expect(razorpay.calls.refund).toHaveLength(2)
+  })
+
+  it('Razorpay refuses again: the owner is told, and may tap again', async () => {
+    await failedRefund()
+    await giveUp()
+    razorpay.failNext('refund')
+    expect((await retry(await idOf())).body.refund.status).toBe('needs_attention')
+    expect(await attention(t.demo.salon)).toBe(1)
+    expect((await retry(await idOf())).body.refund.status).toBe('pending')
+  })
+
+  it('works for a late payment, whose expired booking is not in the owner list', async () => {
+    await failedRefund()
+    await Booking.updateOne({}, { $set: { status: 'expired' } })
+    expect((await retry(await idOf())).status).toBe(200)
+  })
+
+  it('409 when no refund was ever refused: this button never starts a refund by itself', async () => {
+    const paid = await bookOnline()
+    await captured(paid)
+    const r = await retry(paid.body.booking.id)
+    expect([r.status, r.body.error.code]).toEqual([409, 'INVALID_STATUS'])
+    expect(razorpay.calls.refund).toHaveLength(0)
+    expect((await payment()).refundStatus).toBeUndefined()
+  })
+
+  it('404 for another salon, an unknown id and a malformed id; 401 without a login', async () => {
+    await failedRefund()
+    const id = await idOf()
+    for (const [bad, salon] of [[id, t.other.salon], ['64b000000000000000000000', t.demo.salon], ['x', t.demo.salon]]) {
+      const r = await retry(bad, salon)
+      expect([r.status, r.body.error.code]).toEqual([404, 'NOT_FOUND'])
+    }
+    expect((await call(`${t.base}/owner/bookings/${id}/retry-refund`, { method: 'POST', body: {} })).status).toBe(401)
+    expect(razorpay.calls.refund).toHaveLength(1)
   })
 })

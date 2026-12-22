@@ -140,7 +140,7 @@ Why `serviceIds` lives on staff, not on services: the owner edits skills per per
 | amountPaise | Number | ₹200 advance or full |
 | status | `"created" \| "captured" \| "failed" \| "refunded"` | C8 states |
 | refundId | String | "Refund ID sent to your email" |
-| refundStatus | `"pending" \| "processed" \| "failed" \| "needs_attention"` | `failed` → the retry-refunds job; `needs_attention` after 5 tries → O3 |
+| refundStatus | `"pending" \| "processed" \| "failed" \| "needs_attention"` | `failed` → the retry-refunds job; `needs_attention` after 5 tries → O3, the owner can retry |
 | refundAttempts, refundTriedAt | Number, Date | Max 5 tries, at least 25 min apart |
 | lateAfterHold | Boolean | C8 · Paid after hold ended |
 | lateChoice | `"rebook" \| "refund"` | Claimed atomically, so never both |
