@@ -60,7 +60,7 @@ describe('O3 on a phone', () => {
 })
 
 describe('account menu on a phone', () => {
-  const names = (role) => within(screen.getByRole('dialog', { name: 'Account' })).getAllByRole(role).map((x) => x.textContent || x.getAttribute('aria-label'))
+  const names = (role) => within(screen.getByRole('dialog', { name: 'Glow Studio' })).getAllByRole(role).map((x) => x.textContent || x.getAttribute('aria-label'))
 
   it('opens a sheet with settings, link and both ways to log out; closing gives the focus back', async () => {
     await openToday()
@@ -68,7 +68,8 @@ describe('account menu on a phone', () => {
     await press('Account menu')
     expect(names('link')).toEqual(['Salon settings', 'Share booking link'])
     expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/owner/settings', '/owner/share'])
-    expect(names('button')).toEqual(['Close', 'Log out', 'Log out everywhere'])
+    expect(names('button')).toEqual(['Log out', 'Log out everywhere', 'Close'])
+    expect(screen.getByRole('dialog').textContent).toContain('“Log out everywhere” signs out every phone and laptop right away.')
     await press('Close')
     await pass(10)
     expect(screen.queryByRole('dialog')).toBeNull()

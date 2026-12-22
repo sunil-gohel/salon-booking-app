@@ -22,7 +22,7 @@ describe('routes', () => {
   it.each([
     ['/s/glow-studio', 'Glow Studio'],
     ['/s/glow-studio/book', 'Choose services'],
-    ['/m/some.token', 'Booking confirmed'],
+    ['/m/some.token', 'Your booking'],
     ['/owner/login', 'Welcome back'],
     ['/owner/signup', 'Get your salon online'],
     ...Object.entries(SOON).map(([path, [title]]) => [`/owner/${path}`, title]),

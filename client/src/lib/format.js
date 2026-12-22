@@ -74,8 +74,11 @@ export function formatMonths(first, last) {
 }
 
 // The salon's date and minutes since midnight, right now.
-export function nowIn(timeZone) {
-  const p = parts(Date.now(), timeZone, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+export const nowIn = (timeZone) => clockIn(Date.now(), timeZone)
+
+/** The same for any moment: { date: "2026-12-14", minutes: 630 } */
+export function clockIn(moment, timeZone) {
+  const p = parts(moment, timeZone, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) }
 }
 

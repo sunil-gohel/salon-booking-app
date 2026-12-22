@@ -90,14 +90,14 @@ export function manageData({ status = 'booked', minutes = 9.7, can = {}, payment
   const now = Date.now()
   return {
     booking: {
-      id: 'x1', status, staffName: 'Shreya', customer: { name: 'Priya Shah' },
+      id: 'x1', status, staffId: 'shreya', staffName: 'Shreya', serviceIds: [HAIRCUT, COLOUR], customer: { name: 'Priya Shah' },
       items: [{ name: 'Haircut', durationMin: 45, pricePaise: 50000 }, { name: 'Hair colour', durationMin: 60, pricePaise: 150000 }],
       start: '2026-12-14T05:00:00.000Z', end: '2026-12-14T06:45:00.000Z', totalPaise: 200000,
       payment: { mode: 'at_salon', paidPaise: 0, dueAtSalonPaise: 200000, ...payment },
       ...(status === 'held' && { holdExpiresAt: new Date(now + minutes * 60_000).toISOString() }),
     },
-    salon: { name: 'Glow Studio', slug: 'glow-studio', phone: '+919800000000', timezone: 'Asia/Kolkata', cancellationHours: 2 },
-    can: { payAtSalon: status === 'held', confirm: false, cancel: status === 'booked', rebook: false, refund: false, ...can },
-    cancelCutoff: '2026-12-14T03:00:00.000Z', now: new Date(now).toISOString(), ...over,
+    salon: { name: 'Glow Studio', slug: 'glow-studio', phone: '+919800000000', address: { line: '12 CG Road', area: 'Navrangpura', city: 'Ahmedabad' }, timezone: 'Asia/Kolkata', cancellationHours: 2 },
+    can: { payAtSalon: status === 'held', confirm: status === 'booked', cancel: status === 'booked', rebook: false, refund: false, ...can },
+    cancelCutoff: '2026-12-14T03:00:00.000Z', confirmedByCustomer: false, now: new Date(now).toISOString(), ...over,
   }
 }

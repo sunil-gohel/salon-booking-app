@@ -18,6 +18,7 @@ export function useCheckout() {
       orderId={demo.order.razorpay.orderId}
       amountPaise={demo.order.razorpay.amountPaise}
       salonName={demo.order.salonName}
+      mode={demo.order.mode}
       seconds={demo.order.seconds}
       onDone={(outcome) => { setDemo(null); demo.resolve(outcome) }}
     />

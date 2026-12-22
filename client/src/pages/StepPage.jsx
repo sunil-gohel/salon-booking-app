@@ -1,4 +1,4 @@
-// The frame of every booking step (C3–C7): header with back button and Stepper, content, footer.
+// The frame of the booking steps (C3–C7) and of the booking link (C8–C10): header with back button and Stepper, content, footer.
 import { ChevronLeft } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router'
@@ -8,15 +8,21 @@ import { formatDuration, speakDuration, speakPaise } from '../lib/format.js'
 
 // The button that led here is gone, and the focus with it. On the heading, a screen reader says the new page.
 // Not on a page opened by its link ('default'): there the browser starts at the top.
-function useHeadingFocus() {
+function useHeadingFocus(wanted) {
   const heading = useRef(null)
-  const opened = useRef(useLocation().key === 'default')
-  useEffect(() => { if (!opened.current) heading.current.focus({ preventScroll: true }) }, [])
+  const byLink = useLocation().key === 'default'
+  const focus = useRef(wanted ?? !byLink)
+  useEffect(() => { if (focus.current) heading.current.focus({ preventScroll: true }) }, [])
   return heading
 }
 
-export function StepPage({ salon, title, subtitle = [salon.name, salon.address?.area].filter(Boolean).join(' · '), step, backLabel, onBack, footer, gap = 'gap-3', children }) {
-  const heading = useHeadingFocus()
+/**
+ * @param {number} [step]  1–4; without it no Stepper
+ * @param {boolean} [focusHeading]  decides instead of the rule above
+ * @param {string} [describedBy]  id of the message that is read right after the heading
+ */
+export function StepPage({ salon, title, subtitle = [salon.name, salon.address?.area].filter(Boolean).join(' · '), step, backLabel, onBack, footer, gap = 'gap-3', focusHeading, describedBy, children }) {
+  const heading = useHeadingFocus(focusHeading)
   return (
     <main className="flex min-h-dvh flex-col">
       <header className="border-b border-border-default bg-bg-surface">
@@ -24,11 +30,11 @@ export function StepPage({ salon, title, subtitle = [salon.name, salon.address?.
           <div className="flex items-center gap-2">
             <IconButton icon={ChevronLeft} label={backLabel} onClick={onBack} />
             <div className="min-w-0 flex-1">
-              <h1 ref={heading} tabIndex={-1} className="text-heading-h3 outline-none">{title}</h1>
+              <h1 ref={heading} tabIndex={-1} aria-describedby={describedBy} className="text-heading-h3 outline-none">{title}</h1>
               <p className="text-caption text-text-secondary">{subtitle}</p>
             </div>
           </div>
-          <Stepper current={step} />
+          {step && <Stepper current={step} />}
         </div>
       </header>
       <div className={`mx-auto flex w-full max-w-customer flex-1 flex-col ${gap} px-4 py-4 desktop:flex-none`}>{children}</div>

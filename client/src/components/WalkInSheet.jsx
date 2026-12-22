@@ -200,7 +200,7 @@ export function WalkInSheet({ version, onAdded, onClose, onLoggedOut }) {
         />
 
         {/* Always in reach, however many services and stylists there are */}
-        <div className="sticky -bottom-4 -mx-4 -mb-4 flex flex-col gap-2 border-t border-border-default bg-bg-surface p-4">
+        <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col gap-2 border-t border-border-default bg-bg-surface p-4">
           {missing && <p id={`${id}-missing`} className="text-caption text-text-secondary">{missing}</p>}
           <Button disabled={Boolean(missing)} aria-describedby={missing ? `${id}-missing` : undefined} loading={busy} loadingLabel="Adding the walk-in…" onClick={add}>
             {chosen ? `Add walk-in · ${chosen.free ? 'start now' : formatClock(chosen.nextTime)}` : 'Add walk-in'}

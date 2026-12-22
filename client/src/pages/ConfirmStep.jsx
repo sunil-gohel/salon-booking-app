@@ -11,11 +11,11 @@ import { RadioGroup } from '../components/RadioGroup.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
 import { SummaryCard } from '../components/SummaryCard.jsx'
 import { useCheckout } from '../components/useCheckout.jsx'
-import { api } from '../lib/api.js'
-import { endAttempt, openAttempt, startAttempt } from '../lib/attempt.js'
+import { endAttempt, openAttempt } from '../lib/attempt.js'
 import { useAvailability } from '../lib/availability.js'
+import { bookAndPay, visitKey } from '../lib/book.js'
 import { loadCheckout } from '../lib/checkout.js'
-import { mobileDigits, rememberCustomer, rememberedCustomer, rememberOwnTime } from '../lib/customer.js'
+import { mobileDigits, rememberCustomer, rememberedCustomer } from '../lib/customer.js'
 import { formatDate, formatDay, formatPaise, formatTime, formatTimeRange, speakPaise } from '../lib/format.js'
 import { StepPage, totalsOf } from './StepPage.jsx'
 import { Bone, CallButton } from './WithSalon.jsx'
@@ -69,7 +69,7 @@ function CancelRule({ start, salon, refund }) {
  * @param {string} date  @param {string} time  "2026-12-14", "10:30": the salon's clock
  * @param {{ services: object, stylist: object, time: object }} edit  links back to the steps
  * @param {() => void} onTaken  409: somebody else was faster
- * @param {(token: string, state?: object) => void} onBooked  goes to /m/:token
+ * @param {(token: string, state: object) => void} onBooked  goes to /m/:token
  */
 export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, onTaken, onBooked }) {
   const formId = useId()
@@ -77,7 +77,7 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
   // The start and the stylist of this time, and a last look whether it is still free.
   const day = useAvailability(salon.slug, `?serviceIds=${ids.join(',')}&staffId=${person?.id ?? 'any'}&date=${date}`)
   // An attempt without an answer keeps its own slot: the time may look taken because it did go through.
-  const visit = [salon.slug, ids, person?.id ?? 'any', date, time].join('|')
+  const visit = visitKey(salon.slug, ids, person?.id ?? 'any', date, time)
   const slot = day.data && (openAttempt(visit)?.slot ?? day.data.groups.flatMap((g) => g.slots).find((s) => s.time === time))
 
   const [values, setValues] = useState(() => ({ ...rememberedCustomer(), email: '' }))
@@ -119,26 +119,8 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
   async function book() {
     const customer = { name: values.name.trim(), phone: `+91${mobileDigits(values.phone)}`, ...(values.email.trim() && { email: values.email.trim() }) }
     rememberCustomer({ name: customer.name, phone: values.phone.trim() })
-    // First the popup's script: without it a booking would only block the time for 10 minutes.
-    if (online && !demo) await loadCheckout().catch(() => { throw Object.assign(new Error(), { code: 'PAYMENT_UNAVAILABLE' }) })
-    const { key } = startAttempt(visit, slot)
-    const { manageToken, razorpay, holdMinutes } = await api.post('/bookings', {
-      salonSlug: salon.slug,
-      serviceIds: ids,
-      staffId: slot.staffId, // the stylist this page names, also for "Any"
-      start: slot.start,
-      customer,
-      paymentMode: option.mode,
-    }, { headers: { 'Idempotency-Key': key } })
-    rememberOwnTime(salon.slug, date, time)
-    const done = (state) => { endAttempt(); onBooked(manageToken, state) }
-    if (!razorpay) return done()
-    // A lost online attempt, and now "Pay at salon": the time is held, C8 finishes it.
-    if (!online) return done({ razorpay })
-    // The hold exists now, so whatever happens to the popup, C8 is the right place.
-    // The attempt stays open meanwhile: after a reload the next tap opens the same order again.
-    const outcome = await openCheckout({ razorpay, salonName: salon.name, customer, seconds: Math.floor(holdMinutes * 60) }).catch(() => 'cancelled')
-    done({ outcome, razorpay })
+    const { token, state } = await bookAndPay({ salon, visit, serviceIds: ids, slot, date, customer, mode: option.mode, demo, openCheckout })
+    onBooked(token, state)
   }
 
   async function submit(e) {

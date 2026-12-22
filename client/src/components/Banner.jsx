@@ -11,13 +11,14 @@ const VARIANTS = {
 /**
  * @param {'info'|'success'|'warning'|'error'} [variant]
  * @param {string} title  what happened
- * @param {string} [message]  what it means and what to do next
+ * @param {React.ReactNode} [message]  what it means and what to do next
  * @param {React.Ref} [titleRef]  form errors: move the focus here with titleRef.current.focus()
+ * @param {'status'|'alert'} [role]  alert interrupts the screen reader; pass "status" for news that can wait
  */
-export function Banner({ variant = 'info', title, message, titleRef }) {
+export function Banner({ variant = 'info', title, message, titleRef, role = variant === 'error' ? 'alert' : 'status', id }) {
   const [Icon, box, tone] = VARIANTS[variant]
   return (
-    <div role={variant === 'error' ? 'alert' : 'status'} className={`flex items-start gap-3 rounded-md border px-4 py-3 ${box}`}>
+    <div id={id} role={role} className={`flex items-start gap-3 rounded-md border px-4 py-3 ${box}`}>
       <Icon aria-hidden="true" className={`size-icon-md shrink-0 ${tone}`} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={`rounded-sm text-body-strong outline-border-focus focus:outline-width-strong focus:outline-offset-2 ${tone}`}>{title}</p>

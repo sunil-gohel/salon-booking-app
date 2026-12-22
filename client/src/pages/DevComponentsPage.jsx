@@ -112,7 +112,7 @@ export function Component() {
 
       <Section title="TimeSlotChip">
         <div className="flex flex-wrap gap-4">
-          {Object.entries({ Available: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus' }, Pressed: { 'data-preview': 'pressed' }, Selected: { selected: true }, Taken: { taken: true }, 'Without stylist': { stylist: undefined } }).map(([name, props]) => (
+          {Object.entries({ Available: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus' }, Pressed: { 'data-preview': 'pressed' }, Selected: { selected: true }, Taken: { taken: true }, 'Without stylist': { stylist: undefined }, 'With am / pm': { stylist: undefined, period: true, selected: true } }).map(([name, props]) => (
             <Cell key={name} name={name}><TimeSlotChip name={`t${name}`} time="10:30" stylist="Shreya" onSelect={() => {}} {...props} /></Cell>
           ))}
         </div>

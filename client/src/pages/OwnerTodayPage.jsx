@@ -233,7 +233,7 @@ export function Component() {
             <h1 ref={heading} tabIndex={-1} className="rounded-sm text-heading-h1 outline-border-focus focused:outline-width-strong focused:outline-offset-2">{`Today · ${wide ? formatLongDate(day) : formatDate(day)}`}</h1>
             <p className="flex flex-wrap items-center gap-x-3 text-caption text-text-secondary"><span>{subtitle.join(' · ')}</span><LiveStatus live={live} failed={Boolean(error)} /></p>
           </div>
-          {!wide && <AccountMenu email={email} onOpen={onSheetOpen} onClose={onSheetClosed} />}
+          {!wide && <AccountMenu salonName={salon.name} email={email} onOpen={onSheetOpen} onClose={onSheetClosed} />}
         </div>
         {wide ? <div className="flex flex-wrap gap-3"><Button variant="secondary" icon={Calendar} onClick={openWalkIn}>New booking</Button>{addWalkIn}</div> : addWalkIn}
       </header>

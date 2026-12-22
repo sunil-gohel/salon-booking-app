@@ -54,7 +54,7 @@ describe('C7 the visit', () => {
   ])('Edit %s goes to that step with the choices', async (what, heading, search) => {
     const r = await open()
     fireEvent.click(screen.getByRole('link', { name: `Edit ${what}` }))
-    await screen.findByRole('heading', { name: heading })
+    await screen.findByText(heading)
     expect(r.state.location.search).toBe(search)
     await act(() => r.navigate(-1))
     expect(await screen.findByRole('heading', { name: 'Confirm & pay' })).toBeTruthy()
@@ -172,7 +172,7 @@ describe('C7 details', () => {
     fill()
     type('Email (optional)', 'priya@example.com')
     fireEvent.click(go())
-    await screen.findByRole('heading', { name: 'Booking confirmed' })
+    await screen.findByRole('heading', { name: "You're booked!" })
     expect(JSON.stringify({ ...localStorage })).not.toContain('example.com')
     await open()
     expect(field('Name').value).toBe('Priya Shah')
@@ -186,7 +186,7 @@ describe('C7 details', () => {
     pick(/^Pay at salon/)
     fill()
     fireEvent.click(go())
-    expect(await screen.findByRole('heading', { name: 'Booking confirmed' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeTruthy()
   })
 })
 
@@ -200,7 +200,7 @@ describe('C7 pay at salon', () => {
     fireEvent.click(go())
     fireEvent.submit(form) // Enter in a field
     expect(screen.getByRole('button', { name: 'Booking…' }).getAttribute('aria-busy')).toBe('true')
-    await screen.findByRole('heading', { name: 'Booking confirmed' })
+    await screen.findByRole('heading', { name: "You're booked!" })
     expect(posts(r.f)).toEqual([{
       salonSlug: 'glow-studio', serviceIds: [HAIRCUT, COLOUR], staffId: 'ravi', start: '2026-12-14T08:30:00.000Z',
       customer: { name: 'Priya Shah', phone: '+919825012345' }, paymentMode: 'at_salon',
@@ -239,7 +239,7 @@ describe('C7 pay at salon', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('No connection')
     expect(field('Name').value).toBe(' Priya Shah ')
     fireEvent.click(go())
-    await screen.findByRole('heading', { name: 'Booking confirmed' })
+    await screen.findByRole('heading', { name: "You're booked!" })
     expect(posts(f)).toHaveLength(2)
   })
 
@@ -261,7 +261,7 @@ describe('C7 pay at salon', () => {
     pick(/^Pay at salon/)
     fill()
     fireEvent.click(go())
-    await screen.findByRole('heading', { name: 'Booking confirmed' })
+    await screen.findByRole('heading', { name: "You're booked!" })
     await act(() => r.navigate(-1))
     await screen.findByRole('radio', { name: /^12:30 pm/ })
     expect(r.state.location.search).toContain('step=time') // C7 is not in the history any more
@@ -292,7 +292,7 @@ describe('C7 the answer gets lost', () => {
     pick(/^Pay at salon/)
     await loseAnswer()
     fireEvent.click(go())
-    await screen.findByRole('heading', { name: 'Booking confirmed' })
+    await screen.findByRole('heading', { name: "You're booked!" })
     expect(keys(f)[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(keys(f)[1]).toBe(keys(f)[0])
     expect(sessionStorage).toHaveLength(0)
@@ -307,7 +307,7 @@ describe('C7 the answer gets lost', () => {
     await waitFor(() => expect(popup.open).toHaveBeenCalled())
     expect([popup.options.order_id, popup.options.timeout]).toEqual(['order_1', 435])
     await act(async () => popup.options.modal.ondismiss())
-    await screen.findByRole('heading', { name: 'Payment cancelled' })
+    await screen.findByText('You closed the payment window')
     expect(r.state.location.pathname).toBe('/m/tok.1')
   })
 
@@ -322,7 +322,7 @@ describe('C7 the answer gets lost', () => {
     pick(/^Pay at salon/)
     expect(screen.getByText('Ravi')).toBeTruthy()
     fireEvent.click(go())
-    expect(await screen.findByRole('heading', { name: 'Booking confirmed' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeTruthy()
   })
 
   it('it was not booked, and somebody else was faster: C5 as always, and a new key next time', async () => {
@@ -365,7 +365,7 @@ describe('C7 the answer gets lost', () => {
     pick(/^Pay at salon/)
     await loseAnswer()
     fireEvent.click(go())
-    await screen.findByRole('heading', { name: 'Booking confirmed' })
+    await screen.findByRole('heading', { name: "You're booked!" })
     expect(keys(f)).toEqual(['ffffffff-ffff-4fff-bfff-ffffffffffff', 'ffffffff-ffff-4fff-bfff-ffffffffffff'])
   })
 })
@@ -383,7 +383,7 @@ describe('C7 online payment (Razorpay is a fake)', () => {
     fireEvent.click(go()) // behind the popup
     expect(posts(r.f)).toHaveLength(1)
     await act(async () => popup.options.handler({ razorpay_payment_id: 'pay_1' }))
-    expect(await screen.findByRole('heading', { name: 'Checking your payment' })).toBeTruthy()
+    expect(await screen.findByText('Confirming your payment…')).toBeTruthy()
     expect(r.state.location.pathname).toBe('/m/tok.1')
   })
 
@@ -394,7 +394,7 @@ describe('C7 online payment (Razorpay is a fake)', () => {
     fireEvent.click(go())
     await waitFor(() => expect(popup.open).toHaveBeenCalled())
     await act(async () => popup.options.modal.ondismiss())
-    expect(await screen.findByRole('heading', { name: 'Payment cancelled' })).toBeTruthy()
+    expect(await screen.findByText('You closed the payment window')).toBeTruthy()
   })
 
   it('refused by the bank, then closed → C8 says "failed"', async () => {
@@ -405,7 +405,7 @@ describe('C7 online payment (Razorpay is a fake)', () => {
     await waitFor(() => expect(popup.open).toHaveBeenCalled())
     popup['payment.failed']()
     await act(async () => popup.options.modal.ondismiss())
-    expect(await screen.findByRole('heading', { name: 'Payment failed' })).toBeTruthy()
+    expect(await screen.findByText("Payment didn't go through")).toBeTruthy()
   })
 
   it('502 (no keys on the server): clear words and "Pay at salon", which then books', async () => {
@@ -421,7 +421,7 @@ describe('C7 online payment (Razorpay is a fake)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     expect(posts(f)).toHaveLength(1) // nothing booked without a tap on "Confirm booking"
     fireEvent.click(go())
-    await screen.findByRole('heading', { name: 'Booking confirmed' })
+    await screen.findByRole('heading', { name: "You're booked!" })
     expect(posts(f)[1].paymentMode).toBe('at_salon')
   })
 
@@ -479,28 +479,28 @@ describe('C7 demo payment (PAYMENT_PROVIDER=demo)', () => {
   it('says it is a demo, with the amount; Razorpay is never loaded or named', async () => {
     await openSheet()
     const sheet = screen.getByRole('dialog')
-    for (const text of ['Demo payment — no real money', '₹200', 'Pay ₹200 (demo)', 'Simulate failure', 'Close']) expect(sheet.textContent).toContain(text)
+    for (const text of ['Demo payment — no real money', '₹200', 'Pay ₹200 (demo)', 'Simulate failure', 'Close', 'Glow Studio · Advance', 'This portfolio app uses a test checkout. Nothing is charged.']) expect(sheet.textContent).toContain(text)
     expect(document.querySelector('script[src*=razorpay]')).toBeNull()
     expect(document.body.textContent).not.toContain('Razorpay')
   })
 
   it.each([
-    ['Pay ₹200 (demo)', 'success', 'Checking your payment'],
-    ['Simulate failure', 'failed', 'Payment failed'],
+    ['Pay ₹200 (demo)', 'success', 'Confirming your payment…'],
+    ['Simulate failure', 'failed', "Payment didn't go through"],
   ])('%s: tells the server once, no amount, then C8', async (button, outcome, heading) => {
     const { f } = await openSheet()
     tap(button)
     tap(/^(Paying…|Sending…)$/)
     tap(outcome === 'success' ? 'Simulate failure' : 'Pay ₹200 (demo)') // not both
     tap('Close') // too late
-    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy()
+    expect(await screen.findByText(heading)).toBeTruthy()
     expect(completes(f)).toEqual([{ orderId: 'order_demo_1', outcome }])
   })
 
   it('Close: C8 "Payment cancelled", the server is not told anything', async () => {
     const { f } = await openSheet()
     tap('Close')
-    expect(await screen.findByRole('heading', { name: 'Payment cancelled' })).toBeTruthy()
+    expect(await screen.findByText('You closed the payment window')).toBeTruthy()
     expect(completes(f)).toEqual([])
   })
 
@@ -509,7 +509,7 @@ describe('C7 demo payment (PAYMENT_PROVIDER=demo)', () => {
     tap('Pay ₹200 (demo)')
     expect((await screen.findByRole('alert')).textContent).toContain('No connection')
     tap('Pay ₹200 (demo)')
-    expect(await screen.findByRole('heading', { name: 'Checking your payment' })).toBeTruthy()
+    expect(await screen.findByText('Confirming your payment…')).toBeTruthy()
     expect(completes(f)).toHaveLength(2)
   })
 
@@ -520,7 +520,7 @@ describe('C7 demo payment (PAYMENT_PROVIDER=demo)', () => {
     const key = (x) => x.mock.calls.find(([u]) => u === '/api/bookings')[1].headers['Idempotency-Key']
     expect(key(again.f)).toBe(key(f))
     tap('Close')
-    await screen.findByRole('heading', { name: 'Payment cancelled' })
+    await screen.findByText('You closed the payment window')
     expect(sessionStorage).toHaveLength(0)
   })
 })
