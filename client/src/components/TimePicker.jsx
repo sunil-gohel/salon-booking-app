@@ -10,8 +10,9 @@ import { TimeSlotChip } from './TimeSlotChip.jsx'
 const GROUPS = ['Morning', 'Afternoon', 'Evening']
 export const groupOf = (time) => (time < '12:00' ? 'Morning' : time < '17:00' ? 'Afternoon' : 'Evening') // as on the server
 
-/** @param {{date: string, status: string, free: number}[]} days  @param {string} [selected]  @param {(date: string) => void} onSelect */
-export function DateStrip({ days, selected, onSelect }) {
+/** @param {{date: string, status: string, free: number}[]} days  @param {string} [selected]  @param {(date: string) => void} onSelect
+    @param {string} [title]  "Day" → "Day · December 2026" */
+export function DateStrip({ days, selected, onSelect, title }) {
   const strip = useRef(null)
   // The selected day is always in view, in the middle: from a link, after a tap at the edge, or when a full day was skipped.
   useEffect(() => {
@@ -23,7 +24,7 @@ export function DateStrip({ days, selected, onSelect }) {
   return (
     <>
       <div className="flex items-center gap-1">
-        <h2 className="flex-1 text-body-strong">{formatMonths(days[0].date, days.at(-1).date)}</h2>
+        <h2 className="flex-1 text-body-strong">{[title, formatMonths(days[0].date, days.at(-1).date)].filter(Boolean).join(' · ')}</h2>
         <IconButton icon={ChevronLeft} label="Earlier dates" onClick={() => scroll(-1)} />
         <IconButton icon={ChevronRight} label="Later dates" onClick={() => scroll(1)} />
       </div>

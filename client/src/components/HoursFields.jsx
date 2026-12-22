@@ -1,11 +1,11 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { formatClock } from '../lib/format.js'
-import { copyMonday, DAY_NAMES, nextBreak, salonOpen, TIMES } from '../lib/hours.js'
+import { breakLines, breaksOf, copyFirst, DAY_NAMES, nextBreak, salonOpen, TIMES, withBreaks } from '../lib/hours.js'
 import { Button } from './Button.jsx'
 import { IconButton } from './IconButton.jsx'
 import { Input } from './Input.jsx'
-import { Toggle } from './Toggle.jsx'
+import { ToggleRow } from './Toggle.jsx'
 
 /** Two lists of times, "10:00 am to 7:00 pm". The mistake stands under the second one. */
 function Range({ name, value, error, onChange }) {
@@ -24,47 +24,70 @@ function Range({ name, value, error, onChange }) {
 }
 
 /**
- * O8: the week of a stylist, a switch per day with its hours and breaks.
- * @param {object[]} week  from weekOf()  @param {object} errors  from weekErrors()
+ * O8: a switch per day, on = working. A tap on the day opens its hours.
+ * @param {object[]} week  from weekOf()  @param {object} errors  from weekErrors(): such a day is always open
  */
-export function HoursFields({ week, errors, salon, onChange }) {
+export function DayFields({ week, errors, salon, onChange }) {
+  const [open, setOpen] = useState([])
   const [said, setSaid] = useState('')
   const set = (day, patch) => { setSaid(''); onChange(week.map((d) => (d.day === day ? { ...d, ...patch } : d))) }
-  const closed = week.filter((d) => !salonOpen(salon, d.day)).map((d) => DAY_NAMES[d.day])
-  function copy() {
-    onChange(copyMonday(week, salon))
-    setSaid(closed.length ? `Copied, but not to ${closed.join(', ')}: the salon is closed` : 'Copied to all days')
+  const working = week.filter((d) => d.on)
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-3">
+        {week.map((d) => {
+          const name = DAY_NAMES[d.day]
+          const hours = d.on ? `${formatClock(d.start)} – ${formatClock(d.end)}` : 'Day off'
+          const expanded = d.on && (open.includes(d.day) || Boolean(errors[d.day]))
+          return (
+            <li key={d.day} className="flex flex-col gap-2">
+              <ToggleRow
+                label={name.slice(0, 3)} description={salonOpen(salon, d.day) ? hours : `${hours} · Salon closed`}
+                openLabel={`${name}, ${hours}, change hours`} switchLabel={`${name}, working`} checked={d.on} expanded={expanded}
+                onOpen={() => {
+                  if (!d.on) set(d.day, { on: true }) // whoever wants hours on a day off wants to work on it
+                  setOpen(expanded ? open.filter((x) => x !== d.day) : [...open, d.day])
+                }}
+                onToggle={() => { set(d.day, { on: !d.on }); setOpen(open.filter((x) => x !== d.day)) }}
+              />
+              {/* A change keeps it open, also when the mistake that opened it is gone. */}
+              {expanded && <Range name={name} value={d} error={errors[d.day]} onChange={(patch) => { set(d.day, patch); setOpen([...open, d.day]) }} />}
+            </li>
+          )
+        })}
+      </ul>
+      {working.length > 1 && <Button variant="ghost" onClick={() => { onChange(copyFirst(week)); setSaid('Copied to all working days') }}>{`Copy ${DAY_NAMES[working[0].day]} to all working days`}</Button>}
+      <p role="status" className="text-center text-caption text-text-secondary empty:hidden">{said}</p>
+    </div>
+  )
+}
+
+/** O8: one break for all working days (or two: lunch and tea). */
+export function BreakFields({ week, errors, onChange }) {
+  const [open, setOpen] = useState(false)
+  const breaks = breaksOf(week)
+  const set = (next) => onChange(withBreaks(week, next))
+  if (!open && !breaks.some((_, i) => errors[`break.${i}`])) {
+    return (
+      <>
+        {breakLines(week).map((line) => <p key={line} className="text-caption text-text-secondary">{line}</p>)}
+        <Button variant="ghost" onClick={() => setOpen(true)}>Edit break</Button>
+      </>
+    )
   }
   return (
-    <ul className="flex flex-col">
-      {week.map((d) => {
-        const name = DAY_NAMES[d.day]
-        const setBreak = (i, patch) => set(d.day, { breaks: d.breaks.map((b, n) => (n === i ? { ...b, ...patch } : b)) })
-        return (
-          <li key={d.day} className="flex flex-col gap-2 border-b border-border-default py-2">
-            <Toggle label={name} description={!salonOpen(salon, d.day) ? 'Salon closed' : d.on ? undefined : 'Day off'} checked={d.on} onToggle={() => set(d.day, { on: !d.on })} />
-            {d.on && (
-              <>
-                <Range name={name} value={d} error={errors[d.day]} onChange={(patch) => set(d.day, patch)} />
-                {d.breaks.map((b, i) => (
-                  <div key={i} className="flex flex-col">
-                    <div className="flex items-center justify-between">
-                      <p className="text-caption text-text-secondary">Break</p>
-                      <IconButton icon={X} label={`Remove ${name} break ${formatClock(b.start)}`} onClick={() => set(d.day, { breaks: d.breaks.filter((_, n) => n !== i) })} />
-                    </div>
-                    <Range name={`${name} break${d.breaks.length > 1 ? ` ${i + 1}` : ''}`} value={b} error={errors[`${d.day}.${i}`]} onChange={(patch) => setBreak(i, patch)} />
-                  </div>
-                ))}
-                <div className="-ml-6 flex flex-wrap">
-                  <Button variant="ghost" icon={Plus} aria-label={`Add break on ${name}`} onClick={() => set(d.day, { breaks: [...d.breaks, nextBreak(d)] })}>Add break</Button>
-                  {d.day === 1 && <Button variant="ghost" onClick={copy}>Copy Monday to all days</Button>}
-                </div>
-              </>
-            )}
-            {d.day === 1 && <p role="status" className="text-caption text-text-secondary">{said}</p>}
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      <p className="text-caption text-text-secondary">A change here counts for all working days.</p>
+      {breaks.map((b, i) => (
+        <div key={i} className="flex flex-col">
+          <div className="flex items-center justify-between">
+            <p aria-hidden="true" className="text-caption text-text-secondary">{`Break${breaks.length > 1 ? ` ${i + 1}` : ''}`}</p>
+            <IconButton icon={X} label={`Remove break ${formatClock(b.start)}`} onClick={() => set(breaks.filter((_, n) => n !== i))} />
+          </div>
+          <Range name={`Break${breaks.length > 1 ? ` ${i + 1}` : ''}`} value={b} error={errors[`break.${i}`]} onChange={(patch) => set(breaks.map((x, n) => (n === i ? { ...x, ...patch } : x)))} />
+        </div>
+      ))}
+      <Button variant="ghost" icon={Plus} onClick={() => set([...breaks, nextBreak({ ...(week.find((d) => d.on) ?? week[0]), breaks })])}>Add break</Button>
+    </>
   )
 }

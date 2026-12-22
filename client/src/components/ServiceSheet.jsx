@@ -1,10 +1,11 @@
 // O7 · Add or edit a service. Notes: docs/figma-notes-o7-o8.md.
 import { useRef, useState } from 'react'
 import { api } from '../lib/api.js'
-import { formatDuration, paiseToRupees, rupeesToPaise } from '../lib/format.js'
+import { paiseToRupees, rupeesToPaise } from '../lib/format.js'
 import { FilterChip } from './FilterChip.jsx'
 import { FormSheet } from './FormSheet.jsx'
 import { Input } from './Input.jsx'
+import { Toggle } from './Toggle.jsx'
 
 const DURATIONS = Array.from({ length: 32 }, (_, i) => (i + 1) * 15) // 15 min to 8 h
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -28,6 +29,7 @@ export function ServiceSheet({ service, categories, onSaved, onClose, onLoggedOu
   const [first] = useState(() => ({
     name: service?.name ?? '', category: service?.category ?? '',
     durationMin: service ? String(service.durationMin) : '', price: service ? paiseToRupees(service.pricePaise) : '',
+    isActive: service?.isActive ?? true,
   }))
   const [form, setForm] = useState(first)
   const [wrong, setWrong] = useState([])
@@ -53,6 +55,7 @@ export function ServiceSheet({ service, categories, onSaved, onClose, onLoggedOu
       category: categories.find((c) => same(c, category)) ?? category, // "hair" goes to "Hair"
       durationMin: Number(form.durationMin),
       pricePaise,
+      isActive: form.isActive,
     }
     setFailure(null)
     const missing = [!body.name && 'name', !form.durationMin && 'durationMin', pricePaise === null && 'pricePaise'].filter(Boolean)
@@ -77,22 +80,23 @@ export function ServiceSheet({ service, categories, onSaved, onClose, onLoggedOu
   return (
     <FormSheet
       ref={dialog} title={service ? 'Edit service' : 'Add service'} dirty={JSON.stringify(form) !== JSON.stringify(first)}
-      busy={busy} failure={failure} saveLabel={service ? 'Save' : 'Add service'} onSave={save} onClose={onClose}
+      busy={busy} failure={failure} saveLabel="Save service" onSave={save} onClose={onClose}
     >
-      <Input label="Name" autoComplete="off" maxLength={80} value={form.name} onChange={(e) => change('name', e.target.value)} {...field('name')} />
+      <Input label="Service name" autoComplete="off" maxLength={80} value={form.name} onChange={(e) => change('name', e.target.value)} {...field('name')} />
       <div className="flex flex-col gap-3">
-        <Input label="Category (optional)" helperText={categories.length ? 'Pick one, or type a new one' : 'E.g. Hair, Skin or Nails'} autoComplete="off" maxLength={40} value={form.category} onChange={(e) => change('category', e.target.value)} {...field('category')} />
+        <Input label="Category" helperText={categories.length ? 'Pick one or type a new category' : 'E.g. Hair, Skin or Nails'} autoComplete="off" maxLength={40} value={form.category} onChange={(e) => change('category', e.target.value)} {...field('category')} />
         {categories.length > 0 && (
           <div role="group" aria-label="Your categories" className="flex flex-wrap gap-2">
             {categories.map((c) => <FilterChip key={c} label={c} selected={same(c, form.category)} onToggle={() => change('category', same(c, form.category) ? '' : c)} />)}
           </div>
         )}
       </div>
-      <Input as="select" label="Duration" value={form.durationMin} onChange={(e) => change('durationMin', e.target.value)} {...field('durationMin')}>
+      <Input as="select" label="Duration" helperText="15-minute steps; this blocks the stylist's time" value={form.durationMin} onChange={(e) => change('durationMin', e.target.value)} {...field('durationMin')}>
         <option value="" disabled>Choose</option>
-        {durations.map((min) => <option key={min} value={min}>{formatDuration(min)}</option>)}
+        {durations.map((min) => <option key={min} value={min}>{`${min} min`}</option>)}
       </Input>
-      <Input label="Price in rupees" prefix="₹" inputMode="decimal" autoComplete="off" value={form.price} onChange={(e) => change('price', e.target.value)} {...field('pricePaise')} />
+      <Input label="Price" prefix="₹" inputMode="decimal" autoComplete="off" value={form.price} onChange={(e) => change('price', e.target.value)} {...field('pricePaise')} />
+      <Toggle label="Show online" description="Customers can book it from your link" checked={form.isActive} onToggle={() => change('isActive', !form.isActive)} />
     </FormSheet>
   )
 }

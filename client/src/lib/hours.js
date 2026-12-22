@@ -1,5 +1,5 @@
 // O8: a stylist's week as the form shows it, and back to what the API stores. Day 0 = Sunday, times "HH:mm".
-import { formatClock, formatClockRange, formatDate } from './format.js'
+import { formatClock, formatDate } from './format.js'
 
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] // the salon's week starts on Monday
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -11,44 +11,49 @@ export const TIMES = Array.from({ length: 72 }, (_, i) => `${two(6 + Math.floor(
 const openOn = (salon, day) => salon.openingHours.find((h) => h.day === day && !h.closed)
 export const salonOpen = (salon, day) => Boolean(openOn(salon, day))
 
+const plain = (breaks) => breaks.map(({ start, end }) => ({ start, end }))
+/** The part of the breaks that lies within the hours; the rest means nothing. "HH:mm" compares correctly as text. */
+const within = ({ start, end, breaks }) => breaks
+  .map((b) => ({ start: b.start > start ? b.start : start, end: b.end < end ? b.end : end }))
+  .filter((b) => b.start < b.end)
+const working = (week) => week.filter((d) => d.on)
+
 /**
- * The form: one entry per weekday. A day off keeps the salon's hours, so switching it on is one tap.
+ * The form: one entry per weekday. A day off keeps the salon's hours and the usual break, so switching it on is one tap.
  * @param {object} [staff]  without: a new stylist, who works whenever the salon is open
  */
-export const weekOf = (salon, staff) => WEEK.map((day) => {
-  const open = openOn(salon, day)
-  const hours = staff ? staff.weeklyHours.find((h) => h.day === day) : open && { start: open.open, end: open.close }
-  const { start, end } = hours ?? { start: open?.open ?? '10:00', end: open?.close ?? '20:00' }
-  const breaks = (staff?.breaks ?? []).filter((b) => b.day === day).map((b) => ({ start: b.start, end: b.end }))
-  return { day, on: Boolean(hours), start, end, breaks }
-})
+export function weekOf(salon, staff) {
+  const week = WEEK.map((day) => {
+    const open = openOn(salon, day)
+    const hours = staff ? staff.weeklyHours.find((h) => h.day === day) : open && { start: open.open, end: open.close }
+    const { start, end } = hours ?? { start: open?.open ?? '10:00', end: open?.close ?? '20:00' }
+    return { day, on: Boolean(hours), start, end, breaks: plain((staff?.breaks ?? []).filter((b) => b.day === day)) }
+  })
+  return week.map((d) => (d.on ? d : { ...d, breaks: breaksOf(week) }))
+}
 
 /** @returns {{ weeklyHours: object[], breaks: object[] }} for the API */
-export function hoursOf(week) {
-  const working = week.filter((d) => d.on)
-  return {
-    weeklyHours: working.map(({ day, start, end }) => ({ day, start, end })),
-    breaks: working.flatMap(({ day, breaks }) => breaks.map((b) => ({ day, start: b.start, end: b.end }))),
-  }
+export const hoursOf = (week) => ({
+  weeklyHours: working(week).map(({ day, start, end }) => ({ day, start, end })),
+  breaks: working(week).flatMap((d) => within(d).map((b) => ({ day: d.day, ...b }))),
+})
+
+/** The breaks the form edits: those of the first working day. */
+export const breaksOf = (week) => plain(working(week)[0]?.breaks ?? [])
+/** One edit sets the breaks of every day; days off too, for when they are switched on. */
+export const withBreaks = (week, breaks) => week.map((d) => ({ ...d, breaks: plain(breaks) }))
+
+/** Hours and breaks of the first working day for all other working days. */
+export function copyFirst(week) {
+  const { start, end, breaks } = working(week)[0]
+  return week.map((d) => (d.on ? { ...d, start, end, breaks: plain(breaks) } : d))
 }
 
-/** Monday's hours and breaks for every day on which the salon is open. */
-export function copyMonday(week, salon) {
-  const monday = week.find((d) => d.day === 1)
-  return week.map((d) => (d.day === 1 || !salonOpen(salon, d.day) ? d : { ...monday, day: d.day, breaks: monday.breaks.map((b) => ({ ...b })) }))
-}
-
-/** All mistakes: { "1": "…", "1.0": "…" } = Monday, Monday's first break. "HH:mm" compares correctly as text. */
+/** All mistakes: { "1": "…", "break.0": "…" } = Monday, the first break. */
 export function weekErrors(week) {
   const errors = {}
-  for (const { day, on, start, end, breaks } of week) {
-    if (!on) continue
-    if (start >= end) errors[day] = 'Must be later than the start'
-    breaks.forEach((b, i) => {
-      if (b.start >= b.end) errors[`${day}.${i}`] = 'Must be later than the start'
-      else if (start < end && (b.start < start || b.end > end)) errors[`${day}.${i}`] = `Must be within ${formatClock(start)} – ${formatClock(end)}`
-    })
-  }
+  for (const { day, start, end } of working(week)) if (start >= end) errors[day] = 'Must be later than the start'
+  breaksOf(week).forEach((b, i) => { if (b.start >= b.end) errors[`break.${i}`] = 'Must be later than the start' })
   return errors
 }
 
@@ -58,19 +63,51 @@ export function nextBreak({ start, end, breaks }) {
   return [['13:00', '14:00'], ['16:30', '17:00'], ['11:00', '11:15']].map(([from, to]) => ({ start: from, end: to })).find(free) ?? { start, end: start }
 }
 
-/** "Today 10:00 am – 7:00 pm · Break 1:00 – 2:00", or why not. */
-export function todayLine(staff, salon, date) {
-  const day = new Date(`${date}T00:00:00Z`).getUTCDay()
-  if (!salonOpen(salon, day) || salon.closedDates.includes(date)) return 'Salon closed today'
-  const hours = staff.weeklyHours.find((h) => h.day === day)
-  if (!hours || staff.leaves.some((l) => l.date === date)) return 'Not working today'
-  const breaks = staff.breaks.filter((b) => b.day === day).map((b) => formatClockRange(b.start, b.end))
-  return [`Today ${formatClock(hours.start)} – ${formatClock(hours.end)}`, breaks.length && `Break ${breaks.join(', ')}`].filter(Boolean).join(' · ')
+const short = (time) => formatClock(time).replace(':00', '')
+/** "2–3 pm", "11:30 am–12 pm" */
+function shortRange({ start, end }) {
+  const [a, b] = [short(start), short(end)]
+  return `${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a}–${b}`
 }
 
-/** "On leave today", "On leave Wed 16 Dec +2 more", or nothing. */
+/** [1, 2, 3, 5] → "Mon–Wed, Fri" */
+function dayNames(days) {
+  const name = (day) => DAY_NAMES[day].slice(0, 3)
+  const runs = []
+  for (const day of days) {
+    const last = runs.at(-1)
+    if (last && WEEK.indexOf(day) === WEEK.indexOf(last.at(-1)) + 1) last.push(day)
+    else runs.push([day])
+  }
+  return runs.map((r) => (r.length > 2 ? `${name(r[0])}–${name(r.at(-1))}` : r.map(name).join(', '))).join(', ')
+}
+
+/** Days with the same text together: [["Mon–Sat", "10 am – 8 pm"], …] */
+function grouped(days, textOf) {
+  const groups = new Map()
+  for (const d of days) groups.set(textOf(d), [...(groups.get(textOf(d)) ?? []), d.day])
+  return [...groups].map(([text, list]) => [dayNames(list), text])
+}
+
+/** The card: "Mon–Sat · 10 am – 8 pm · Break 2–3 pm", a line for each different kind of day. */
+export function weekLines(staff, salon) {
+  const days = working(weekOf(salon, staff)).filter((d) => salonOpen(salon, d.day))
+  if (!days.length) return ['No working days']
+  return grouped(days, (d) => [`${short(d.start)} – ${short(d.end)}`, d.breaks.length && `Break ${d.breaks.map(shortRange).join(', ')}`].filter(Boolean).join(' · ')).map((g) => g.join(' · '))
+}
+
+/** The form: "3–4 pm on working days", or by day where they differ. */
+export function breakLines(week) {
+  const groups = grouped(working(week), (d) => within(d).map(shortRange).join(', '))
+  if (groups.every(([, text]) => !text)) return ['No break']
+  if (groups.length === 1) return [`${groups[0][1]} on working days`]
+  return groups.map(([days, text]) => `${days} · ${text || 'no break'}`)
+}
+
+/** "On leave today", "On leave Wed 16 +2 more", or nothing. The month only when it is another one. */
 export function leaveChip(staff, date) {
   const [next, ...more] = staff.leaves.map((l) => l.date).filter((d) => d >= date).sort()
   if (!next) return null
-  return `On leave ${next === date ? 'today' : formatDate(next)}${more.length ? ` +${more.length} more` : ''}`
+  const day = next.slice(0, 7) === date.slice(0, 7) ? formatDate(next).replace(/ \w+$/, '') : formatDate(next)
+  return `On leave ${next === date ? 'today' : day}${more.length ? ` +${more.length} more` : ''}`
 }

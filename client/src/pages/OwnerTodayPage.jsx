@@ -157,11 +157,25 @@ export function Component() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date])
 
+  const lastCard = useRef(null) // { id, element }: got the focus when the drawer closed
+  const cardOrHeading = (id) => document.getElementById(bookingCardId(id)) ?? heading.current
+  // A slow answer can take that card away, or draw it in another group. The focus must not go with it.
+  useEffect(() => {
+    const last = lastCard.current
+    if (!last || last.element?.isConnected) return
+    lastCard.current = null
+    if (document.activeElement === document.body) cardOrHeading(last.id)?.focus({ preventScroll: true })
+  }, [data])
+
   function closeDrawer() {
     const id = openId
     setOpenId(null)
     // The card may have moved to another group meanwhile, so the browser's own way back is not enough.
-    setTimeout(() => (document.getElementById(bookingCardId(id)) ?? heading.current)?.focus())
+    setTimeout(() => {
+      const element = cardOrHeading(id)
+      element?.focus()
+      lastCard.current = { id, element }
+    })
     onSheetClosed()
   }
 

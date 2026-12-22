@@ -10,32 +10,36 @@ import { BookingDrawer } from './BookingDrawer.jsx'
 import { Button, ButtonLink } from './Button.jsx'
 import { FilterChip } from './FilterChip.jsx'
 import { FormSheet } from './FormSheet.jsx'
-import { HoursFields } from './HoursFields.jsx'
+import { BreakFields, DayFields } from './HoursFields.jsx'
 import { IconButton } from './IconButton.jsx'
 import { Input } from './Input.jsx'
+
+const DOUBLE_TAP_MS = 500
 
 const Part = ({ id, title, text, children }) => (
   <section aria-labelledby={id} className="flex flex-col gap-3">
     <div className="flex flex-col gap-1">
-      <h3 id={id} className="text-heading-h3">{title}</h3>
+      <h3 id={id} className="text-body-strong break-words">{title}</h3>
       {text && <p className="text-caption text-text-secondary">{text}</p>}
     </div>
     {children}
   </section>
 )
 
-/** Booked visits that the new hours would leave outside. Nothing is saved yet. */
+/** Booked visits that the new hours would leave outside. Nothing is saved yet; the next Save keeps them as they are. */
 function Outside({ bookings, titleRef, onOpen }) {
+  const [listed, setListed] = useState(false)
   const one = bookings.length === 1
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-3">
       <Banner
         variant="warning" titleRef={titleRef}
-        title={one ? '1 booking falls outside new hours: open it' : `${bookings.length} bookings fall outside new hours: open them`}
-        message={`Nothing is saved yet. ${one ? 'It stays' : 'They stay'} booked until you move or cancel ${one ? 'it' : 'them'}.`}
+        title={one ? '1 booking falls outside the new hours' : `${bookings.length} bookings fall outside the new hours`}
+        message={one ? 'It stays booked. Open it to move or cancel before saving.' : 'They stay booked. Open them to move or cancel before saving.'}
       />
-      {bookings.map((b) => (
-        <Button key={b.id} variant="ghost" className="self-start" onClick={(e) => onOpen(b.id, e.currentTarget)}>{`${b.customer} · ${formatDate(b.date)}, ${formatClock(b.time)}`}</Button>
+      {!listed && <Button variant="secondary" onClick={(e) => (one ? onOpen(bookings[0].id, e.currentTarget) : setListed(true))}>{one ? 'Open 1 booking' : `Open ${bookings.length} bookings`}</Button>}
+      {listed && bookings.map((b, i) => (
+        <Button key={b.id} variant="secondary" autoFocus={i === 0} onClick={(e) => onOpen(b.id, e.currentTarget)}>{`${b.customer} · ${formatDate(b.date)}, ${formatClock(b.time)}`}</Button>
       ))}
     </div>
   )
@@ -51,6 +55,8 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
   const id = useId()
   const dialog = useRef(null)
   const nameField = useRef(null)
+  const leaveButton = useRef(null)
+  const warnedAt = useRef(0)
   const dateField = useRef(null)
   const outsideTitle = useRef(null)
   const noteTitle = useRef(null)
@@ -61,6 +67,7 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
     name: person?.name ?? '', role: person?.role ?? '', serviceIds: person?.serviceIds ?? [], week: weekOf(salon, person), leaves: person?.leaves ?? [],
   }))
   const [form, setForm] = useState(first)
+  const [picking, setPicking] = useState(false) // the date field is open
   const [date, setDate] = useState('') // in the field, not added yet
   const [dateError, setDateError] = useState(null)
   const [checked, setChecked] = useState(false) // mistakes show after the first try to save
@@ -92,10 +99,13 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
     if (!leaves) return failDate('Choose today or a later date')
     change({ leaves })
     setDate('')
+    setPicking(false)
+    setTimeout(() => leaveButton.current?.focus())
   }
 
   async function save() {
-    if (sending.current) return
+    // A double tap on Save is not a yes to a warning that has only just appeared.
+    if (sending.current || Date.now() - warnedAt.current < DOUBLE_TAP_MS) return
     setChecked(true)
     setFailure(null)
     setNote(null)
@@ -105,7 +115,7 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
     if (!form.name.trim()) return nameField.current.focus()
     if (wrongHours) return setTimeout(() => dialog.current.querySelector('[aria-invalid]')?.focus())
     if (!leaves) return dateField.current.focus()
-    if (date) { setForm((f) => ({ ...f, leaves })); setDate('') }
+    if (date) { setForm((f) => ({ ...f, leaves })); setDate(''); setPicking(false) }
 
     sending.current = true
     setBusy(true)
@@ -120,8 +130,10 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
       if (err.code === 'UNAUTHENTICATED') return onLoggedOut()
       sending.current = false
       setBusy(false)
-      if (err.code === 'BOOKINGS_OUTSIDE_HOURS') setOutside(err.details.bookings)
-      else setFailure({ title: `Could not save ${form.name.trim()}`, message: err.message })
+      if (err.code === 'BOOKINGS_OUTSIDE_HOURS') {
+        warnedAt.current = Date.now()
+        setOutside(err.details.bookings)
+      } else setFailure({ title: `Could not save ${form.name.trim()}`, message: err.message })
     }
   }
 
@@ -147,20 +159,13 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
     <>
       <FormSheet
         ref={dialog} title={person ? `Edit ${person.name}` : 'Add stylist'} dirty={Boolean(date) || JSON.stringify(form) !== JSON.stringify(first)}
-        busy={busy} failure={failure} saveLabel={left ? 'Save anyway' : person ? 'Save' : 'Add stylist'} onSave={save} onClose={onClose}
+        busy={busy} failure={failure} saveLabel={person ? 'Save changes' : 'Add stylist'} onSave={save} onClose={onClose}
       >
-        {note && (
-          <div className="flex flex-col gap-1">
-            <Banner variant="success" title={note.message} titleRef={noteTitle} />
-            {note.actionHref && <ButtonLink variant="ghost" href={note.actionHref} className="self-start">{note.actionLabel}</ButtonLink>}
-          </div>
-        )}
-        {left > 0 && <Outside bookings={outside} titleRef={outsideTitle} onOpen={openBooking} />}
         <div className="flex flex-col gap-4">
           <Input ref={nameField} label="Name" autoComplete="off" maxLength={60} value={form.name} error={nameError} onChange={(e) => change({ name: e.target.value })} />
-          <Input label="Role (optional)" helperText="E.g. Hair & colour. Customers see it" autoComplete="off" maxLength={60} value={form.role} onChange={(e) => change({ role: e.target.value })} />
+          <Input label="Role" placeholder="e.g. Hair & colour" autoComplete="off" maxLength={60} value={form.role} onChange={(e) => change({ role: e.target.value })} />
         </div>
-        <Part id={`${id}-skills`} title="Skills" text="Customers can book this stylist only for these services.">
+        <Part id={`${id}-skills`} title={`Services ${form.name.trim() || 'this stylist'} does`}>
           {services.length ? (
             <div role="group" aria-labelledby={`${id}-skills`} className="flex flex-wrap gap-2">
               {services.map((s) => {
@@ -170,23 +175,35 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
             </div>
           ) : <p className="text-text-secondary">Your salon has no services yet. Add them first, then choose them here.</p>}
         </Part>
-        <Part id={`${id}-hours`} title="Weekly hours and breaks">
-          <HoursFields week={form.week} errors={hoursErrors} salon={salon} onChange={(week) => change({ week })} />
+        <Part id={`${id}-hours`} title="Weekly hours" text="Tap a day to change its hours.">
+          <DayFields week={form.week} errors={hoursErrors} salon={salon} onChange={(week) => change({ week })} />
         </Part>
-        <Part id={`${id}-leave`} title="Leave" text="Whole days off. Customers see no times on them.">
+        <Part id={`${id}-break`} title="Break">
+          <BreakFields week={form.week} errors={hoursErrors} onChange={(week) => change({ week })} />
+        </Part>
+        <Part id={`${id}-leave`} title="Leave">
           {upcoming.length > 0 && (
             <ul className="flex flex-col">
               {upcoming.map((l) => (
-                <li key={l.date} className="flex items-center justify-between gap-3">
-                  <span>{[formatDate(l.date), l.reason].filter(Boolean).join(' · ')}</span>
-                  <IconButton icon={X} label={`Remove leave on ${formatDate(l.date)}`} onClick={() => { change({ leaves: form.leaves.filter((x) => x.date !== l.date) }); dateField.current.focus() }} />
+                <li key={l.date} className="flex items-center gap-1">
+                  <span className="min-w-0 flex-1 rounded-full bg-status-warning-subtle px-2 py-1 text-caption break-words">{[formatDate(l.date), l.reason].filter(Boolean).join(' · ')}</span>
+                  <IconButton icon={X} label={`Remove leave on ${formatDate(l.date)}`} onClick={() => { change({ leaves: form.leaves.filter((x) => x.date !== l.date) }); (leaveButton.current ?? dateField.current).focus() }} />
                 </li>
               ))}
             </ul>
           )}
-          <Input ref={dateField} type="date" label="Day off" min={today} value={date} error={dateError} onChange={(e) => { setDate(e.target.value); setDateError(null); setOutside(null) }} />
-          <Button variant="secondary" className="self-start" onClick={addLeave}>Add leave</Button>
+          {picking && <Input ref={dateField} autoFocus type="date" label="Day off" min={today} value={date} error={dateError} onChange={(e) => { setDate(e.target.value); setDateError(null); setOutside(null) }} />}
+          {picking
+            ? <Button variant="secondary" onClick={addLeave}>Add leave</Button>
+            : <Button ref={leaveButton} variant="ghost" onClick={() => setPicking(true)}>Add a leave day</Button>}
         </Part>
+        {note && (
+          <div className="flex flex-col gap-1">
+            <Banner variant="success" title={note.message} titleRef={noteTitle} />
+            {note.actionHref && <ButtonLink variant="ghost" href={note.actionHref} className="self-start">{note.actionLabel}</ButtonLink>}
+          </div>
+        )}
+        {left > 0 && <Outside bookings={outside} titleRef={outsideTitle} onOpen={openBooking} />}
       </FormSheet>
       {openId && (
         <BookingDrawer

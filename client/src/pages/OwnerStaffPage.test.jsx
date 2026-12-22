@@ -47,11 +47,11 @@ async function editRavi(over) {
 }
 
 describe('O8 list', () => {
-  it("name, role, today's hours, the next leave, and who cannot be booked", async () => {
+  it("name, role, the week, the next leave, and who cannot be booked", async () => {
     await openStaff()
     const [ravi, neha] = screen.getAllByRole('heading', { level: 2 }).map((h) => h.closest('li').textContent)
-    expect(ravi).toBe('RaviHair & beardEditToday 12:00 pm – 7:00 pm · Break 3:00 – 4:00On leave Wed 16 Dec')
-    expect(neha).toBe('NehaEditNot working todayNot active: cannot be booked')
+    expect(ravi).toBe('RaviEditHair & beardMon · 12 pm – 7 pm · Break 3–4 pmWed · 12 pm – 7 pmOn leave Wed 16')
+    expect(neha).toBe('NehaEditNo working daysNot active: cannot be booked')
   })
 
   it('empty; loading fails → Retry', async () => {
@@ -65,7 +65,7 @@ describe('edit', () => {
   it('nothing changed: the same goes back, past leave too; toast and focus', async () => {
     const { sent } = await editRavi()
     expect(document.activeElement.textContent).toBe('Edit Ravi')
-    await press('Save')
+    await press('Save changes')
     const { name, role, serviceIds, weeklyHours, breaks, leaves } = RAVI
     expect(sent.mock.calls).toEqual([[{ name, role, serviceIds, weeklyHours, breaks, leaves }]])
     expect(toast()).toBe('Ravi saved')
@@ -75,75 +75,94 @@ describe('edit', () => {
 
   it('skills are chips, hidden services too', async () => {
     const { sent } = await editRavi()
-    const skills = within(screen.getByRole('group', { name: 'Skills' }))
+    const skills = within(screen.getByRole('group', { name: 'Services Ravi does' }))
     expect(skills.getByRole('checkbox', { name: 'Haircut' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(skills.getByRole('checkbox', { name: 'Keratin, Not shown online' }))
     fireEvent.click(skills.getByRole('checkbox', { name: 'Haircut' }))
-    await press('Save')
+    await press('Save changes')
     expect(sent.mock.calls[0][0].serviceIds).toEqual(['ker'])
   })
 
   it('a day on or off; what was set comes back', async () => {
     const { sent } = await editRavi()
-    expect(screen.getAllByRole('switch').map((s) => s.textContent)).toEqual(['Monday', 'TuesdaySalon closed', 'Wednesday', 'ThursdayDay off', 'FridayDay off', 'SaturdayDay off', 'SundayDay off'])
-    await flip(/Thursday/)
+    expect(screen.getAllByRole('switch').map((s) => s.textContent)).toEqual(['', '', '', '', '', '', ''])
+    expect(screen.getAllByRole('switch').map((s) => s.closest('li').textContent)).toEqual(['Mon12:00 pm – 7:00 pm', 'TueDay off · Salon closed', 'Wed12:00 pm – 7:00 pm', 'ThuDay off', 'FriDay off', 'SatDay off', 'SunDay off'])
+    expect(times('Monday')).toEqual([undefined, undefined]) // the switch opens nothing, the day does
+    await press(/^Thursday/)
+    expect(screen.getByRole('switch', { name: 'Thursday, working' }).getAttribute('aria-checked')).toBe('true')
     expect(times('Thursday')).toEqual(['10:00', '20:00'])
     type('Thursday to', '18:15')
-    await flip('Monday')
-    expect(times('Monday')).toEqual([undefined, undefined])
-    await flip(/Monday/)
+    await press(/^Monday/)
     expect(times('Monday')).toEqual(['12:00', '19:00'])
-    await flip('Monday')
-    await press('Save')
-    expect(sent.mock.calls[0][0]).toMatchObject({ weeklyHours: [{ day: 3, start: '12:00', end: '19:00' }, { day: 4, start: '10:00', end: '18:15' }], breaks: [] })
+    await flip(/^Monday/)
+    expect(times('Monday')).toEqual([undefined, undefined])
+    await flip(/^Monday/)
+    await press(/^Monday/)
+    expect(times('Monday')).toEqual(['12:00', '19:00'])
+    await flip(/^Monday/)
+    await press('Save changes')
+    expect(sent.mock.calls[0][0]).toMatchObject({ weeklyHours: [{ day: 3, start: '12:00', end: '19:00' }, { day: 4, start: '10:00', end: '18:15' }], breaks: [{ day: 4, start: '15:00', end: '16:00' }] })
   })
 
-  it('copy Monday to all days: not to the day the salon is closed, and it says so', async () => {
+  it('copy the first working day to the others; days off stay off', async () => {
     const { sent } = await editRavi()
-    await press('Copy Monday to all days')
-    expect(screen.getByText('Copied, but not to Tuesday: the salon is closed').getAttribute('role')).toBe('status')
-    await press('Save')
-    expect(sent.mock.calls[0][0]).toMatchObject({ weeklyHours: days([1, 3, 4, 5, 6, 0], '12:00', '19:00'), breaks: days([1, 3, 4, 5, 6, 0], '15:00', '16:00') })
+    await flip(/^Friday/)
+    await press('Copy Monday to all working days')
+    expect(screen.getByText('Copied to all working days').getAttribute('role')).toBe('status')
+    await press('Save changes')
+    expect(sent.mock.calls[0][0]).toMatchObject({ weeklyHours: days([1, 3, 5], '12:00', '19:00'), breaks: days([1, 3, 5], '15:00', '16:00') })
   })
 
-  it('breaks: add, change, remove', async () => {
+  it('one break for all working days: add, change, remove', async () => {
     const { sent } = await editRavi()
-    await press('Remove Monday break 3:00 pm')
-    await press('Add break on Wednesday')
-    expect(times('Wednesday break')).toEqual(['13:00', '14:00'])
-    type('Wednesday break to', '13:30')
-    await press('Save')
-    expect(sent.mock.calls[0][0].breaks).toEqual([{ day: 3, start: '13:00', end: '13:30' }])
+    expect(document.body.textContent).toContain('Mon · 3–4 pmWed · no break')
+    await press('Edit break')
+    await press('Remove break 3:00 pm')
+    await press('Add break')
+    expect(times('Break')).toEqual(['13:00', '14:00'])
+    type('Break to', '13:30')
+    await press('Save changes')
+    expect(sent.mock.calls[0][0].breaks).toEqual(days([1, 3], '13:00', '13:30'))
   })
 
   it('leave: choose a date; the past is refused; one that was not added yet is saved too', async () => {
     const { sent } = await editRavi()
     expect(screen.getByText('Wed 16 Dec · Wedding')).toBeTruthy()
     expect(screen.queryByText(/1 Dec/)).toBeNull() // over
+    expect(screen.queryByLabelText('Day off')).toBeNull()
+    await press('Add a leave day')
+    expect(document.activeElement).toBe(screen.getByLabelText('Day off'))
     type('Day off', '2026-12-13')
     await press('Add leave')
     expect(errors()).toEqual(['Choose today or a later date'])
     type('Day off', '2026-12-24')
     await press('Add leave')
     await press('Remove leave on Wed 16 Dec')
+    await press('Add a leave day')
     type('Day off', '2026-12-31')
-    await press('Save')
+    await press('Save changes')
     expect(sent.mock.calls[0][0].leaves).toEqual([{ date: '2026-12-01' }, { date: '2026-12-24' }, { date: '2026-12-31' }])
   })
 
   it('all mistakes at once, the focus on the first', async () => {
     const { sent } = await editRavi()
     type('Name', ' ')
+    await press(/^Monday/)
     type('Monday to', '11:00')
-    type('Wednesday to', '12:00')
+    await press(/^Monday/) // closed again: the mistake opens it
+    await press('Edit break')
+    type('Break to', '15:00')
+    await press('Add a leave day')
     type('Day off', '2026-12-01')
-    await press('Save')
+    await press('Save changes')
     expect(errors()).toEqual(['Enter a name', 'Must be later than the start', 'Must be later than the start', 'Choose today or a later date'])
     expect(document.activeElement).toBe(screen.getByLabelText('Name'))
     type('Name', 'Ravi')
-    await press('Save')
+    await press('Save changes')
     await pass(10)
     expect(document.activeElement).toBe(screen.getByLabelText('Monday to'))
+    type('Monday to', '19:00')
+    expect(times('Monday')).toEqual(['12:00', '19:00']) // it does not close under the finger
     expect(sent).not.toHaveBeenCalled()
   })
 
@@ -162,31 +181,44 @@ describe('edit', () => {
 })
 
 describe('bookings outside the new hours', () => {
-  const TITLE = '2 bookings fall outside new hours: open them'
+  const TITLE = '2 bookings fall outside the new hours'
   async function warned(over, ...answers) {
     const sent = vi.fn((body) => (answers.length > 1 ? answers.shift() : answers[0] ?? outside())(body))
     const { fetch } = await editRavi({ [SAVE]: sent, ...over })
+    await press(/^Monday/)
     type('Monday to', '18:00')
-    await press('Save')
+    await press('Save changes')
+    await pass(600) // not the second half of a double tap
     return { fetch, sent }
   }
 
-  it('a Banner with the focus and every booking, before anything is saved; then "Save anyway"', async () => {
+  it('a Banner with the focus and every booking, before anything is saved; saving again keeps them', async () => {
     const { sent } = await warned({}, outside(), ok({ staff: RAVI }))
     expect(document.activeElement.textContent).toBe(TITLE)
-    expect(document.body.textContent).toContain('Nothing is saved yet. They stay booked until you move or cancel them.')
+    expect(document.body.textContent).toContain('They stay booked. Open them to move or cancel before saving.')
+    expect(screen.queryByRole('button', { name: /Meera/ })).toBeNull()
+    await press('Open 2 bookings')
+    expect(document.activeElement.textContent).toBe('Priya Shah · Mon 14 Dec, 6:00 pm')
     expect(screen.getByRole('button', { name: 'Meera K. · Wed 16 Dec, 6:15 pm' })).toBeTruthy()
     expect(sent.mock.calls[0][0].acceptOutside).toBeUndefined()
-    await press('Save anyway')
+    await press('Save changes')
     expect(sent.mock.calls[1][0].acceptOutside).toEqual(['priya', 'meera'])
     expect(toast()).toBe('Ravi saved · 2 bookings are still outside the hours')
+  })
+
+  it('a double tap on Save accepts nothing', async () => {
+    const sent = vi.fn(outside())
+    await editRavi({ [SAVE]: sent })
+    await press('Save changes')
+    await press('Save changes')
+    expect(sent).toHaveBeenCalledTimes(1)
   })
 
   it('other hours after the warning: nothing is accepted in advance', async () => {
     const { sent } = await warned()
     type('Monday to', '17:00')
     expect(screen.queryByText(TITLE)).toBeNull()
-    await press('Save')
+    await press('Save changes')
     expect(sent.mock.calls[1][0].acceptOutside).toBeUndefined()
   })
 
@@ -194,19 +226,21 @@ describe('bookings outside the new hours', () => {
     const PRIYA = card('priya', 'Priya Shah', '18:00', '19:00')
     const gone = detail({ ...PRIYA, status: 'cancelled' }, { cancelledBy: 'salon', allowedActions: [], staffId: 'ravi' })
     await warned({ 'GET /owner/bookings/priya': [ok(detail(PRIYA, { staffId: 'ravi' })), ok(gone)], 'POST /owner/bookings/priya/cancel': ok(gone) })
+    await press('Open 2 bookings')
     await press('Priya Shah · Mon 14 Dec, 6:00 pm')
     const drawer = await screen.findByRole('dialog', { name: 'Priya Shah' })
     fireEvent.click(await within(drawer).findByRole('button', { name: 'Cancel booking' }))
     await pass(600)
     await press('Yes, cancel booking')
     await act(async () => { drawer.close() })
-    expect(await screen.findByText('1 booking falls outside new hours: open it')).toBeTruthy()
-    expect(document.activeElement.textContent).toBe('1 booking falls outside new hours: open it')
+    expect(await screen.findByText('1 booking falls outside the new hours')).toBeTruthy()
+    expect(document.activeElement.textContent).toBe('1 booking falls outside the new hours')
     expect(times('Monday')).toEqual(['12:00', '18:00'])
   })
 
   it('only looked at: stays on the list, the focus is back on it', async () => {
     const { fetch } = await warned({ 'GET /owner/bookings/priya': ok(detail(card('priya', 'Priya Shah', '18:00', '19:00'))) })
+    await press('Open 2 bookings')
     await press('Priya Shah · Mon 14 Dec, 6:00 pm')
     await act(async () => { screen.getByRole('dialog', { name: 'Priya Shah' }).close() })
     await pass(10)
@@ -216,7 +250,7 @@ describe('bookings outside the new hours', () => {
 
   it('no connection: a banner, the form stays', async () => {
     await editRavi({ [SAVE]: offline })
-    await press('Save')
+    await press('Save changes')
     expect(screen.getByRole('alert').textContent).toContain('Could not save Ravi')
   })
 })

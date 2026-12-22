@@ -1,5 +1,5 @@
 // O8 · Staff. Notes: docs/figma-notes-o7-o8.md.
-import { Clock, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { Banner } from '../components/Banner.jsx'
@@ -8,12 +8,12 @@ import { OwnerPageHeader } from '../components/OwnerPageHeader.jsx'
 import { SetupWarning } from '../components/SetupWarning.jsx'
 import { StaffSheet } from '../components/StaffSheet.jsx'
 import { useToast } from '../components/Toast.jsx'
-import { leaveChip, todayLine } from '../lib/hours.js'
+import { leaveChip, weekLines } from '../lib/hours.js'
 import { useSalonClock } from '../lib/owner.js'
 import { useOwnerData, withSaved } from '../lib/ownerData.js'
 import { Bone } from './WithSalon.jsx'
 
-const Chip = ({ children }) => <p className="self-start rounded-full bg-bg-subtle px-3 py-1 text-caption">{children}</p>
+const Chip = ({ children }) => <p className="rounded-full bg-status-warning-subtle px-2 py-1 text-caption">{children}</p>
 
 export function Component() {
   const { salon: { timezone }, wide, onLoggedOut } = useOutletContext()
@@ -42,7 +42,7 @@ export function Component() {
   return (
     <main className={wide ? 'flex flex-col gap-6 p-8' : 'flex flex-col'}>
       <OwnerPageHeader title="Staff" wide={wide}>
-        {staff?.length > 0 && <Button ref={addButton} icon={Plus} onClick={(e) => open(e, {})}>Add</Button>}
+        {staff?.length > 0 && <Button ref={addButton} variant="secondary" onClick={(e) => open(e, {})}>Add</Button>}
       </OwnerPageHeader>
       <div className={`flex flex-col gap-6 ${wide ? '' : 'p-4'}`}>
         <SetupWarning version={saves} onLoggedOut={onLoggedOut} />
@@ -69,21 +69,19 @@ export function Component() {
           <>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-3">
               {staff.map((s) => (
-                <li key={s.id} className="flex flex-col gap-2 rounded-md border border-border-strong bg-bg-surface p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <h2 className="text-body-strong break-words">{s.name}</h2>
-                      {s.role && <p className="text-caption break-words text-text-secondary">{s.role}</p>}
-                    </div>
-                    <Button variant="ghost" className="-my-2 -mr-4" aria-label={`Edit ${s.name}`} onClick={(e) => open(e, { person: s })}>Edit</Button>
+                <li key={s.id} className="flex flex-col gap-1 rounded-md border border-border-strong bg-bg-surface p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="min-w-0 text-body-strong break-words">{s.name}</h2>
+                    <Button variant="ghost" aria-label={`Edit ${s.name}`} onClick={(e) => open(e, { person: s })}>Edit</Button>
                   </div>
-                  <p className="flex items-center gap-2 text-caption"><Clock aria-hidden="true" className="size-icon-sm shrink-0" />{todayLine(s, data.salon, date)}</p>
+                  {s.role && <p className="text-caption break-words text-text-secondary">{s.role}</p>}
+                  {weekLines(s, data.salon).map((line) => <p key={line} className="text-caption text-text-secondary">{line}</p>)}
                   {leaveChip(s, date) && <Chip>{leaveChip(s, date)}</Chip>}
                   {!s.isActive && <Chip>Not active: cannot be booked</Chip>}
                 </li>
               ))}
             </ul>
-            <p className="text-caption text-text-secondary">Customers only see times when this stylist is really free: hours, breaks, leave and bookings all count.</p>
+            <p className="text-caption text-text-secondary">Hours, breaks and leave decide which times customers can book.</p>
           </>
         )}
       </div>

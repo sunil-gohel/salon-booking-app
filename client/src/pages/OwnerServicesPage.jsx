@@ -1,17 +1,16 @@
 // O7 · Services. Notes: docs/figma-notes-o7-o8.md.
-import { Pencil, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router'
 import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
-import { IconButton } from '../components/IconButton.jsx'
 import { OwnerPageHeader } from '../components/OwnerPageHeader.jsx'
 import { ServiceSheet } from '../components/ServiceSheet.jsx'
 import { SetupWarning } from '../components/SetupWarning.jsx'
 import { useToast } from '../components/Toast.jsx'
-import { Toggle } from '../components/Toggle.jsx'
+import { ToggleRow } from '../components/Toggle.jsx'
 import { api } from '../lib/api.js'
-import { formatDuration, formatPaise, speakDuration, speakPaise } from '../lib/format.js'
+import { formatPaise, speakDuration, speakPaise } from '../lib/format.js'
 import { useOwnerData, withSaved } from '../lib/ownerData.js'
 import { Bone } from './WithSalon.jsx'
 
@@ -69,7 +68,7 @@ export function Component() {
   return (
     <main className={wide ? 'flex flex-col gap-6 p-8' : 'flex flex-col'}>
       <OwnerPageHeader title="Services" wide={wide}>
-        {services?.length > 0 && <Button ref={addButton} icon={Plus} onClick={(e) => open(e, {})}>Add</Button>}
+        {services?.length > 0 && <Button ref={addButton} variant="secondary" onClick={(e) => open(e, {})}>Add</Button>}
       </OwnerPageHeader>
       <div className={`flex flex-col gap-6 ${wide ? '' : 'p-4'}`}>
         <SetupWarning version={saves} onLoggedOut={onLoggedOut} />
@@ -94,27 +93,23 @@ export function Component() {
         )}
         {services?.length > 0 && (
           <>
-            <p className="text-caption text-text-secondary">The switch shows a service online. Hidden services stay on old bookings, and you can still add them as walk-ins.</p>
             {byCategory(services).map(([category, list]) => (
               <section key={category} className="flex flex-col gap-3">
-                <h2 className="text-heading-h3 break-words">{`${category || 'Other'} (${list.length})`}</h2>
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-3">
+                <h2 className="text-body-strong break-words">{`${category || 'Other'} (${list.length})`}</h2>
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-x-8 gap-y-4">
                   {list.map((s) => (
-                    <li key={s.id} className="flex items-center gap-1 rounded-md border border-border-strong bg-bg-surface py-3 pr-3 pl-4">
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <p className="text-body-strong break-words">{s.name}</p>
-                        <p className="text-caption text-text-secondary">
-                          <span aria-hidden="true">{`${formatDuration(s.durationMin)} · ${formatPaise(s.pricePaise)}${s.isActive ? '' : ' · Hidden'}`}</span>
-                          <span className="sr-only">{`${speakDuration(s.durationMin)}, ${speakPaise(s.pricePaise)}`}</span>
-                        </p>
-                      </div>
-                      <IconButton icon={Pencil} label={`Edit ${s.name}`} onClick={(e) => open(e, { service: s })} />
-                      <Toggle trackOnly label={`${s.name}, shown online`} checked={s.isActive} onToggle={() => toggle(s)} />
+                    <li key={s.id}>
+                      <ToggleRow
+                        label={s.name} description={`${s.durationMin} min · ${formatPaise(s.pricePaise)}${s.isActive ? '' : ' · Hidden online'}`}
+                        openLabel={`Edit ${s.name}, ${speakDuration(s.durationMin)}, ${speakPaise(s.pricePaise)}`} onOpen={(e) => open(e, { service: s })}
+                        switchLabel={`${s.name}, shown online`} checked={s.isActive} onToggle={() => toggle(s)}
+                      />
                     </li>
                   ))}
                 </ul>
               </section>
             ))}
+            <p className="text-caption text-text-secondary">Switch = shown for online booking. Hidden services stay on old bookings and can still be added as walk-ins.</p>
           </>
         )}
       </div>

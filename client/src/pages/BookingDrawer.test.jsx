@@ -26,7 +26,7 @@ const dialog = (name) => screen.queryByRole('dialog', { name })
 const press = (name, where = screen) => act(async () => { fireEvent.click(where.getByRole('button', { name })) })
 const pick = (name) => act(async () => { fireEvent.click(within(dialog('Move booking')).getByRole('radio', { name })) })
 const radios = (group) => within(within(dialog('Move booking')).getByRole('radiogroup', { name: group })).getAllByRole('radio').map((r) => [r.closest('label').querySelector('.sr-only:not(input)').textContent, r.checked, r.getAttribute('aria-disabled')])
-const save = () => within(dialog('Move booking')).getAllByRole('button').at(-1)
+const save = () => within(dialog('Move booking')).getByRole('button', { name: /^(Pick a time|Move to|Moving)/ })
 const toast = () => [...document.querySelectorAll('.shadow-toast')].map((t) => t.textContent).join()
 
 async function openDrawer(over) {
@@ -51,9 +51,10 @@ describe('O4 move', () => {
     expect(modal).toHaveBeenCalledTimes(2) // on top of the drawer, and the focus is trapped in it
     modal.mockRestore()
     expect(document.activeElement.textContent).toBe('Move booking')
-    expect(dialog('Move booking').textContent).toContain('Priya Shah · 1h 45m · now 10:30 am with Shreya')
-    expect(radios('Stylist')).toEqual([['Shreya', true, null], ['Ravi', false, null], ["Neha, Doesn't do Hair spa", false, 'true']])
+    expect(dialog('Move booking').textContent).toContain('Priya Shah · Haircut + Hair spa · 1h 45m. Now: Mon 14 Dec, 10:30 am with Shreya.')
+    expect(radios('Stylist')).toEqual([['Shreya, Current stylist', true, null], ['Ravi', false, null], ["Neha, Doesn't do Hair spa", false, 'true']])
     expect(radios('Date')).toEqual([['Mon 14 Dec, 3 free times', true, null], ['Tue 15 Dec, closed', false, 'true'], ['Wed 16 Dec, 1 free time', false, null]])
+    expect(within(dialog('Move booking')).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Move booking', 'Stylist', 'Day · December 2026', 'Time', 'Morning', 'Afternoon', 'Evening'])
     expect(radios('Morning')).toEqual([['11:00 am', false, null]])
     expect(radios('Afternoon')).toEqual([['12:15 pm', false, null]])
     expect(radios('Evening')).toEqual([['5:00 pm', false, null]])
@@ -87,7 +88,19 @@ describe('O4 move', () => {
     await act(async () => { fireEvent.click(save()) })
     await pass(10)
     expect(toast()).toBe('Moved to Wed 16 Dec, 11:00 am with Shreya')
-    expect(document.activeElement.tagName).toBe('H1') // its card is not on this page any more
+    await waitFor(() => expect(document.activeElement.tagName).toBe('H1')) // its card is not on this page any more
+  })
+
+  it('slow network: the card goes only after the sheet has closed, and the focus is not lost with it', async () => {
+    let answer
+    const slow = () => new Promise((resolve) => { answer = () => ok(todayData({ shreya: [MEERA] }))().then(resolve) })
+    await openMove({ [MOVE]: moved({ date: '2026-12-16' }), [TODAY]: [ok(todayData()), slow] })
+    await pick('12:15 pm')
+    await act(async () => { fireEvent.click(save()) })
+    await pass(10)
+    expect(document.activeElement.textContent).toContain('Priya Shah') // still there
+    await act(async () => { await answer() })
+    expect(document.activeElement.tagName).toBe('H1')
   })
 
   it('a chosen time stays with another stylist if that one is free then too', async () => {
@@ -157,17 +170,28 @@ describe('O4 move', () => {
     expect(within(dialog('Move booking')).getByText('Shreya has no free time in the next 3 days. Try another stylist.')).toBeTruthy()
     await pick('Ravi')
     expect(await within(dialog('Move booking')).findByText('No stylist can do all of this any more.')).toBeTruthy()
-    expect(dialog('Move booking').textContent).not.toMatch(/Please call|gets an email/)
+    expect(dialog('Move booking').textContent).not.toMatch(/Call Priya|We email/)
   })
 
   it('says before the move who tells the customer: the email, or the owner', async () => {
     await openMove({ [ONE]: ok(detail(PRIYA, WITH_EMAIL)) })
-    expect(dialog('Move booking').textContent).toContain('Priya Shah gets an email with the new time.')
+    expect(dialog('Move booking').textContent).toContain('We email Priya the new time.')
+  })
+
+  it('Keep current time: nothing sent, focus back on "Move to…"', async () => {
+    const sent = vi.fn(moved())
+    await openMove({ [MOVE]: sent })
+    await pick('12:15 pm')
+    await press('Keep current time')
+    expect(dialog('Move booking')).toBeNull()
+    expect(document.activeElement.textContent).toBe('Move to…')
+    expect(sent).not.toHaveBeenCalled()
   })
 
   it('no email address: the toast asks to call, with a link, and stays until dismissed', async () => {
     await openMove({ [MOVE]: moved({ customer: { name: 'Priya Shah', phone: '+919825012345' } }) })
-    expect(dialog('Move booking').textContent).toContain('Priya Shah has no email address here. Please call after the move.')
+    expect(dialog('Move booking').textContent).toContain('No email on file. Call Priya after the move: 98250 12345')
+    expect(within(dialog('Move booking')).getByRole('link').getAttribute('href')).toBe('tel:+919825012345')
     await pick('12:15 pm')
     await act(async () => { fireEvent.click(save()) })
     await pass(20000)
@@ -180,7 +204,7 @@ describe('O4 move', () => {
   it('a walk-in without a phone and an email: nobody to call', async () => {
     const customer = { name: 'Walk-in' }
     await openMove({ [ONE]: ok(detail(PRIYA, { customer: { ...customer, name: 'Priya Shah' } })), [MOVE]: moved({ customer }) })
-    expect(dialog('Move booking').textContent).not.toMatch(/email|call/)
+    expect(dialog('Move booking').textContent).not.toMatch(/email|call/i)
     await pick('12:15 pm')
     await act(async () => { fireEvent.click(save()) })
     await pass(10)
@@ -221,7 +245,7 @@ describe('O4 cancel', () => {
     expect(document.activeElement.textContent).toBe(ASK) // not the field: no keyboard over the question
     const text = dialog(ASK).textContent
     expect(text).toContain('Customer gets a full refund of ₹200Refunds reach their bank or UPI in 5–7 working days.')
-    expect(text).toContain('Today, 10:30 am with Shreya')
+    expect(text).toContain('Priya Shah · Mon 14 Dec · 10:30 am with Shreya')
     await press('Yes, cancel booking') // the second half of a double tap
     expect(sent).not.toHaveBeenCalled()
     expect(dialog(ASK)).toBeTruthy()
@@ -268,11 +292,12 @@ describe('O4 cancel', () => {
   })
 
   it.each([
-    [{ name: 'Priya Shah', phone: '+919825012345', email: 'p@example.com' }, 'Priya Shah gets an email about it.'],
-    [{ name: 'Priya Shah', phone: '+919825012345' }, 'We have no email address, so please call Priya Shah.'],
-  ])('who tells the customer: %j', async (customer, words) => {
+    [{ name: 'Priya Shah', phone: '+919825012345', email: 'p@example.com' }, 'We email Priya that the salon cancelled.', 'Shown to the customer in the cancellation email'],
+    [{ name: 'Priya Shah', phone: '+919825012345' }, 'No email on file. Call Priya: 98250 12345', "Only for you, the customer doesn't see it"],
+  ])('who tells the customer: %j', async (customer, words, helper) => {
     await ask({ [ONE]: ok(detail(PRIYA, { customer })) })
     expect(dialog(ASK).textContent).toContain(words)
+    expect(dialog(ASK).textContent).toContain(helper) // the reason goes nowhere without an address
   })
 
   it('Keep booking: nothing sent, focus back on "Cancel booking"', async () => {

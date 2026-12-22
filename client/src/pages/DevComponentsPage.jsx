@@ -17,7 +17,7 @@ import { StickyFooter } from '../components/StickyFooter.jsx'
 import { SummaryCard } from '../components/SummaryCard.jsx'
 import { TimeSlotChip } from '../components/TimeSlotChip.jsx'
 import { Toast, useToast } from '../components/Toast.jsx'
-import { Toggle } from '../components/Toggle.jsx'
+import { Toggle, ToggleRow } from '../components/Toggle.jsx'
 
 const Section = ({ title, children }) => (
   <section className="flex flex-col gap-4 rounded-lg bg-bg-surface p-4">
@@ -157,6 +157,7 @@ export function Component() {
           {[true, false].flatMap((checked) => [['default', {}], ['hover', { 'data-preview': 'hover' }], ['focus', { 'data-preview': 'focus' }], ['disabled', { disabled: true }]].map(([name, props]) => (
             <Toggle key={`${checked} ${name}`} label="Ask for advance" description={`${checked ? 'On' : 'Off'} · ${name}`} checked={checked} onToggle={() => {}} {...props} />
           )))}
+          <ToggleRow label="Haircut" description="45 min · ₹719" openLabel="Edit Haircut" switchLabel="Haircut, shown online" checked onOpen={() => {}} onToggle={() => {}} />
         </div>
       </Section>
       <Section title="StatCard">

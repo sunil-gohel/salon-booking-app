@@ -175,7 +175,7 @@ export function BookingDrawer({ id, version, today, onChanged, onMoved, onClose,
           onRefused={(err) => { setFailure({ title: 'That did not work', message: err.message }); setAttempt((n) => n + 1); onChanged() }}
         />
       )}
-      {sheet === 'cancel' && <OwnerCancelSheet booking={b} today={today} reason={reason} onReason={setReason} onConfirm={cancel} onClose={closeSheet} />}
+      {sheet === 'cancel' && <OwnerCancelSheet booking={b} reason={reason} onReason={setReason} onConfirm={cancel} onClose={closeSheet} />}
     </>
   )
 }

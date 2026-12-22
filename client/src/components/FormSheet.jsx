@@ -1,12 +1,10 @@
-import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Banner } from './Banner.jsx'
 import { Button } from './Button.jsx'
-import { IconButton } from './IconButton.jsx'
 import { Sheet } from './Sheet.jsx'
 
 /**
- * A Sheet with a form (O7, O8): title, X, and Save always in reach at the bottom.
+ * A Sheet with a form (O7, O8): title, fields, Cancel at the end, and Save always in reach at the bottom.
  * Closing it with unsaved changes asks once; closing it again throws them away.
  * @param {React.RefObject<HTMLDialogElement>} ref  close it with ref.current.close()
  * @param {boolean} dirty  @param {boolean} busy  while saving it cannot be closed, or nobody would see how it went
@@ -30,16 +28,15 @@ export function FormSheet({ ref, title, dirty, busy, failure, saveLabel = 'Save'
   return (
     <Sheet ref={ref} labelledBy={id} onClose={onClose} onCancel={(e) => { if (!mayClose()) e.preventDefault() }}>
       <form noValidate className="flex flex-col gap-6" onSubmit={(e) => { e.preventDefault(); if (!busy) { setAsked(false); onSave() } }}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 ref={heading} tabIndex={-1} id={id} className="min-w-0 text-heading-h2 break-words outline-none">{title}</h2>
-          <IconButton icon={X} label="Close" disabled={busy} onClick={() => { if (mayClose()) ref.current.close() }} />
-        </div>
-        {asked && <Banner variant="warning" title="Your changes are not saved" message="Save them below, or close again to discard them." titleRef={bannerTitle} />}
+        <h2 ref={heading} tabIndex={-1} id={id} className="text-heading-h2 break-words outline-none">{title}</h2>
+        {asked && <Banner variant="warning" title="Your changes are not saved" message="Save them below, or cancel again to discard them." titleRef={bannerTitle} />}
         {failure && !asked && <Banner variant="error" title={failure.title} message={failure.message} titleRef={bannerTitle} />}
         {children}
-        <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col border-t border-border-default bg-bg-surface p-4">
+        {/* Directly in the form: in a wrapper of its own it would only stick within that. */}
+        <div className="sticky bottom-0 -mx-4 flex flex-col border-t border-border-default bg-bg-surface p-4">
           <Button type="submit" loading={busy} loadingLabel="Saving…">{saveLabel}</Button>
         </div>
+        <Button variant="ghost" className="-mt-6" disabled={busy} onClick={() => { if (mayClose()) ref.current.close() }}>Cancel</Button>
       </form>
     </Sheet>
   )

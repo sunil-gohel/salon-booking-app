@@ -31,7 +31,7 @@ export function todayData({ shreya = [PRIYA, MEERA], ravi = [RAHUL, ANJALI], ref
 }
 export const detail = (c, over = {}) => ({
   booking: {
-    ...c, customer: { name: c.customer, phone: '+919825012345' }, date: '2026-12-14', staffName: 'Shreya', totalPaise: 161900,
+    ...c, customer: { name: c.customer, phone: '+919825012345' }, date: '2026-12-14', staffId: 'shreya', staffName: 'Shreya', totalPaise: 161900,
     items: [{ name: 'Haircut', durationMin: 45, pricePaise: 71900 }, { name: 'Hair spa', durationMin: 60, pricePaise: 90000 }],
     payment: { mode: 'advance', paidPaise: c.paidPaise, dueAtSalonPaise: c.dueAtSalonPaise }, visitCount: 2,
     allowedActions: { booked: ['waiting', 'in_chair', 'move', 'cancel'], waiting: ['in_chair', 'move', 'cancel'], in_chair: ['completed'] }[c.status] ?? [], ...over,
