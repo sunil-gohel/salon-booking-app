@@ -45,7 +45,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 ### 1.2 Auth
 | Who | How | Details |
 |---|---|---|
-| Owner | httpOnly cookies `access` (JWT, 15 min) + `refresh` (7 days, path `/api/auth`) | `SameSite=Lax`, `Secure` in production. JSON-only API, so a cross-site form cannot post to it (CSRF). |
+| Owner | httpOnly cookies `access` (JWT, 15 min) + `refresh` (7 days, path `/api/auth`) | `SameSite=Lax`, `Secure` in production. JSON-only API, so a cross-site form cannot post to it (CSRF). Both carry `tv` (the owner's `tokenVersion`), compared with the database on every request, so "log out everywhere" works at once. |
 | Customer | **Manage token** in the URL: `/api/manage/:token` | HMAC-signed with `BOOKING_LINK_SECRET`, contains `bookingId` + `manageTokenVersion`; valid until the visit end + 1 day. Works only for that one booking. |
 | Razorpay | `X-Razorpay-Signature` HMAC of the raw body with `RAZORPAY_WEBHOOK_SECRET` | Rejected (400) if the signature does not match. |
 | Scheduler | `X-Jobs-Secret: <JOBS_SECRET>` header | Constant-time compare; 403 otherwise. |
@@ -104,7 +104,7 @@ There is deliberately **no** "verify payment" endpoint called by the browser: th
 | 13 | `POST /api/auth/signup` | O1 Sign up | Create owner + empty salon (`isLive: false`), set cookies |
 | 14 | `POST /api/auth/login` | O1 Log in | Check password (bcrypt), lockout after 5 tries, set cookies |
 | 15 | `POST /api/auth/refresh` | silent | New access cookie if refresh cookie + `tokenVersion` are valid |
-| 16 | `POST /api/auth/logout` | O3 menu | Clear cookies; `?all=true` bumps `tokenVersion` (log out everywhere) |
+| 16 | `POST /api/auth/logout` | O3 menu | Clear cookies; `?all=true` bumps `tokenVersion` (log out everywhere): the next request of every other device is a 401, open sockets of this owner are closed |
 | 17 | `GET /api/auth/me` | owner pages start | Owner + salon summary (with `timezone`, `area`, `city`), or 401 |
 | 18 | `GET /api/auth/socket-token` | O3 | 60-second token to open the Socket.io connection |
 
@@ -367,11 +367,11 @@ Body `{ "status": "waiting" | "in_chair" | "completed" | "no_show" }`. Allowed m
 All owner availability checks use the slot engine with **lead time 0** (`dayAvailability({ leadMin: 0 })`), so the next 15-minute mark counts; customers keep the 30-minute lead.
 - `POST /api/owner/bookings/:id/move { staffId?, start }`: only `booked` / `waiting`; the new stylist must do every service (else 400 `staffId`). The engine re-checks with the booking's **own blocks counted as free** (`loadTaken(..., { ignoreBookingId })`), so it can shift by 15 minutes. Then old blocks are deleted and new ones claimed; on E11000 the old blocks are put back and the answer is 409 `SLOT_TAKEN` with `nearby`. History gets `{ status: "moved", by: "salon" }`.
 - `POST /api/owner/bookings/:id/cancel { reason? }`: only `booked` / `waiting` → `cancelled`, `cancelledBy: "salon"`, all blocks deleted (the slot is bookable again at once). If `paidPaise > 0` the response has `refund: { pending: true, amountPaise }`; the Razorpay refund itself comes in step 5.
-- `GET /api/owner/free-now?serviceIds=a,b` → `{ time: "10:30", totalMin, staff: [ { staffId, name, free: true } | { staffId, name, free: false, nextTime: "12:15" | null } ] }` for every active stylist who can do all services.
+- `GET /api/owner/free-now?serviceIds=a,b` → `{ time: "10:30", totalMin, staff: [ { staffId, name, free: true } | { staffId, name, free: false, nextTime: "12:15" | null } ] }` for every active stylist. Who cannot do all services has `free: false, nextTime: null` and `cannotDo: ["Hair colour"]`, so O5 can say why.
 - Owner endpoints accept the salon's hidden services; a service or stylist of another salon → 404.
 
 ## 4. Real-time events (Socket.io)
-Connect to the Render URL with the token from endpoint 18: `io(API_URL, { auth: (cb) => getSocketToken().then((token) => cb({ token })) })`. A function, because the token lives 60 seconds and every reconnect needs a fresh one. The token must have `typ: "socket"`; missing, wrong or expired → `connect_error` with `UNAUTHENTICATED`. The server joins the socket to room `salon:<salonId>` taken from the token, never from the client. CORS allows `CLIENT_URL` only.
+Connect to the Render URL with the token from endpoint 18: `io(API_URL, { auth: (cb) => getSocketToken().then((token) => cb({ token })) })`. A function, because the token lives 60 seconds and every reconnect needs a fresh one. The token must have `typ: "socket"`; missing, wrong or expired → `connect_error` with `UNAUTHENTICATED`. The token carries `tv` too and is checked against the database. The server joins the socket to the rooms `salon:<salonId>` and `owner:<ownerId>` taken from there, never from the client; "log out everywhere" closes everything in the owner's room (the client sees `io server disconnect`, reads Today again and lands on the login). CORS allows `CLIENT_URL` only.
 
 | Event | Payload | When |
 |---|---|---|

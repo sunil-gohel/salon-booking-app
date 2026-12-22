@@ -47,7 +47,7 @@ No `customers` collection in MVP: customers book as guests. "3rd visit" in O4 is
 | passwordHash | String, required | bcrypt hash, never the password |
 | phone | String | Shown to customers to call the salon |
 | salonId | ObjectId → salons | One owner = one salon in MVP |
-| tokenVersion | Number, default 0 | Bump to log out all devices (invalidates refresh tokens) |
+| tokenVersion | Number, default 0 | Bump to log out all devices (every access, refresh and socket token carries it) |
 | failedLogins, lockedUntil | Number, Date | "After 5 tries, wait 10 minutes" (O1) |
 
 ### 3.2 `salons`

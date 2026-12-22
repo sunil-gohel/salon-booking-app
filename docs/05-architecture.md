@@ -79,7 +79,7 @@ Vercel rewrites `/api/*` to the Render URL, so the browser sees the API on the *
 | Token in localStorage | Simplest | Any XSS bug can steal it |
 | **httpOnly cookie via same-origin rewrite (chosen)** | JS cannot read the token; no CORS or third-party-cookie problems | Need the rewrite + CSRF care (SameSite=Lax, JSON-only API) |
 
-- Access token (JWT, 15 min) + refresh token (7 days), both httpOnly cookies. Passwords hashed with bcrypt.
+- Access token (JWT, 15 min) + refresh token (7 days), both httpOnly cookies. Every owner request also compares the token's `tokenVersion` with the database: one small read more, but "log out everywhere" works at once and not only when the 15 minutes are over. Passwords hashed with bcrypt.
 - Socket.io connects **directly** to the Render URL (WebSockets are not sent through the rewrite). It authenticates with a short-lived socket token from `GET /api/auth/socket-token`.
 - Customers never log in. "Manage booking" uses a signed link token that only works for that one booking.
 
