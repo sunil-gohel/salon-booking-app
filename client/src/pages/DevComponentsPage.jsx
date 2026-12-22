@@ -1,0 +1,84 @@
+// Dev only (see routes.jsx): every Figma variant side by side, to compare with 03.1 Components.
+import { Phone, Scissors } from 'lucide-react'
+import { Banner } from '../components/Banner.jsx'
+import { Button } from '../components/Button.jsx'
+import { Input } from '../components/Input.jsx'
+import { StatusPill } from '../components/StatusPill.jsx'
+import { Toast, useToast } from '../components/Toast.jsx'
+
+const Section = ({ title, children }) => (
+  <section className="flex flex-col gap-4 rounded-lg bg-bg-surface p-4">
+    <h2 className="text-heading-h2">{title}</h2>
+    {children}
+  </section>
+)
+const Cell = ({ name, children }) => (
+  <div className="flex flex-col items-start gap-2">
+    <span className="text-caption text-text-secondary">{name}</span>
+    {children}
+  </div>
+)
+
+const BUTTON_STATES = {
+  Default: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus' }, Pressed: { 'data-preview': 'pressed' },
+  Disabled: { disabled: true }, Loading: { loading: true, loadingLabel: 'Booking…' },
+}
+const INPUT_STATES = {
+  Default: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus', defaultValue: '98250 12345' }, Filled: { defaultValue: '98250 12345' },
+  Error: { defaultValue: '98250 12345', error: 'Enter a valid 10-digit mobile number' }, Disabled: { defaultValue: '98250 12345', disabled: true },
+}
+const TOAST = { message: 'New booking · Priya Shah · 10:30 am', actionLabel: 'View' }
+
+export function Component() {
+  const toast = useToast()
+  return (
+    <main className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 py-8">
+      <h1 className="text-heading-h1">Components</h1>
+
+      <Section title="Button">
+        {['primary', 'secondary', 'ghost'].map((variant) => (
+          <div key={variant} className="flex flex-wrap gap-4">
+            {Object.entries(BUTTON_STATES).map(([name, props]) => (
+              <Cell key={name} name={`${variant} · ${name}`}><Button variant={variant} {...props}>Book now</Button></Cell>
+            ))}
+            <Cell name={`${variant} · Icon`}><Button variant={variant} icon={Scissors}>Book now</Button></Cell>
+          </div>
+        ))}
+      </Section>
+
+      <Section title="Input">
+        <div className="grid gap-6 tablet:grid-cols-3">
+          {Object.entries(INPUT_STATES).map(([name, props]) => (
+            <Cell key={name} name={name}>
+              <Input label="Phone number" helperText="We'll send booking updates here" icon={Phone} type="tel" autoComplete="off" placeholder="98765 43210" {...props} />
+            </Cell>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="StatusPill">
+        <div className="flex flex-wrap gap-4">
+          {['booked', 'waiting', 'in_chair', 'completed', 'cancelled', 'no_show'].map((s) => <StatusPill key={s} status={s} />)}
+        </div>
+      </Section>
+
+      <Section title="Banner">
+        <div className="grid gap-4 tablet:grid-cols-2">
+          {['info', 'success', 'warning', 'error'].map((v) => (
+            <Banner key={v} variant={v} title="Short title: what happened" message="One line: what it means and what to do next." />
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Toast">
+        <div className="grid gap-4 tablet:grid-cols-3">
+          {['default', 'success', 'error'].map((v) => <Toast key={v} variant={v} {...TOAST} />)}
+        </div>
+        <div className="flex flex-wrap gap-4">
+          <Button variant="secondary" onClick={() => toast.show(TOAST)}>Show toast (6 s)</Button>
+          <Button variant="secondary" onClick={() => toast.show({ variant: 'error', message: 'Could not save the booking' })}>Show error (stays)</Button>
+        </div>
+      </Section>
+    </main>
+  )
+}

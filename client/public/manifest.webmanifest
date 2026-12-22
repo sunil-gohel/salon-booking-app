@@ -1,0 +1,17 @@
+{
+  "name": "Salon Booking",
+  "short_name": "Salon",
+  "description": "Book your salon visit in a minute. No app, final price upfront.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "lang": "en",
+  "background_color": "#FAF8F7",
+  "theme_color": "#6E3466",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
