@@ -32,13 +32,13 @@ const LoadError = ({ what, onRetry }) => (
 
 function DateStrip({ days, selected, onSelect }) {
   const strip = useRef(null)
-  // A date from the link can be far to the right.
+  // The selected day is always in view, in the middle: from a link, after a tap at the edge, or when a full day was skipped.
   useEffect(() => {
     const chip = strip.current.querySelector('input:checked')?.parentElement
     if (chip) strip.current.scrollLeft = chip.offsetLeft - strip.current.offsetLeft - strip.current.clientWidth / 2 + chip.offsetWidth / 2
-  }, [])
+  }, [selected])
   // One day stays in view, so people see where they are.
-  const scroll = (direction) => strip.current.scrollBy({ left: direction * Math.max(strip.current.clientWidth - 68, 272) })
+  const scroll = (direction) => strip.current.scrollBy({ left: direction * Math.max(strip.current.clientWidth - 74, 296) })
   return (
     <>
       <div className="flex items-center gap-1">
@@ -119,7 +119,7 @@ export function TimeStep({ salon, person, picked, date, time, onChange, onBack, 
         />
       )}
       {days.error && <LoadError what="dates" onRetry={days.reload} />}
-      {!days.data && !days.error && <div aria-hidden="true" data-skeleton className="flex gap-2 overflow-hidden">{[1, 2, 3, 4, 5].map((n) => <Bone key={n} className="h-[4.75rem] w-[3.75rem] shrink-0" />)}</div>}
+      {!days.data && !days.error && <div aria-hidden="true" data-skeleton className="flex gap-2 overflow-hidden">{[1, 2, 3, 4, 5].map((n) => <Bone key={n} className="h-[4.75rem] w-[4.125rem] shrink-0" />)}</div>}
       {days.data && <DateStrip days={days.data.days} selected={selected} onSelect={(d) => onChange({ date: d })} />}
       <p className="text-caption text-text-secondary">{`Only times that fit your ${formatDuration(totals.min)} visit are shown.`}</p>
 

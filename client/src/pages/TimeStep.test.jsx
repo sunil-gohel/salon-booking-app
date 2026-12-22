@@ -198,6 +198,19 @@ describe('C5 pick date & time', () => {
     expect(next().getAttribute('aria-disabled')).toBe('true')
   })
 
+  it('the selected day is scrolled to the middle: from the link and after a tap', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(332)
+    const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function () { return this.matches('label') ? [...this.parentElement.children].indexOf(this) * 200 : 0 })
+    try {
+      await open(url('&staff=shreya&date=2026-12-17'))
+      const strip = await group('Date')
+      expect(strip.scrollLeft).toBe(600 - 166)
+      strip.scrollLeft = 0
+      fireEvent.click(within(strip).getAllByRole('radio')[0])
+      await waitFor(() => expect(strip.scrollLeft).toBe(-166)) // a real browser stops at 0
+    } finally { width.mockRestore(); left.mockRestore() }
+  })
+
   it('the arrows scroll the strip without a swipe', async () => {
     await open(url())
     const strip = await group('Date')
