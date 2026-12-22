@@ -1,0 +1,54 @@
+# Figma notes — O1, O3 and the simple O4
+
+Read once on 2026-12-23 in the browser (the MCP limit was used up), so nobody has to do it again. Text and looks are as drawn; sizes are measured on the screen.
+
+## O1 · Log in / Sign up (page 04 Wireframes, "Owner · Account, bookings & settings", nodes `13:1116`, `13:1142`)
+| Part | Log in | Sign up |
+|---|---|---|
+| Top line, title | "Salon Booking · for owners", "Welcome back" | same, "Get your salon online" |
+| Switch | Log in / Sign up, the current one white on `bg/subtle` | same |
+| Error | Banner "Email or password is wrong" / "Check both and try again. After 5 tries, wait 10 minutes." | — |
+| Fields | Email, Password with "Show" inside | Your name, Salon name ("Used in your booking link"), Mobile number, Email, Password ("At least 8 characters", "Show") |
+| Button | "Log in" | "Create account · free" |
+| Below | "Forgot password?" | "Next: 4 quick setup steps (O2). Free, no card needed." |
+
+Designer's notes: the error never says which field is wrong but says what to do next; "Show" and correct autocomplete; the limit is told up front; only what is needed to go live, with a helper text saying why; labels always visible.
+
+In code (`client/src/pages/OwnerLoginPage.jsx`), different on purpose:
+- The product name is "SalonBook", as in the `Logo` component.
+- **No mobile number** (decided 2026-12-23: name, salon name, email, password). It can be added in O9.
+- **No "Forgot password?"**: there is no endpoint for it yet, and a link that does nothing is worse than none.
+- The limit is always on the page, not only in the error. A locked account: "Too many tries. Try again at 7:42 pm", on the salon's clock, rounded up to the next minute.
+- The wrong password has no red border: the generic error blames no field.
+- Two addresses, `/owner/login` and `/owner/signup`. `?next=` brings the owner back to the page they wanted; only `/owner…` paths are accepted.
+
+## O3 · Today (page 05 UI, nodes `33:2465` 360, `33:2574` 1440, states `105:738`)
+| Part | 360 | 1440 |
+|---|---|---|
+| Header | "Today · Mon 14 Dec", "Glow Unisex Salon · 10:40 am", bell, full-width "Add walk-in" | "Today · Monday, 14 Dec", "10:40 am · 12 bookings · 3 stylists working", New booking, Add walk-in |
+| Menu | — | sidebar 240: salon, area, NavItems Today, Bookings, Services, Staff, Share link, Settings |
+| Stats | 2 × 2: Booked, In chair, Waiting, Taken today (brand) | 5 in a row, with To check out |
+| Bookings | "Now", then "Later today" | a column per stylist: name, "Hair & colour · free at 12:15", cards, dashed break |
+| Toast | bottom | bottom right |
+
+Notes, and where they live:
+1. The setup warning comes from `setupGaps` of `GET /owner/salon`, cannot be dismissed, goes away when the gap is fixed. It sits above the stats. One action per gap, in this order: openingHours → "Set opening hours" (O9), services → "Show a service online" (O7), staff → "Add hours for <name>", or "Add a stylist" if there is none (O8).
+2. The copy says what the customer sees ("no times"), not a system state.
+3. The refund warning sits right under the stats. One refund: "Open booking".
+4. Banners are `role="status"`; their action is a real button after the text.
+5. The Toast region is polite; every card is one button that opens O4; the sidebar is a `<nav>` with `aria-current`.
+
+In code (`OwnerLayout.jsx`, `OwnerTodayPage.jsx`, `lib/today.js`, `lib/live.js`):
+- **"Now"** = waiting, in the chair, then booked visits whose time has come. A third group **"Done"** keeps completed visits and no-shows findable.
+- An event only triggers a new `GET /owner/today`; new bookings and status changes come from comparing two answers, so they are told the same way with and without the socket.
+- "Live" / "Reconnecting…" next to the time. Without the socket, or after a failed request: every 30 s.
+- 768 and up gets the 1440 layout, with as many columns as fit. Most laptops are narrower than 1440.
+- Several refunds: one button per booking (at most 3 at a time), because the filtered O6 list does not exist yet.
+- The column says "busy till …" or the next break. "Free at …" and "3 stylists working" would need the working hours in `/owner/today`.
+
+**Not designed, please decide:** the menu on a phone (code: under the list); where "Log out" lives (code: under the menu); what the bell does (left out: a button without a job); what "New booking" opens; no-bookings texts; the Live status; tablet.
+
+## O4 · Booking drawer (page 04 Wireframes, node `12:635`)
+Bottom sheet: name, X, phone · 3rd visit, Call; box with time and stylist, services with prices, money; status; one main action, Move to…, No-show, Cancel booking. Notes: Esc / X closes and the focus stays inside; one primary action per status; "Move to…" is the keyboard way to drag.
+
+Built now (`BookingDrawer.jsx`): reading, Check in / Start / Complete / No-show (only what `allowedActions` allows, the first one primary) and "Try refund again". Later: move, cancel. On a wide screen it is the same centered sheet; no desktop drawer is drawn.

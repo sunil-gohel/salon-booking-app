@@ -80,6 +80,8 @@ _Last updated: 2026-12-22_
 - C5: strike-through on Taken / Full / Closed is in the notes but not in the drawn variants; the Button note on `03.1 Components` still says min width 88 (seen 2026-12-22), the token is 96. To fix in Figma.
 - Optional: show O3 Today to 2–3 real salon owners and note their feedback in `docs/01-research.md`.
 
+- Step 8a ✅ (2026-12-23) owner app: O1 log in / sign up, session with `?next=`, O3 Today (live + polling, setup and refund warnings, toast), simple O4 drawer. New components in code: StatCard, BookingCard, NavItem, Sheet. Next: O5 walk-in, the rest of O4, O6–O10.
+
 ## Gaps found while building the components (Figma has no token or no answer; nothing invented as a color)
 - [x] Sizes and border widths are Figma variables now (`size/*`, `border-width/*`) and in `client/tailwind.config.js`: `size-icon-md`, `size-touch`, `h-control`, `min-w-button-min-width` (96, was 88), `border-width-strong`. A test keeps the raw numbers out of components.
 - [x] Icons 14 → 16 (`size/icon-sm`), spinner 18 → 20 (`size/icon-md`), Button Secondary border 1.5 → 1. Focus ring radius = control radius + 4 is a rule, not a token.
@@ -93,7 +95,8 @@ _Last updated: 2026-12-22_
 - [x] C4 states (loading, failed, no stylist fits, all full) are in Figma now and built: `docs/figma-notes-c4.md`.
 - C5: loading, errors and "no free day" are not designed. Code: `docs/figma-notes-c5.md`.
 - C7: Edit links on SummaryCard, loading, "couldn't check your time" and the payment errors are not designed. The Figma screen shows the hold timer on C7, but the hold starts only with the tap on Pay: move that Banner to C8. C8 and C9 have wireframes only. Code: `docs/figma-notes-c7.md`.
-- Bottom sheets need a scrim color (page darkened behind the sheet): no token. Code: `text/primary` at 50 % on the demo checkout.
+- [x] Scrim behind bottom sheets: `overlay/scrim` = `text/primary` at 50 % (decided 2026-12-23) → `backdrop:bg-overlay-scrim` in `Sheet.jsx`, used by the demo checkout and O4. The Figma variable was not checked: the MCP limit was used up.
+- O1 and O4 have wireframes only; O3 has open questions (menu and log out on a phone, bell, "New booking", tablet): `docs/figma-notes-o1-o3.md`.
 - Desktop layout of C2–C5 is not designed. Decided 2026-12-22: customer pages (C2–C10) are one centered column, max 560 (`max-w-customer`); owner pages use the full width; the footer is part of the page from 1440.
 - [x] Skeleton blocks are `border/default` (decided 2026-12-22; `bg/subtle` was too faint on `bg/canvas`).
 - [x] `Logo` → `client/public/icons`: `icon.svg` (favicon), 192 / 512 with the rounded corners, maskable 512 and apple-touch 180 full-bleed because the phone cuts the shape itself. The horizontal lockup is not used on a page yet.

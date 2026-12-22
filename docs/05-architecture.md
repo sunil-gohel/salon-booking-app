@@ -144,7 +144,7 @@ sequenceDiagram
 
 | | Local | Production |
 |---|---|---|
-| Client | Vite dev server `:5180`, proxy `/api` → `:4100` (`VITE_API_PROXY`) | Vercel, rewrite `/api/*` → Render |
+| Client | Vite dev server `:5180`, proxy `/api` and `/socket.io` → `:4100` (`VITE_API_PROXY`) | Vercel, rewrite `/api/*` → Render; `VITE_SOCKET_URL` = the Render URL for live updates |
 | API | `node --watch` on `:4100` | Render free web service |
 | DB | Atlas free cluster (separate `dev` database) | Atlas free cluster (`prod` database) |
 | Payments | Razorpay test keys | Razorpay test keys (portfolio stays in test mode) |
