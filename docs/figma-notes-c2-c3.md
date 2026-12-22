@@ -44,5 +44,7 @@ Designer's notes: "Open now" answers the first question without a call. Price + 
 | StickyFooter | padding 12 / 16, gap 12, `bg/surface`, top border 1 `border/default`. Summary `Caption` `text/secondary`, total `Price`; Disabled: "Pick at least 1 service", "₹0" in `text/disabled`. Total in an `aria-live="polite"` region: "2 services, 1 hour 45 minutes, rupees 1619". Disabled button stays focusable and has a visible reason. |
 
 ## Decisions after the design (Sunil, 2026-12-22)
-- Error Toast: an IconButton (X, "Dismiss") closes it. No shadow on toasts for now.
+- Error Toast: an IconButton (X, "Dismiss") closes it. The shadow came later the same day.
 - Input with Error + Focus: the border stays `status/error`, the focus ring sits outside the border.
+
+Newer: `figma-notes-c4.md` (tokens, Toast shadow, C4).

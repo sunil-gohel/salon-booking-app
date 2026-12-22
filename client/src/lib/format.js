@@ -32,6 +32,15 @@ export function formatDay(moment, timeZone) {
 // The API's salon-local dates, "2026-12-14" → "Mon 14 Dec". Read and written in UTC, so it cannot shift.
 export const formatDate = (date) => formatDay(`${date}T00:00:00Z`, 'UTC')
 
+// "Today", "Tomorrow", then "Wed 16 Dec". `today` comes from the API: the salon's date, not the phone's.
+export function formatDayWord(date, today) {
+  const days = (Date.parse(date) - Date.parse(today)) / 86_400_000
+  return ['Today', 'Tomorrow'][days] ?? formatDate(date)
+}
+
+// (['A', 'B', 'C'], 'or') → "A, B or C"
+export const joinWords = (words, last) => [words.slice(0, -1).join(', '), words.at(-1)].filter(Boolean).join(` ${last} `)
+
 // Minutes → "45 min", "1h", "1h 45m"
 export function formatDuration(min) {
   if (min < 60) return `${min} min`

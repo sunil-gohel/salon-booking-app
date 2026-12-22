@@ -1,0 +1,41 @@
+// The frame of every booking step (C3–C7): header with back button and Stepper, content, footer.
+import { ChevronLeft } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { useLocation } from 'react-router'
+import { IconButton } from '../components/IconButton.jsx'
+import { Stepper } from '../components/Stepper.jsx'
+import { formatDuration, speakDuration, speakPaise } from '../lib/format.js'
+
+export function StepPage({ salon, title, step, backLabel, onBack, footer, children }) {
+  // The button that led here is gone, and the focus with it. On the heading, a screen reader says the new step.
+  // Not on a page opened by its link ('default'): there the browser starts at the top.
+  const heading = useRef(null)
+  const opened = useRef(useLocation().key === 'default')
+  useEffect(() => { if (!opened.current) heading.current.focus({ preventScroll: true }) }, [])
+  return (
+    <main className="flex min-h-dvh flex-col">
+      <header className="border-b border-border-default bg-bg-surface">
+        <div className="mx-auto flex w-full max-w-[768px] flex-col gap-3 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <IconButton icon={ChevronLeft} label={backLabel} onClick={onBack} />
+            <div className="min-w-0 flex-1">
+              <h1 ref={heading} tabIndex={-1} className="text-heading-h3 outline-none">{title}</h1>
+              <p className="text-caption text-text-secondary">{[salon.name, salon.address?.area].filter(Boolean).join(' · ')}</p>
+            </div>
+          </div>
+          <Stepper current={step} />
+        </div>
+      </header>
+      <div className="mx-auto flex w-full max-w-[768px] flex-1 flex-col gap-3 px-4 py-4 desktop:flex-none">{children}</div>
+      {footer}
+    </main>
+  )
+}
+
+/** Services, duration and total of the picked services, to see and to hear (footer of C3 and C4). */
+export function totalsOf(picked) {
+  const min = picked.reduce((sum, s) => sum + s.durationMin, 0)
+  const paise = picked.reduce((sum, s) => sum + s.pricePaise, 0)
+  const count = `${picked.length} service${picked.length === 1 ? '' : 's'}`
+  return { paise, summary: `${count} · ${formatDuration(min)}`, spoken: `${count}, ${speakDuration(min)}, ${speakPaise(paise)}` }
+}

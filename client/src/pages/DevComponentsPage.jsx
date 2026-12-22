@@ -4,6 +4,7 @@ import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
 import { IconButton } from '../components/IconButton.jsx'
 import { Input } from '../components/Input.jsx'
+import { OptionCard } from '../components/OptionCard.jsx'
 import { ServiceCard } from '../components/ServiceCard.jsx'
 import { StatusPill } from '../components/StatusPill.jsx'
 import { Stepper } from '../components/Stepper.jsx'
@@ -78,6 +79,18 @@ export function Component() {
             </div>
           )))}
           <div className="max-w-[328px]"><ServiceCard {...HAIRCUT} unavailable="Not available today" /></div>
+        </div>
+      </Section>
+
+      <Section title="OptionCard">
+        <div className="grid gap-4 tablet:grid-cols-2">
+          {[false, true].map((selected) => Object.entries({ Default: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus' }, Pressed: { 'data-preview': 'pressed' } }).map(([name, props]) => (
+            <div key={`${selected}${name}`} className="flex max-w-[328px] flex-col gap-2">
+              <span className="text-caption text-text-secondary">{`${selected ? 'Selected' : 'Not selected'} · ${name}`}</span>
+              <OptionCard name={`${selected}${name}`} title="Shreya" description="Senior stylist · Next free: Today · 10:30 am" selected={selected} onSelect={() => {}} {...props} />
+            </div>
+          )))}
+          <div className="max-w-[328px]"><OptionCard name="off" title="Ravi" description="Doesn't do Hair spa" disabled /></div>
         </div>
       </Section>
 

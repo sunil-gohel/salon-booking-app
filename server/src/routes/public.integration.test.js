@@ -100,7 +100,7 @@ describe('availability', () => {
     const next = async (...services) => (await get(`/salons/glow-studio/availability/next?serviceIds=${services.map((s) => s._id).join(',')}`)).body
     const { haircut, colour, beard } = demo.services
     const cut = await next(haircut)
-    expect(cut.totalMin).toBe(45)
+    expect(cut).toMatchObject({ totalMin: 45, today: utcToZoned(new Date(), 'Asia/Kolkata').date })
     expect(cut.staff.map((s) => s.staffId)).toEqual([String(demo.staff.shreya._id), String(demo.staff.ravi._id)])
     // The same answer as the day view of that date.
     for (const [staffId, slot] of [['any', cut.any], ...cut.staff.map((s) => [s.staffId, s.next])]) {

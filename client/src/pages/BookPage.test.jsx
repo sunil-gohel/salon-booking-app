@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSalonCache } from '../lib/salon.js'
-import { answer, BEARD, COLOUR, HAIRCUT, KERATIN, ok, openPage, salonData } from '../test/salon.jsx'
+import { answer, answerBoth, BEARD, COLOUR, HAIRCUT, KERATIN, nextData, ok, openPage, salonData } from '../test/salon.jsx'
 
 beforeEach(clearSalonCache)
 afterEach(() => vi.unstubAllGlobals())
@@ -64,7 +64,7 @@ describe('C3 choose services', () => {
   })
 
   it('Continue goes on, and back returns to the same choice (not one tap at a time)', async () => {
-    answer(ok())
+    answerBoth(ok(), ok(nextData()))
     const r = await open('/s/glow-studio', URL)
     fireEvent.click(box('Haircut'))
     await waitFor(() => expect(box('Haircut').checked).toBe(true))

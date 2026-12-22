@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDay, formatDuration, formatPaise, formatTime, formatTimeRange, speakDuration, speakPaise } from './format.js'
+import { formatDate, formatDay, formatDayWord, formatDuration, formatPaise, formatTime, formatTimeRange, joinWords, speakDuration, speakPaise } from './format.js'
 
 const IST = 'Asia/Kolkata'
 
@@ -42,4 +42,15 @@ describe('durations', () => {
 it('speakPaise: words, because "₹" is skipped or misread by many screen readers', () => {
   expect(speakPaise(161900)).toBe('rupees 1619')
   expect(speakPaise(71950)).toBe('rupees 719.50')
+})
+
+it('day words: today, tomorrow, then the date; also over the end of a year', () => {
+  expect(formatDayWord('2026-12-14', '2026-12-14')).toBe('Today')
+  expect(formatDayWord('2027-01-01', '2026-12-31')).toBe('Tomorrow')
+  expect(formatDayWord('2026-12-16', '2026-12-14')).toBe('Wed 16 Dec')
+})
+
+it('lists in words; a name that contains the word stays whole', () => {
+  expect([['A'], ['A', 'B'], ['A', 'B', 'C']].map((w) => joinWords(w, 'or'))).toEqual(['A', 'A or B', 'A, B or C'])
+  expect(joinWords(['Cut or trim', 'Spa'], 'and')).toBe('Cut or trim and Spa')
 })

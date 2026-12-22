@@ -175,8 +175,8 @@ CLIENT_URL=http://localhost:5180
 - **Tokens**: `tailwind.config.js` holds the Figma variables under their Figma names (`brand/primary` → `bg-brand-primary`) and replaces Tailwind's theme, so a value that is not in Figma has no class.
 - **API**: only through `src/lib/api.js`. Cookies always, errors as `{ code, message, details }` (plus `NETWORK_ERROR`, `BAD_RESPONSE`), one shared `/auth/refresh` after a 401 `UNAUTHENTICATED`, then the request once more.
 - **Money and time**: `src/lib/format.js`. Every time function needs the salon timezone and throws without it.
-- **Salon data**: `src/lib/salon.js` keeps the answer of `GET /salons/:slug` in memory for 5 minutes, so C2 → C3 → C4 costs one request. `pages/WithSalon.jsx` handles loading, slow start (after 3 s), 404 and errors for every page that needs a salon.
-- **Booking state** lives in the URL: `/s/:slug/book?services=id1,id2&step=stylist`. Each tap replaces the history entry, each step adds one, so "back" goes one step back. Unknown or unavailable ids are ignored.
+- **Salon data**: `src/lib/salon.js` keeps the answer of `GET /salons/:slug` in memory for 5 minutes, so C2 → C3 → C4 costs one request. C4 adds one more for the free times (`src/lib/nextFree.js`, never cached). `pages/WithSalon.jsx` handles loading, slow start (after 3 s), 404 and errors for every page that needs a salon.
+- **Booking state** lives in the URL: `/s/:slug/book?services=id1,id2&staff=id&step=stylist` (no `staff` = any). `pages/StepPage.jsx` is the frame of every step. Each tap replaces the history entry, each step adds one, so "back" goes one step back. Unknown or unavailable ids are ignored.
 - **PWA**: manifest and icons only; no service worker yet.
 
 ## 7. Free-tier limits we design around (checked 15 Dec 2026)

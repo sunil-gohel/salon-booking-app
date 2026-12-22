@@ -108,7 +108,8 @@ publicRouter.get('/salons/:slug/availability/next', async (req, res) => {
     }
     return null
   }
-  res.json({ totalMin: c.totalMin, any: firstFree('any'), staff: able.map((s) => ({ staffId: String(s._id), next: firstFree(s._id) })) })
+  // `today` in the salon's city: the client says "Today" / "Tomorrow" without trusting the phone's clock.
+  res.json({ today: from, totalMin: c.totalMin, any: firstFree('any'), staff: able.map((s) => ({ staffId: String(s._id), next: firstFree(s._id) })) })
 })
 
 // 5. POST /api/bookings — C7 Confirm & pay

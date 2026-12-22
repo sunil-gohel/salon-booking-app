@@ -209,10 +209,11 @@ For `any`, each time appears once with the stylist chosen by `pickStylist` (docs
 ### 3.3b `GET /api/salons/:slug/availability/next`
 Query: `serviceIds`. C4 shows the next free time of every stylist. With 3.2 + 3.3 that needs two requests per stylist, too slow on 4G; this is one.
 ```json
-{ "totalMin": 45,
+{ "today": "2026-12-14", "totalMin": 45,
   "any": { "date": "2026-12-14", "time": "10:00", "start": "2026-12-14T04:30:00.000Z", "staffId": "…", "staffName": "Shreya" },
   "staff": [ { "staffId": "…", "next": { "…": "same shape" } }, { "staffId": "…", "next": null } ] }
 ```
+- `today` = the salon's date, so the client can say "Today" without trusting the phone's clock.
 - Looks at the whole booking window, day by day, with the same engine as 3.3: a slot here equals `fastest` of that day.
 - `staff` holds only stylists who can do **all** services. `next: null` = no free time in the booking window. `any: null` = nobody has one.
 
