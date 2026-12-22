@@ -9,7 +9,9 @@ const LOOK = {
   error: 'bg-bg-surface outline-2 -outline-offset-2 outline-status-error',
   disabled: 'bg-bg-subtle outline-1 -outline-offset-1 outline-border-default',
 }
+// Focus: the border itself turns plum. With an error it stays red, and a ring appears outside it (2px, 2px gap).
 const FOCUS = 'field-focused:outline-2 field-focused:-outline-offset-2 field-focused:outline-border-focus'
+const FOCUS_RING = 'relative field-focused:after:pointer-events-none field-focused:after:absolute field-focused:after:-inset-1 field-focused:after:rounded-[14px] field-focused:after:border-2 field-focused:after:border-border-focus'
 
 /**
  * All other props (type, value, onChange, autoComplete, inputMode, ref …) go to the <input>.
@@ -25,7 +27,7 @@ export function Input({ label, helperText, error, icon: Icon, disabled = false, 
   return (
     <div className={`flex w-full flex-col gap-2 ${className}`}>
       <label htmlFor={fieldId} className={`text-body-strong ${disabled ? 'text-text-disabled' : 'text-text-primary'}`}>{label}</label>
-      <div data-preview={preview} className={`${FIELD} ${LOOK[disabled ? 'disabled' : error ? 'error' : 'normal']} ${FOCUS}`}>
+      <div data-preview={preview} className={`${FIELD} ${LOOK[disabled ? 'disabled' : error ? 'error' : 'normal']} ${error && !disabled ? FOCUS_RING : FOCUS}`}>
         {Icon && <Icon size={20} aria-hidden="true" className={`shrink-0 ${muted}`} />}
         <input
           id={fieldId}

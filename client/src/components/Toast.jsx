@@ -1,10 +1,11 @@
-import { Bell, Check, CircleAlert } from 'lucide-react'
+import { Bell, Check, CircleAlert, X } from 'lucide-react'
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { IconButton } from './IconButton.jsx'
 
 // Figma: Toast. The look (Toast) and the behaviour (ToastProvider + useToast) in one place.
 const ICONS = { default: Bell, success: Check, error: CircleAlert }
 
-export function Toast({ variant = 'default', message, actionLabel, onAction, ...rest }) {
+export function Toast({ variant = 'default', message, actionLabel, onAction, onDismiss, ...rest }) {
   const Icon = ICONS[variant]
   return (
     <div className="flex w-full items-center gap-3 rounded-md bg-text-primary px-4 py-3 text-text-on-brand" {...rest}>
@@ -14,6 +15,8 @@ export function Toast({ variant = 'default', message, actionLabel, onAction, ...
         // 20px text, 44px touch target: the padding is taken back by the negative margin
         <button type="button" onClick={onAction} className="-my-3 -mr-2 shrink-0 cursor-pointer rounded-sm px-2 py-3 text-label-button outline-current focus-visible:outline-2 focus-visible:-outline-offset-2">{actionLabel}</button>
       )}
+      {/* 44px, but the negative margin keeps the toast as low as its text */}
+      {onDismiss && <IconButton icon={X} label="Dismiss" tone="onDark" onClick={onDismiss} className="-my-3 -mr-3" />}
     </div>
   )
 }
@@ -43,7 +46,6 @@ export function ToastProvider({ children }) {
     return () => clearTimeout(timer)
   }, [stays, current?.id, close])
 
-  const action = current?.actionLabel ?? (current?.variant === 'error' ? 'Dismiss' : undefined)
   return (
     <ToastContext value={value}>
       {children}
@@ -55,8 +57,9 @@ export function ToastProvider({ children }) {
               key={current.id} // a repeated message is a new one: announced again
               variant={current.variant}
               message={current.message}
-              actionLabel={action}
+              actionLabel={current.actionLabel}
               onAction={() => { current.onAction?.(); close() }}
+              onDismiss={current.variant === 'error' ? close : undefined}
               onMouseEnter={() => setHovered(true)}
               onMouseLeave={() => setHovered(false)}
               onFocus={() => setFocused(true)}

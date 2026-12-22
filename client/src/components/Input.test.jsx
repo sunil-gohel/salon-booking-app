@@ -24,6 +24,17 @@ describe('Input', () => {
     expect(screen.queryByText('Helper')).toBeNull()
   })
 
+  it('error + focus: the border stays red and the focus shows as a ring outside it', () => {
+    const { rerender } = render(<Input label="Phone" error="Enter a number" />)
+    const look = () => screen.getByLabelText('Phone').parentElement.className
+    expect(look()).toContain('outline-status-error')
+    expect(look()).not.toContain('field-focused:outline-border-focus') // would repaint the border
+    expect(look()).toContain('field-focused:after:border-border-focus') // the ring, 4px outside
+    rerender(<Input label="Phone" />)
+    expect(look()).toContain('field-focused:outline-border-focus')
+    expect(look()).not.toContain('after:')
+  })
+
   it('two fields on one page do not share ids', () => {
     render(<><Input label="Name" helperText="a" /><Input label="Email" helperText="b" /></>)
     expect(describedBy(screen.getByLabelText('Name'))).toBe('a')

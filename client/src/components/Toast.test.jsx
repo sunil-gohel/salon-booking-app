@@ -36,11 +36,23 @@ describe('Toast', () => {
     expect(screen.queryByText('New booking')).toBeNull()
   })
 
-  it('error stays until it is dismissed, also when no action was given', () => {
+  it('error stays until the X is pressed, with or without an action', () => {
     show({ message: 'Could not save', variant: 'error' })
     pass(60_000)
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByText('Could not save')).toBeNull()
+
+    const onAction = vi.fn()
+    show({ message: 'Still offline', variant: 'error', actionLabel: 'Retry', onAction })
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByText('Still offline')).toBeNull()
+    expect(onAction).not.toHaveBeenCalled()
+  })
+
+  it('other toasts have no X', () => {
+    show({ message: 'Link copied', variant: 'success' })
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
   })
 
   it('one at a time: a new one replaces the old and gets its own 6 s', () => {

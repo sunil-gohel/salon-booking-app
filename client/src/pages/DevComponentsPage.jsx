@@ -1,7 +1,8 @@
 // Dev only (see routes.jsx): every Figma variant side by side, to compare with 03.1 Components.
-import { Phone, Scissors } from 'lucide-react'
+import { ChevronLeft, Phone, Scissors } from 'lucide-react'
 import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
+import { IconButton } from '../components/IconButton.jsx'
 import { Input } from '../components/Input.jsx'
 import { StatusPill } from '../components/StatusPill.jsx'
 import { Toast, useToast } from '../components/Toast.jsx'
@@ -25,7 +26,7 @@ const BUTTON_STATES = {
 }
 const INPUT_STATES = {
   Default: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus', defaultValue: '98250 12345' }, Filled: { defaultValue: '98250 12345' },
-  Error: { defaultValue: '98250 12345', error: 'Enter a valid 10-digit mobile number' }, Disabled: { defaultValue: '98250 12345', disabled: true },
+  Error: { defaultValue: '98250 12345', error: 'Enter a valid 10-digit mobile number' }, 'Error + Focus': { 'data-preview': 'focus', defaultValue: '98250 12345', error: 'Enter a valid 10-digit mobile number' }, Disabled: { defaultValue: '98250 12345', disabled: true },
 }
 const TOAST = { message: 'New booking · Priya Shah · 10:30 am', actionLabel: 'View' }
 
@@ -44,6 +45,14 @@ export function Component() {
             <Cell name={`${variant} · Icon`}><Button variant={variant} icon={Scissors}>Book now</Button></Cell>
           </div>
         ))}
+      </Section>
+
+      <Section title="IconButton">
+        <div className="flex flex-wrap gap-4">
+          {Object.entries({ Default: {}, Hover: { 'data-preview': 'hover' }, Focus: { 'data-preview': 'focus' }, Pressed: { 'data-preview': 'pressed' }, Disabled: { disabled: true } }).map(([name, props]) => (
+            <Cell key={name} name={name}><IconButton icon={ChevronLeft} label="Back" {...props} /></Cell>
+          ))}
+        </div>
       </Section>
 
       <Section title="Input">
@@ -72,7 +81,7 @@ export function Component() {
 
       <Section title="Toast">
         <div className="grid gap-4 tablet:grid-cols-3">
-          {['default', 'success', 'error'].map((v) => <Toast key={v} variant={v} {...TOAST} />)}
+          {['default', 'success', 'error'].map((v) => <Toast key={v} variant={v} {...TOAST} onDismiss={v === 'error' ? () => {} : undefined} />)}
         </div>
         <div className="flex flex-wrap gap-4">
           <Button variant="secondary" onClick={() => toast.show(TOAST)}>Show toast (6 s)</Button>

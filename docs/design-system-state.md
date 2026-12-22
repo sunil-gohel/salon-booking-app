@@ -82,9 +82,10 @@ _Last updated: 2026-12-22_
 ## Gaps found while building the components (Figma has no token or no answer; nothing invented as a color)
 - Icon sizes 14 (StatusPill), 16 (Input error), 18 (Button spinner), 20: raw numbers in Figma, no `icon/*` token.
 - Border widths 1 / 1.5 / 2 and Button min width 88: raw numbers, no token. Focus ring radius 14 is raw too (CSS derives it from `radius/md`).
-- No elevation token: the Toast floats without a shadow.
-- Toast Error "stays until dismissed", but the design has no dismiss control. Code: the action slot shows "Dismiss" when no action is given.
-- Input Error + Focus together is not designed. Code: the focus border wins, the error icon and text stay.
+- No elevation token: the Toast floats without a shadow (decided: fine for now).
+- [x] Toast Error had no dismiss control → decided 2026-12-22: IconButton X, `aria-label="Dismiss"`. Add it to the Figma Toast (Style=Error).
+- [x] Input Error + Focus was not designed → decided 2026-12-22: red border stays, focus ring outside it. Add the variant in Figma.
+- IconButton on a dark surface (Toast) is not designed. Code: white icon, same hover / pressed circles with a dark icon on them.
 - App icon / logo is not designed. Code: white Lucide scissors on `brand/primary` as a stand-in (`client/public/icons`).
 - Button Loading: the variant is wider than Default, the A11y note says the width must not jump. Code follows the note.
 - Breakpoint names in code: `tablet:` (768), `desktop:` (1440); 360 is the base.
