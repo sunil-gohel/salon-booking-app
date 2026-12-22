@@ -48,6 +48,11 @@ export const colors = {
 const rem = (px) => (px === 0 ? '0px' : `${px / 16}rem`)
 const type = (size, line, weight, spacing = 0) => [rem(size), { lineHeight: rem(line), fontWeight: String(weight), letterSpacing: spacing ? `${spacing}px` : '0' }]
 
+// size/touch → size-touch, size/control → h-control, size/icon-md → size-icon-md
+export const sizes = { 'icon-sm': rem(16), 'icon-md': rem(20), 'icon-lg': rem(24), touch: rem(44), control: rem(48), 'button-min-width': rem(96) }
+// border-width/strong → border-width-strong. "width" stays in the name: border-border-strong is a color.
+export const borderWidths = { 'width-default': '1px', 'width-strong': '2px' }
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
@@ -56,6 +61,10 @@ export default {
     screens: { tablet: '768px', desktop: '1440px' },
     colors: { transparent: 'transparent', current: 'currentColor', ...colors },
     spacing: Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16].map((n) => [n, rem(n * 4)])),
+    size: sizes, width: sizes, height: sizes, minWidth: sizes,
+    borderWidth: { DEFAULT: borderWidths['width-default'], ...borderWidths },
+    outlineWidth: borderWidths,
+    boxShadow: { toast: '0 4px 16px rgb(0 0 0 / 0.16)' }, // effect style Shadow/Toast
     borderRadius: { sm: rem(6), md: rem(10), lg: rem(16), xl: rem(24), full: '999px' },
     fontFamily: { sans: ['"Plus Jakarta Sans Variable"', 'system-ui', 'sans-serif'] },
     fontSize: {

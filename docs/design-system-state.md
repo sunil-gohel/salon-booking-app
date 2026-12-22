@@ -80,18 +80,18 @@ _Last updated: 2026-12-22_
 - Optional: show O3 Today to 2–3 real salon owners and note their feedback in `docs/01-research.md`.
 
 ## Gaps found while building the components (Figma has no token or no answer; nothing invented as a color)
-- Icon sizes 14 (StatusPill), 16 (Input error), 18 (Button spinner), 20: raw numbers in Figma, no `icon/*` token.
-- Border widths 1 / 1.5 / 2 and Button min width 88: raw numbers, no token. Focus ring radius 14 is raw too (CSS derives it from `radius/md`).
-- No elevation token: the Toast floats without a shadow (decided: fine for now).
-- [x] Toast Error had no dismiss control → decided 2026-12-22: IconButton X, `aria-label="Dismiss"`. Add it to the Figma Toast (Style=Error).
-- [x] Input Error + Focus was not designed → decided 2026-12-22: red border stays, focus ring outside it. Add the variant in Figma.
+- [x] Sizes and border widths are Figma variables now (`size/*`, `border-width/*`) and in `client/tailwind.config.js`: `size-icon-md`, `size-touch`, `h-control`, `min-w-button-min-width` (96, was 88), `border-width-strong`. A test keeps the raw numbers out of components.
+- Still raw numbers in Figma, no variable: icon 14 (StatusPill), spinner 18 (Button), border 1.5 (Button Secondary), focus ring radius 14 (Input).
+- [x] Effect style `Shadow/Toast` (0 4 16, black 16%) → `shadow-toast`.
+- [x] Toast Error has the IconButton X in Figma and in code, 44 × 44 inside the normal padding (Toast is 68 high then).
+- [x] Input `State=Error focus` is in Figma and matches the code: red border inside, focus ring 2 with a 2 gap. In Figma the variant lies exactly on top of `Error` (both X 1480, Y 40): move it.
 - IconButton on a dark surface (Toast) is not designed. Code: white icon, same hover / pressed circles with a dark icon on them.
 - C2 has a wireframe only. Code: tokens and existing components; differences from the wireframe are listed in `docs/figma-notes-c2-c3.md`.
 - Not designed: loading skeleton, "Waking up…" line, "Salon not found", error with Retry, salon without services. Code: `bg/subtle` blocks, Banner, Button.
 - Desktop layout of C2 / C3 is not designed. Code: one centered column, max 768; the footer is part of the page from 1440.
 - Skeleton blocks (`bg/subtle`) are faint on `bg/canvas`; a stronger tone would need a design decision.
-- App icon / logo is not designed. Code: white Lucide scissors on `brand/primary` as a stand-in (`client/public/icons`).
-- Button Loading: the variant is wider than Default, the A11y note says the width must not jump. Code follows the note.
+- [x] `Logo` → `client/public/icons`: `icon.svg` (favicon), 192 / 512 with the rounded corners, maskable 512 and apple-touch 180 full-bleed because the phone cuts the shape itself. The horizontal lockup is not used on a page yet.
+- [x] Button Loading: only the spinner shows, over the invisible label, so the width stays. Screen readers hear `loadingLabel`.
 - Breakpoint names in code: `tablet:` (768), `desktop:` (1440); 360 is the base.
 
 ## Working notes

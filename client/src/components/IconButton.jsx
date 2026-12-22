@@ -15,10 +15,10 @@ export function IconButton({ icon: Icon, label, tone = 'default', className = ''
     <button
       type="button"
       aria-label={label}
-      className={`inline-flex size-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full focused:outline-2 disabled:pointer-events-none ${TONES[tone]} ${className}`}
+      className={`inline-flex size-touch shrink-0 cursor-pointer items-center justify-center rounded-full focused:outline-width-strong disabled:pointer-events-none ${TONES[tone]} ${className}`}
       {...rest}
     >
-      <Icon size={24} aria-hidden="true" />
+      <Icon aria-hidden="true" className="size-icon-lg" />
     </button>
   )
 }

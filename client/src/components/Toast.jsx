@@ -8,15 +8,14 @@ const ICONS = { default: Bell, success: Check, error: CircleAlert }
 export function Toast({ variant = 'default', message, actionLabel, onAction, onDismiss, ...rest }) {
   const Icon = ICONS[variant]
   return (
-    <div className="flex w-full items-center gap-3 rounded-md bg-text-primary px-4 py-3 text-text-on-brand" {...rest}>
-      <Icon size={20} aria-hidden="true" className="shrink-0" />
+    <div className="flex w-full items-center gap-3 rounded-md bg-text-primary px-4 py-3 text-text-on-brand shadow-toast" {...rest}>
+      <Icon aria-hidden="true" className="size-icon-md shrink-0" />
       <p className="min-w-0 flex-1 text-body-strong">{message}</p>
       {actionLabel && (
         // 20px text, 44px touch target: the padding is taken back by the negative margin
-        <button type="button" onClick={onAction} className="-my-3 -mr-2 shrink-0 cursor-pointer rounded-sm px-2 py-3 text-label-button outline-current focus-visible:outline-2 focus-visible:-outline-offset-2">{actionLabel}</button>
+        <button type="button" onClick={onAction} className="-my-3 -mr-2 shrink-0 cursor-pointer rounded-sm px-2 py-3 text-label-button outline-current focus-visible:outline-width-strong focus-visible:-outline-offset-2">{actionLabel}</button>
       )}
-      {/* 44px, but the negative margin keeps the toast as low as its text */}
-      {onDismiss && <IconButton icon={X} label="Dismiss" tone="onDark" onClick={onDismiss} className="-my-3 -mr-3" />}
+      {onDismiss && <IconButton icon={X} label="Dismiss" tone="onDark" onClick={onDismiss} />}
     </div>
   )
 }

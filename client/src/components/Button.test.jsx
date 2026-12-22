@@ -13,12 +13,16 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
-  it('loading: says so, keeps its place and blocks a second tap', () => {
+  it('loading: only a spinner to see, the words for screen readers, and no second tap', () => {
     const onClick = vi.fn()
     render(<Button loading loadingLabel="Booking…" onClick={onClick}>Book now</Button>)
     const b = screen.getByRole('button', { name: 'Booking…' })
     expect(b.getAttribute('aria-busy')).toBe('true')
-    expect(b.textContent).toContain('Book now') // still there, invisible: holds the width
+    // The label is still there, invisible: it holds the width. The spinner lies on top.
+    const label = screen.getByText('Book now')
+    expect([label.className.includes('invisible'), label.getAttribute('aria-hidden')]).toEqual([true, 'true'])
+    expect(screen.getByText('Booking…').className).toBe('sr-only')
+    expect(b.querySelectorAll('svg')).toHaveLength(1)
     fireEvent.click(b)
     expect(onClick).not.toHaveBeenCalled()
   })

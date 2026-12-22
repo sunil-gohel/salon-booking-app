@@ -18,9 +18,9 @@ export function Banner({ variant = 'info', title, message, titleRef }) {
   const [Icon, box, tone] = VARIANTS[variant]
   return (
     <div role={variant === 'error' ? 'alert' : 'status'} className={`flex items-start gap-3 rounded-md border px-4 py-3 ${box}`}>
-      <Icon size={20} aria-hidden="true" className={`shrink-0 ${tone}`} />
+      <Icon aria-hidden="true" className={`size-icon-md shrink-0 ${tone}`} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={`rounded-sm text-body-strong outline-border-focus focus:outline-2 focus:outline-offset-2 ${tone}`}>{title}</p>
+        <p ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={`rounded-sm text-body-strong outline-border-focus focus:outline-width-strong focus:outline-offset-2 ${tone}`}>{title}</p>
         {message && <p className="text-caption text-text-primary">{message}</p>}
       </div>
     </div>

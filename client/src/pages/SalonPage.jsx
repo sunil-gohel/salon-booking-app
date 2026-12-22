@@ -11,8 +11,8 @@ const skeleton = (
   <>
     <Bone className="h-8 w-1/2" />
     <Bone className="h-4 w-full" />
-    <Bone className="h-12 w-1/2" />
-    {[1, 2, 3].map((n) => <Bone key={n} className="h-12" />)}
+    <Bone className="h-control w-1/2" />
+    {[1, 2, 3].map((n) => <Bone key={n} className="h-control" />)}
   </>
 )
 

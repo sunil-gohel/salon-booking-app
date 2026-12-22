@@ -5,13 +5,13 @@ import { formatPaise, speakDuration, speakPaise } from '../lib/format.js'
 // so taps, Space and screen readers work by themselves. Only Enter is added.
 const LOOK = {
   no: 'cursor-pointer border border-border-strong bg-bg-surface hovered:border-border-hover hovered:bg-bg-subtle pressed:bg-bg-subtle',
-  yes: 'cursor-pointer border-2 border-brand-primary bg-brand-primary-muted hovered:bg-bg-subtle pressed:bg-bg-subtle',
+  yes: 'cursor-pointer border-width-strong border-brand-primary bg-brand-primary-muted hovered:bg-bg-subtle pressed:bg-bg-subtle',
   unavailable: 'cursor-not-allowed border border-border-default bg-bg-subtle text-text-disabled',
 }
 const BOX = {
-  no: 'border-2 border-border-strong bg-bg-surface',
+  no: 'border-width-strong border-border-strong bg-bg-surface',
   yes: 'bg-brand-primary text-text-on-brand',
-  unavailable: 'border-2 border-border-default bg-bg-surface',
+  unavailable: 'border-width-strong border-border-default bg-bg-surface',
 }
 
 /**
@@ -24,7 +24,7 @@ export function ServiceCard({ name, durationMin, staffNames, pricePaise, selecte
   const who = staffNames.join(', ')
   const toggle = () => { if (!unavailable) onToggle() }
   return (
-    <label className={`relative flex items-center gap-3 rounded-md px-4 py-3 outline-border-focus child-focused:outline-2 child-focused:outline-offset-2 ${LOOK[state]}`} {...rest}>
+    <label className={`relative flex items-center gap-3 rounded-md px-4 py-3 outline-border-focus child-focused:outline-width-strong child-focused:outline-offset-2 ${LOOK[state]}`} {...rest}>
       <input
         type="checkbox"
         className="sr-only"
@@ -44,7 +44,7 @@ export function ServiceCard({ name, durationMin, staffNames, pricePaise, selecte
       </span>
       <span aria-hidden="true" className="text-price">{formatPaise(pricePaise)}</span>
       <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-sm ${BOX[state]}`}>
-        {state === 'yes' && <Check size={16} />}
+        {state === 'yes' && <Check className="size-icon-sm" />}
       </span>
     </label>
   )

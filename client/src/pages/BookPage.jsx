@@ -12,7 +12,7 @@ import { Bone, CallButton, NoServices, WithSalon } from './WithSalon.jsx'
 
 const skeleton = (
   <>
-    <Bone className="h-12 w-1/2" />
+    <Bone className="h-control w-1/2" />
     <Bone className="h-8" />
     {[1, 2, 3, 4].map((n) => <Bone key={n} className="h-16" />)}
   </>

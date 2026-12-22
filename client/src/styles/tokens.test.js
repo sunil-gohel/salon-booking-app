@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { compile } from '@tailwindcss/node'
-import { readFile } from 'node:fs/promises'
+import { glob, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import config, { colors } from '../../tailwind.config.js'
+import config, { borderWidths, colors, sizes } from '../../tailwind.config.js'
 
 // The real CSS Tailwind builds from src/styles/index.css for a list of class names.
 const file = fileURLToPath(new URL('./index.css', import.meta.url))
@@ -20,16 +20,42 @@ describe('design tokens', () => {
     expect(css).toContain('768px')
   })
 
+  it('sizes, border widths and the toast shadow', async () => {
+    const css = await build(['size-touch', 'h-control', 'min-w-button-min-width', 'size-icon-sm', 'size-icon-md', 'size-icon-lg', 'border-width-strong', 'outline-width-strong', 'border', 'shadow-toast'])
+    const rule = (name) => css.match(new RegExp(`\\.${name}\\s*{([^}]*)}`))?.[1]
+    expect(rule('size-touch')).toMatch(/width: 2\.75rem;\s*height: 2\.75rem/)
+    expect(rule('h-control')).toContain('height: 3rem')
+    expect(rule('min-w-button-min-width')).toContain('min-width: 6rem')
+    expect(rule('size-icon-sm')).toContain('width: 1rem')
+    expect(rule('size-icon-md')).toContain('width: 1.25rem')
+    expect(rule('size-icon-lg')).toContain('width: 1.5rem')
+    expect(rule('border')).toContain('border-width: 1px')
+    expect(rule('border-width-strong')).toContain('border-width: 2px')
+    expect(rule('outline-width-strong')).toContain('outline-width: 2px')
+    expect(rule('shadow-toast')).toMatch(/0 4px 16px .*rgb\(0 0 0 \/ 0\.16\)/)
+  })
+
+  it('components use these tokens, not the raw numbers', async () => {
+    const raw = /\[(44|48|88|96)px\]|\bh-12\b|(border|outline)-[12]\b|size=\{(16|20|24)\}/
+    const found = []
+    for await (const f of glob('src/{components,pages}/*.jsx')) {
+      if (!f.includes('.test.') && raw.test(await readFile(f, 'utf8'))) found.push(`${f}: ${raw.exec(await readFile(f, 'utf8'))[0]}`)
+    }
+    expect(found).toEqual([])
+  })
+
   it('nothing outside Figma has a class: no Tailwind colors, primitives, odd spacing or sizes', async () => {
-    const outside = ['bg-red-500', 'bg-plum-600', 'text-sm', 'p-7', 'gap-9', 'rounded-2xl', 'bg-white']
+    const outside = ['bg-red-500', 'bg-plum-600', 'text-sm', 'p-7', 'gap-9', 'rounded-2xl', 'bg-white', 'shadow-lg']
     const css = await build(outside)
     for (const c of outside) expect(css, c).not.toContain(`.${c}`)
   })
 
-  it('has the 29 semantic colors, 11 spacings, 5 radii and 10 text styles of the Figma file', () => {
+  it('has the 29 semantic colors, 11 spacings, 5 radii, 6 sizes, 2 border widths and 10 text styles of the Figma file', () => {
     expect(Object.keys(colors)).toHaveLength(29)
     expect(Object.keys(config.theme.spacing)).toHaveLength(11)
     expect(Object.keys(config.theme.borderRadius)).toHaveLength(5)
+    expect(Object.keys(sizes)).toHaveLength(6)
+    expect(Object.keys(borderWidths)).toHaveLength(2)
     expect(Object.keys(config.theme.fontSize)).toHaveLength(10)
   })
 })

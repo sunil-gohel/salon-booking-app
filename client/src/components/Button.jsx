@@ -12,14 +12,14 @@ const INTERACTIVE = {
   secondary: 'hovered:bg-brand-primary-subtle pressed:bg-brand-primary-muted',
   ghost: 'hovered:bg-brand-primary-subtle pressed:bg-brand-primary-muted',
 }
-const SHAPE = 'relative inline-flex h-12 min-w-[88px] items-center justify-center gap-2 rounded-md px-6 text-label-button outline-border-focus focused:outline-2 focused:outline-offset-2'
+const SHAPE = 'relative inline-flex h-control min-w-button-min-width items-center justify-center gap-2 rounded-md px-6 text-label-button outline-border-focus focused:outline-width-strong focused:outline-offset-2'
 const DISABLED = 'bg-bg-subtle text-text-disabled cursor-not-allowed'
 
 /**
  * @param {'primary'|'secondary'|'ghost'} [variant]  one primary per screen
  * @param {import('lucide-react').LucideIcon} [icon]  leading icon
- * @param {boolean} [loading]  blocks a second tap; the width does not change
- * @param {string} [loadingLabel]  e.g. "Booking…"
+ * @param {boolean} [loading]  blocks a second tap; a spinner lies over the label, so the width does not change
+ * @param {string} [loadingLabel]  for screen readers, e.g. "Booking…"
  * @param {boolean} [disabled]  stays focusable (aria-disabled); say why in a text linked with aria-describedby
  */
 export function Button({ variant = 'primary', icon: Icon, loading = false, loadingLabel, disabled = false, type = 'button', className = '', onClick, children, ...rest }) {
@@ -36,13 +36,13 @@ export function Button({ variant = 'primary', icon: Icon, loading = false, loadi
       {...rest}
     >
       <span aria-hidden={loading || undefined} className={`inline-flex items-center gap-2 ${loading ? 'invisible' : ''}`}>
-        {Icon && <Icon size={20} aria-hidden="true" />}
+        {Icon && <Icon aria-hidden="true" className="size-icon-md" />}
         {children}
       </span>
       {loading && (
-        <span className="absolute inset-0 flex items-center justify-center gap-2 whitespace-nowrap">
-          <LoaderCircle size={18} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />
-          {loadingLabel ?? children}
+        <span className="absolute inset-0 flex items-center justify-center">
+          <LoaderCircle size={18} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+          <span className="sr-only">{loadingLabel ?? children}</span>
         </span>
       )}
     </button>
@@ -54,7 +54,7 @@ export function ButtonLink({ variant = 'primary', icon: Icon, to, className = ''
   const Tag = to ? Link : 'a'
   return (
     <Tag {...(to && { to })} className={`${SHAPE} ${VARIANTS[variant]} ${INTERACTIVE[variant]} ${className}`} {...rest}>
-      {Icon && <Icon size={20} aria-hidden="true" />}
+      {Icon && <Icon aria-hidden="true" className="size-icon-md" />}
       {children}
     </Tag>
   )
