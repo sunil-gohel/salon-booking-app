@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSalonCache } from '../lib/salon.js'
 import { answerBoth, BEARD, COLOUR, HAIRCUT, never, nextData, offline, ok, openPage, salonData, SHREYA_TODAY } from '../test/salon.jsx'
@@ -15,6 +15,7 @@ async function open(path, salon = ok(), ...nexts) {
   const f = answerBoth(salon, ...(nexts.length ? nexts : [ok(nextData())]))
   const r = await openPage(path)
   await screen.findByRole('heading', { name: 'Choose a stylist' })
+  if (nexts[0] !== never && nexts[0] !== offline) await screen.findByRole('radiogroup')
   return Object.assign(r, { f })
 }
 const withStaff = (staff) => ok({ ...salonData(), staff })
@@ -27,7 +28,7 @@ describe('C4 choose a stylist', () => {
     expect(screen.getByRole('radiogroup', { name: 'Stylist' })).toBeTruthy()
     expect(screen.getAllByRole('radio')[0]).toBe(radio('Any available stylist'))
     expect(radio('Any available stylist').checked).toBe(true)
-    await waitFor(() => expect(line('Any')).toBe('Earliest: Today · 10:30 am with Shreya'))
+    await waitFor(() => expect(line('Any')).toBe('Earliest: Today, 10:30 am · Shreya'))
     expect(radio('Any').closest('label').textContent).toContain('10:30\u00a0am') // never split over two lines
     expect(screen.getByText('Or pick a stylist')).toBeTruthy()
     expect(screen.getByText('1 service · 45 min')).toBeTruthy()
@@ -36,8 +37,8 @@ describe('C4 choose a stylist', () => {
 
   it('every stylist shows the next free time, from one request with exactly these services', async () => {
     const { f } = await open(url([HAIRCUT]))
-    await waitFor(() => expect(line('Shreya')).toBe('Senior stylist · Next free: Today · 10:30 am'))
-    expect(line('Ravi')).toBe('Stylist · Next free: Tomorrow · 12:00 pm')
+    await waitFor(() => expect(line('Shreya')).toBe('Next free: Today, 10:30 am'))
+    expect(line('Ravi')).toBe('Next free: Tomorrow, 12:00 pm')
     expect(f.mock.calls.map(([u]) => u)).toEqual(['/api/salons/glow-studio', `/api/salons/glow-studio/availability/next?serviceIds=${HAIRCUT}`])
   })
 
@@ -130,41 +131,73 @@ describe('C4 choose a stylist', () => {
     await waitFor(() => expect(search(r)).toBe(`?services=${COLOUR}&staff=any&step=time`))
   })
 
-  it('while the times load: names and reasons are there already, and Continue works', async () => {
-    await open(url([COLOUR]), ok(), never)
-    expect(line('Any')).toBe('Finding the earliest time…')
-    expect(line('Shreya')).toBe('Senior stylist · Finding the next free time…')
-    expect(line('Ravi')).toBe("Doesn't do Hair colour")
-    fireEvent.click(next())
-    expect(await screen.findByRole('heading', { name: 'Pick date & time' })).toBeTruthy()
-  })
-
-  it('times do not load: it says so, choosing still works, and Retry asks again', async () => {
-    await open(url([HAIRCUT]), ok(), offline, ok(nextData()))
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not load free times')
-    expect(line('Shreya')).toBe('Senior stylist')
-    expect(line('Any')).toBe('We pick whoever is free first')
-    expect(next().getAttribute('aria-disabled')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    await waitFor(() => expect(line('Shreya')).toContain('Today · 10:30 am'))
-    expect(screen.queryByRole('alert')).toBeNull()
-  })
-
-  it('nobody does all of it: nothing can be picked, Continue is off, and there is a way out', async () => {
-    const r = await open(url([COLOUR, BEARD]), ok(), ok(nextData({ any: null, staff: [] })))
-    expect(line('Any')).toBe('No stylist does all these services')
-    expect(screen.getAllByRole('radio').map((x) => [x.checked, x.getAttribute('aria-disabled')])).toEqual([[false, 'true'], [false, 'true'], [false, 'true']])
+  it('while the times load: 4 grey cards, said in words, and Continue is off', async () => {
+    const r = await open(url([COLOUR]), ok(), never)
+    expect(document.querySelectorAll('[data-skeleton] > *')).toHaveLength(4)
+    expect(screen.getByRole('status').textContent).toBe('Finding free times…')
+    expect(screen.queryByRole('radio')).toBeNull()
     expect(next().getAttribute('aria-disabled')).toBe('true')
-    expect(screen.getByText(/To book Shreya, go back and remove Beard trim\./)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Call Glow Studio' })).toBeTruthy()
+    expect(screen.getByText('1 service · 1h')).toBeTruthy()
     fireEvent.click(next())
     expect(search(r)).toContain('step=stylist')
   })
 
-  it('everybody is full: the same, with that reason', async () => {
+  it('slow for 3 seconds: the "Waking up" line of the other pages', async () => {
+    await open(url([HAIRCUT]), ok(), never)
+    vi.useFakeTimers()
+    try {
+      cleanup() // start again, now with a clock we control
+      const r = await openPage(url([HAIRCUT]))
+      await act(() => vi.advanceTimersByTimeAsync(2900))
+      expect(screen.getByRole('status').textContent).toBe('Finding free times…')
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      expect(screen.getByRole('status').textContent).toContain("Waking up the salon's booking page…")
+      expect(r).toBeTruthy()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('times do not load: it says so, Continue is off, and "Try again" asks only for the times', async () => {
+    const r = await open(url([HAIRCUT], '&staff=ravi'), ok(), offline, ok(nextData()))
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load free timesCheck your internet and try again. Your services are saved.")
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(next().getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByRole('radiogroup')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(radio('Ravi').checked).toBe(true)
+    expect(next().getAttribute('aria-disabled')).toBeNull()
+    expect(r.f.mock.calls.filter(([u]) => !u.includes('/next'))).toHaveLength(1)
+  })
+
+  it('no stylist fits: nothing can be picked, Continue is off, and there are two ways out', async () => {
+    const r = await open(url([COLOUR, BEARD]))
+    expect(line('Any')).toBe('No stylist does all of these together')
+    expect(screen.getAllByRole('radio').map((x) => [x.checked, x.getAttribute('aria-disabled')])).toEqual([[false, 'true'], [false, 'true'], [false, 'true']])
+    expect(line('Shreya')).toBe("Doesn't do Beard trim")
+    expect(screen.getByText('Book these as two visits')).toBeTruthy()
+    expect(screen.queryByText(/Only stylists who/)).toBeNull()
+    expect(next().getAttribute('aria-disabled')).toBe('true')
+    expect(r.f.mock.calls.filter(([u]) => u.includes('/next'))).toHaveLength(0) // nothing to ask
+    expect(screen.getByRole('link', { name: 'Call salon' }).getAttribute('href')).toBe('tel:+919800000000')
+    fireEvent.click(screen.getByRole('button', { name: 'Change services' }))
+    await screen.findByRole('heading', { name: 'Choose services' })
+    expect(screen.getAllByRole('checkbox').filter((c) => c.checked)).toHaveLength(2)
+  })
+
+  it('a salon without a phone: no call link and no promise of one', async () => {
+    const data = salonData()
+    delete data.salon.phone
+    await open(url([COLOUR, BEARD]), ok(data))
+    expect(screen.queryByRole('link', { name: 'Call salon' })).toBeNull()
+    expect(screen.queryByText(/on a call/)).toBeNull()
+  })
+
+  it('everybody is full: the same layout, "Fully booked"', async () => {
     await open(url([HAIRCUT], '&staff=ravi'), ok(), ok(nextData({ any: null, staff: [{ staffId: 'shreya', next: null }, { staffId: 'ravi', next: null }] })))
-    await waitFor(() => expect(line('Any')).toBe('No free time in the next 14 days'))
+    expect(line('Any')).toBe('No free time in the next 14 days')
     expect(screen.getAllByRole('radio').some((x) => x.checked)).toBe(false)
+    expect(screen.getByText('Fully booked')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Call salon' })).toBeTruthy()
     expect(next().getAttribute('aria-disabled')).toBe('true')
   })
 

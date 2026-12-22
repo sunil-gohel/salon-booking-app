@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 // Figma: Button (Style × State). Hover, Focus and Pressed are CSS states, not props.
 const VARIANTS = {
   primary: 'bg-brand-primary text-text-on-brand',
-  secondary: 'bg-bg-surface text-text-brand border-[1.5px] border-brand-primary',
+  secondary: 'bg-bg-surface text-text-brand border border-brand-primary',
   ghost: 'text-text-brand',
 }
 const INTERACTIVE = {
@@ -12,10 +12,10 @@ const INTERACTIVE = {
   ghost: 'hovered:bg-brand-primary-subtle pressed:bg-brand-primary-muted',
 }
 const SHAPE = 'relative inline-flex h-control min-w-button-min-width items-center justify-center gap-2 rounded-md px-6 text-label-button outline-border-focus focused:outline-width-strong focused:outline-offset-2'
-// Figma: 18px, three quarters of a ring, 2.5px thick (thicker than Lucide's loader).
+// Figma: size/icon-md, three quarters of a ring, 2.8px thick (thicker than Lucide's loader).
 const Spinner = () => (
-  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" className="animate-spin motion-reduce:animate-none">
-    <circle cx="9" cy="9" r="7.75" fill="none" stroke="currentColor" strokeWidth="2.5" pathLength="100" strokeDasharray="75 25" />
+  <svg viewBox="0 0 20 20" aria-hidden="true" className="size-icon-md animate-spin motion-reduce:animate-none">
+    <circle cx="10" cy="10" r="8.6" fill="none" stroke="currentColor" strokeWidth="2.8" pathLength="100" strokeDasharray="75 25" />
   </svg>
 )
 const DISABLED = 'bg-bg-subtle text-text-disabled cursor-not-allowed'

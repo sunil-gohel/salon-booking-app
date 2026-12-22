@@ -47,7 +47,7 @@ describe('design tokens', () => {
   })
 
   it('components use these tokens, not the raw numbers', async () => {
-    const raw = /\[(44|48|88|96)px\]|\bh-12\b|(border|outline)-[12]\b|size=\{(16|20|24)\}/
+    const raw = /\[(44|48|88|96)px\]|\bh-12\b|(border|outline)-[12]\b|size=\{\d+\}|rounded-\[\d/
     const found = []
     for await (const f of glob('src/{components,pages}/*.jsx')) {
       if (!f.includes('.test.') && raw.test(await readFile(f, 'utf8'))) found.push(`${f}: ${raw.exec(await readFile(f, 'utf8'))[0]}`)

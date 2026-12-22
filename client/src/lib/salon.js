@@ -4,7 +4,7 @@ import { api } from './api.js'
 // One answer of GET /salons/:slug feeds C2, C3 and C4, so going between them costs no request.
 // Not forever: prices and "Open now" change. (The server checks prices again when booking.)
 const MAX_AGE = 5 * 60_000
-const SLOW_AFTER = 3000 // the free server sleeps when idle and needs up to a minute to wake up
+export const SLOW_AFTER = 3000 // the free server sleeps when idle and needs up to a minute to wake up
 const cache = new Map() // slug → { at, promise, data? }
 
 export const clearSalonCache = () => cache.clear()

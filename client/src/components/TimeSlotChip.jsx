@@ -22,7 +22,7 @@ export function TimeSlotChip({ name, time, stylist, selected = false, taken = fa
     <label className={`relative flex h-[3.25rem] w-[6rem] flex-col items-center justify-center rounded-md outline-border-focus child-focused:outline-width-strong child-focused:outline-offset-2 ${LOOK[look]}`} {...rest}>
       <HiddenRadio name={name} spoken={`${spoken}${taken ? ', booked' : stylist ? `, with ${stylist}` : ''}`} selected={selected} disabled={taken} onSelect={onSelect} />
       <span aria-hidden="true" className="flex items-center gap-1 text-body-strong">
-        {look === 'selected' && <Check size={14} />}
+        {look === 'selected' && <Check className="size-icon-sm" />}
         <span className={taken ? 'line-through' : ''}>{spoken.split(' ')[0]}</span>
       </span>
       {second && <span aria-hidden="true" className={`max-w-full truncate px-2 text-caption ${look === 'selected' ? '' : 'text-text-secondary'}`}>{second}</span>}

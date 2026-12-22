@@ -15,7 +15,7 @@ export function StatusPill({ status }) {
   const [word, Icon, look] = STATUS[status]
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-caption ${look}`}>
-      <Icon size={14} aria-hidden="true" />
+      <Icon aria-hidden="true" className="size-icon-sm" />
       <span><span className="sr-only">Status: </span>{word}</span>
     </span>
   )

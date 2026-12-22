@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.js'
+import { SLOW_AFTER } from './salon.js'
 
 /**
  * Free times from the API (docs/08 §3.2–3.3b). Never cached: times go quickly.
  * @param {string|null} path  after `/salons/:slug/availability`, e.g. "/next?serviceIds=…"; null = nothing to ask
- * @returns {{ data?: object, error?: Error, reload: () => void }} no data and no error = loading.
+ * @returns {{ data?: object, error?: Error, slow: boolean, reload: () => void }} no data and no error = loading.
+ *   slow = loading for 3 seconds already: the free server is waking up.
  *   reload() keeps the old data on the screen until the new one is there (and if it does not come).
  */
 export function useAvailability(slug, path) {
@@ -29,5 +31,13 @@ export function useAvailability(slug, path) {
     setRound((n) => n + 1)
   }, [])
   const { data, error } = result.url === url ? result : {} // an answer for another question does not count
-  return { data, error, reload }
+
+  const loading = Boolean(url) && !data && !error
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!loading) return
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER)
+    return () => { clearTimeout(timer); setSlow(false) }
+  }, [loading])
+  return { data, error, slow, reload }
 }

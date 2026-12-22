@@ -10,8 +10,9 @@ const LOOK = {
   disabled: 'bg-bg-subtle outline-width-default -outline-offset-1 outline-border-default',
 }
 // Focus: the border itself turns plum. With an error it stays red, and a ring appears outside it (2px, 2px gap).
+// Rule for rings: radius of the control + 4. An outline does that by itself; this one is a box, so it is written out.
 const FOCUS = 'field-focused:outline-width-strong field-focused:-outline-offset-2 field-focused:outline-border-focus'
-const FOCUS_RING = 'relative field-focused:after:pointer-events-none field-focused:after:absolute field-focused:after:-inset-1 field-focused:after:rounded-[14px] field-focused:after:border-width-strong field-focused:after:border-border-focus'
+const FOCUS_RING = 'relative field-focused:after:pointer-events-none field-focused:after:absolute field-focused:after:-inset-1 field-focused:after:rounded-[calc(0.625rem+4px)] field-focused:after:border-width-strong field-focused:after:border-border-focus'
 
 /**
  * All other props (type, value, onChange, autoComplete, inputMode, ref …) go to the <input>.

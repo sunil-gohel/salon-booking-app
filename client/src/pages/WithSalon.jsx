@@ -5,7 +5,9 @@ import { Button, ButtonLink } from '../components/Button.jsx'
 import { useSalon } from '../lib/salon.js'
 import { NotFound } from './NotFoundPage.jsx'
 
-const COLUMN = 'mx-auto flex w-full max-w-customer flex-col gap-4 px-4 py-4'
+export const COLUMN = 'mx-auto flex w-full max-w-customer flex-col gap-4 px-4 py-4'
+
+export const WAKING_UP = "Waking up the salon's booking page… this can take up to a minute"
 
 /** Loads the salon of this URL and deals with everything that is not "here it is". */
 export function WithSalon({ skeleton, children }) {
@@ -25,7 +27,7 @@ export function WithSalon({ skeleton, children }) {
     <main className={COLUMN}>
       {/* One live region from the start, so the change of its text is announced. */}
       <p role="status" className={slow ? 'text-text-secondary' : 'sr-only'}>
-        {slow ? "Waking up the salon's booking page… this can take up to a minute" : 'Loading…'}
+        {slow ? WAKING_UP : 'Loading…'}
       </p>
       <div aria-hidden="true" data-skeleton className="flex flex-col gap-4">{skeleton}</div>
     </main>
