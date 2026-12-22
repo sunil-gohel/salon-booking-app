@@ -53,6 +53,7 @@ async function view(booking, salon, now) {
     salon: { name: salon.name, slug: salon.slug, phone: salon.phone, address: salon.address, timezone: salon.timezone, cancellationHours: salon.settings.cancellationHours },
     can: canDo(booking, salon, now, late),
     cancelCutoff: cancelCutoff(booking, salon),
+    now, // the hold timer runs on this clock: the phone's may be wrong
   }
 }
 

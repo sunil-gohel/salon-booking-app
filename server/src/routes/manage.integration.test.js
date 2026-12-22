@@ -40,6 +40,7 @@ describe('GET /api/manage/:token — can flags (server decides)', () => {
     let r = await manage(b)
     expect(r.body.can).toEqual({ ...NONE, confirm: true, cancel: true })
     expect(r.body.cancelCutoff).toBe(at('10:30').toISOString())
+    expect(Math.abs(Date.now() - Date.parse(r.body.now))).toBeLessThan(5000)
 
     setNow('10:30')
     expect((await manage(b)).body.can).toEqual({ ...NONE, confirm: true })

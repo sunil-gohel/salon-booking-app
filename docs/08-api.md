@@ -279,7 +279,8 @@ The client stores nothing secret; `manageToken` is what the confirmation email l
                "totalPaise": 161900, "payment": { "mode": "advance", "paidPaise": 0, "dueAtSalonPaise": 161900 },
                "holdExpiresAt": "2026-12-14T15:12:10.000Z" },
   "can": { "payAtSalon": true, "confirm": false, "cancel": false, "rebook": false, "refund": false },
-  "cancelCutoff": "2026-12-15T03:00:00.000Z" }
+  "cancelCutoff": "2026-12-15T03:00:00.000Z",
+  "now": "2026-12-14T15:05:00.000Z" }
 ```
 `can` is computed by the server, so the client only shows buttons that will work (one primary action, as in the wireframes):
 - `payAtSalon`: `held`, hold still running, salon allows pay at salon.
