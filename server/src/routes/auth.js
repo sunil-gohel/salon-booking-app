@@ -3,10 +3,11 @@ import { Router } from 'express'
 import { Owner, Salon } from '../models/index.js'
 import { ApiError, badRequest } from '../lib/errors.js'
 import {
-  burnPasswordTime, checkPassword, clearAuthCookies, hashPassword, readToken,
+  burnPasswordTime, checkPassword, clearAuthCookies, hashPassword, ownerOf, readToken,
   requireOwner, setAuthCookies, signSocket,
 } from '../lib/auth.js'
 import { rateLimit } from '../lib/rateLimit.js'
+import { disconnectOwner } from '../services/events.js'
 
 export const MAX_FAILED_LOGINS = 5
 export const LOCK_MS = 10 * 60 * 1000 // "After 5 tries, wait 10 minutes"
@@ -100,8 +101,8 @@ export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } }
   // 15. New access cookie from the refresh cookie (client calls this once after a 401)
   router.post('/refresh', async (req, res) => {
     const p = readToken(req.cookies?.refresh, 'refresh')
-    const owner = p && (await Owner.findById(p.sub))
-    if (!owner || owner.tokenVersion !== p.tv) {
+    const owner = await ownerOf(p)
+    if (!owner) {
       clearAuthCookies(res)
       throw unauthenticated()
     }
@@ -115,6 +116,7 @@ export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } }
       const p = readToken(req.cookies?.refresh, 'refresh')
       if (!p) throw unauthenticated()
       await Owner.updateOne({ _id: p.sub, tokenVersion: p.tv }, { $inc: { tokenVersion: 1 } })
+      disconnectOwner(p.sub)
     }
     clearAuthCookies(res)
     res.status(204).end()
@@ -129,7 +131,7 @@ export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } }
 
   // 18. Short token for the Socket.io connection
   router.get('/socket-token', requireOwner, (req, res) => {
-    res.json({ token: signSocket(req.owner), expiresIn: 60 })
+    res.json({ token: signSocket({ ...req.owner, _id: req.owner.id }), expiresIn: 60 })
   })
 
   return router

@@ -339,14 +339,16 @@ export function registerBookingRoutes(router) {
   // 31a. O5 "Who's free now?" (docs/07 §7): free at the next 15-minute mark, else the next free time today
   router.get('/free-now', async (req, res) => {
     const salon = await ownSalon(req)
-    const { ids, totalMin } = await ownServices(salon, req.query.serviceIds)
-    const staffList = (await loadStaff(salon)).filter((s) => canDoAll(s, ids))
+    const { services, ids, totalMin } = await ownServices(salon, req.query.serviceIds)
+    const staffList = await loadStaff(salon)
     const now = new Date()
     const nowLocal = utcToZoned(now, salon.timezone)
     const mark = nextMark(nowLocal.minutes)
     const takenFor = await loadTaken(salon, staffList, nowLocal.date, nowLocal.date, now)
 
     const staff = staffList.map((s) => {
+      const cannotDo = services.filter((x) => !canDoAll(s, [String(x._id)])).map((x) => x.name)
+      if (cannotDo.length) return { staffId: String(s._id), name: s.name, free: false, nextTime: null, cannotDo }
       const day = dayAvailability({
         salon, staffList, serviceIds: ids, totalMin, date: nowLocal.date, now: nowLocal,
         taken: takenFor(nowLocal.date), staffId: s._id, leadMin: 0,

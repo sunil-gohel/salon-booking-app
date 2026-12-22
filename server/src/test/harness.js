@@ -7,6 +7,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
 import { attachSocket } from '../socket.js'
 import { signAccess } from '../lib/auth.js'
+import { Owner } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { emailsSettled, outbox } from '../services/email.js'
 import { zonedToUtc } from '../lib/time.js'
@@ -79,6 +80,7 @@ export function useTestApp(appOptions = () => ({})) {
     await resetDb()
     ctx.demo = await seedDemoSalon()
     ctx.other = await seedDemoSalon({ slug: 'other-salon' })
+    await createOwners(ctx.demo.salon, ctx.other.salon)
   })
 
   afterEach(async () => {
@@ -105,5 +107,10 @@ export async function call(url, { method = 'GET', body, headers = {} } = {}) {
   return { status: res.status, body: parsed }
 }
 
+// The guard looks the owner up, so they must exist. Their id is the salon's id: easy to find again.
+export const createOwners = (...salons) => Owner.create(salons.map((s) => ({
+  _id: s._id, salonId: s._id, name: 'Owner', email: `${s.slug}@example.com`, passwordHash: 'not-used',
+})))
+
 // Headers of a logged-in owner of this salon. Fresh per request: tests move the clock, access lives 15 min.
-export const ownerHeaders = (salon) => ({ cookie: `access=${signAccess({ _id: new mongoose.Types.ObjectId(), salonId: salon._id })}` })
+export const ownerHeaders = (salon) => ({ cookie: `access=${signAccess({ _id: salon._id, salonId: salon._id, tokenVersion: 0 })}` })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Booking, Owner, Salon } from '../models/index.js'
 import { createBooking } from '../services/bookings.js'
 import { emailsSettled, outbox } from '../services/email.js'
@@ -110,6 +110,8 @@ describe('POST /jobs/send-reminders', () => {
 })
 
 describe('POST /jobs/daily-summary', () => {
+  beforeEach(() => Owner.deleteMany({})) // each test brings its own owners
+
   const makeOwner = (demo, email) => Owner.create({ name: 'Asha', email, passwordHash: 'x', salonId: demo.salon._id })
 
   it("today's visits to the owner of each live salon that wants it, once per day", async () => {

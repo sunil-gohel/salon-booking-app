@@ -8,6 +8,10 @@ import { cardView } from './bookingViews.js'
 let io = null // set once by attachSocket(); stays null in scripts and unit tests
 export const setIo = (server) => { io = server }
 export const salonRoom = (salonId) => `salon:${salonId}`
+export const ownerRoom = (ownerId) => `owner:${ownerId}`
+
+// "Log out everywhere": an open connection would otherwise keep getting events.
+export const disconnectOwner = (ownerId) => { io?.in(ownerRoom(ownerId)).disconnectSockets(true) }
 
 async function emit(event, booking, salon, payload) {
   if (!io) return

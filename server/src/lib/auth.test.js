@@ -20,13 +20,13 @@ describe('passwords', () => {
 
 describe('tokens', () => {
   it('access and refresh carry what the server needs', () => {
-    expect(readToken(signAccess(owner), 'access')).toMatchObject({ sub: 'o1', salonId: 's1' })
+    expect(readToken(signAccess(owner), 'access')).toMatchObject({ sub: 'o1', salonId: 's1', tv: 3 })
     expect(readToken(signRefresh(owner), 'refresh')).toMatchObject({ sub: 'o1', tv: 3 })
   })
 
   it('a token of one kind is not accepted as another', () => {
     expect(readToken(signRefresh(owner), 'access')).toBeNull() // different secret
-    expect(readToken(signSocket({ id: 'o1', salonId: 's1' }), 'access')).toBeNull() // same secret, wrong typ
+    expect(readToken(signSocket(owner), 'access')).toBeNull() // same secret, wrong typ
   })
 
   it('rejects forged, expired and alg "none" tokens', () => {
@@ -37,12 +37,8 @@ describe('tokens', () => {
     expect(readToken(undefined, 'access')).toBeNull()
   })
 
-  it('requireOwner sets req.owner or throws 401', () => {
-    const req = { cookies: { access: signAccess(owner) } }
-    let called = false
-    requireOwner(req, {}, () => { called = true })
-    expect(called).toBe(true)
-    expect(req.owner).toEqual({ id: 'o1', salonId: 's1' })
-    expect(() => requireOwner({ cookies: {} }, {}, () => {})).toThrow(expect.objectContaining({ status: 401, code: 'UNAUTHENTICATED' }))
+  // With a valid token it asks the database: auth.integration.test.js.
+  it('requireOwner without a token → 401', async () => {
+    await expect(requireOwner({ cookies: {} }, {}, () => {})).rejects.toEqual(expect.objectContaining({ status: 401, code: 'UNAUTHENTICATED' }))
   })
 })

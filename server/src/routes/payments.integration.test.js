@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import mongoose from 'mongoose'
-import { signAccess } from '../lib/auth.js'
 import { Booking, Payment, TimeBlock } from '../models/index.js'
 import { fakeRazorpay, signedWebhook } from '../test/fakeRazorpay.js'
-import { at, call, setNow, useTestApp } from '../test/harness.js'
+import { at, call, ownerHeaders, setNow, useTestApp } from '../test/harness.js'
 import { releaseExpiredHolds } from '../services/holds.js'
 
 // Razorpay order on POST /bookings (docs/08 §3.4 step 5). A fake client is injected,
@@ -249,7 +247,7 @@ const act = (r, action, body = {}, token = r.body.manageToken) => call(`${t.base
 const lateOf = (r) => Payment.findOne({ razorpayOrderId: r.body.razorpay.orderId }).lean()
 const NONE = { payAtSalon: false, confirm: false, cancel: false, rebook: false, refund: false }
 const ownerCancel = (bookingId) => call(`${t.base}/owner/bookings/${bookingId}/cancel`, {
-  method: 'POST', body: {}, headers: { cookie: `access=${signAccess({ _id: new mongoose.Types.ObjectId(), salonId: t.demo.salon._id })}` },
+  method: 'POST', body: {}, headers: ownerHeaders(t.demo.salon),
 })
 
 describe('late payment: can flags', () => {

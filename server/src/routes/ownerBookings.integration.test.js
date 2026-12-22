@@ -2,10 +2,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
-import { NO_LIMITS, resetDb } from '../test/harness.js'
+import { NO_LIMITS, createOwners, ownerHeaders, resetDb } from '../test/harness.js'
 import { Booking, Staff, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
-import { signAccess } from '../lib/auth.js'
 import { zonedToUtc } from '../lib/time.js'
 import { SlotTakenError, claimBlocks, createBooking } from '../services/bookings.js'
 
@@ -45,6 +44,7 @@ beforeEach(async () => {
   await resetDb()
   demo = await seedDemoSalon()
   other = await seedDemoSalon({ slug: 'other-salon' })
+  await createOwners(demo.salon, other.salon)
 })
 
 afterEach(() => {
@@ -55,10 +55,9 @@ afterEach(() => {
 // A fresh access cookie per request: tests move the clock, and access tokens live 15 min.
 const ownerOf = (salon) => {
   const send = (method) => async (path, body) => {
-    const cookie = `access=${signAccess({ _id: new mongoose.Types.ObjectId(), salonId: salon._id })}`
     const res = await fetch(base + path, {
       method,
-      headers: { 'content-type': 'application/json', cookie },
+      headers: { 'content-type': 'application/json', ...ownerHeaders(salon) },
       body: body && JSON.stringify(body),
     })
     const text = await res.text()
@@ -381,13 +380,19 @@ describe('GET /owner/free-now', () => {
     expect(after.body.staff[0]).toEqual({ staffId: String(demo.staff.shreya._id), name: 'Shreya', free: true })
   })
 
-  it('only stylists who can do every service; nextTime null when nothing fits today', async () => {
+  it('a stylist who cannot do every service is listed with what is missing; nextTime null when nothing fits today', async () => {
     setNow('18:40') // next mark 18:45: Shreya stops at 19:00, a 45-min haircut no longer fits
     const r = await owner().get(`/owner/free-now?serviceIds=${demo.services.haircut._id}`)
     expect(r.body.staff.map((s) => [s.name, s.free, s.nextTime])).toEqual([['Shreya', false, null], ['Ravi', true, undefined]])
 
     const beard = await owner().get(`/owner/free-now?serviceIds=${demo.services.beard._id}`)
-    expect(beard.body.staff.map((s) => s.name)).toEqual(['Ravi'])
+    expect(beard.body.staff).toEqual([
+      { staffId: String(demo.staff.shreya._id), name: 'Shreya', free: false, nextTime: null, cannotDo: ['Beard trim'] },
+      { staffId: String(demo.staff.ravi._id), name: 'Ravi', free: true },
+    ])
+    const { colour, haircut, beard: trim } = demo.services
+    const all = await owner().get(`/owner/free-now?serviceIds=${colour._id},${haircut._id},${trim._id}`)
+    expect(all.body.staff.map((s) => s.cannotDo)).toEqual([['Beard trim'], ['Hair colour']])
 
     expect((await owner().get('/owner/free-now')).status).toBe(400)
   })

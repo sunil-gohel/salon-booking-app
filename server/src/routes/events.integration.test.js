@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import jwt from 'jsonwebtoken'
 import { io as connectClient } from 'socket.io-client'
+import { signRefresh } from '../lib/auth.js'
 import { Booking } from '../models/index.js'
 import { releaseExpiredHolds } from '../services/holds.js'
 import { fakeRazorpay, signedWebhook } from '../test/fakeRazorpay.js'
@@ -53,6 +54,19 @@ describe('socket connection', () => {
     expect((await connect({ token })).error).toBeUndefined()
     vi.setSystemTime(new Date(at('10:05').getTime() + 61_000))
     expect((await connect({ token })).error).toBe('UNAUTHENTICATED')
+  })
+
+  it('"log out everywhere" closes the open connections of this owner, and a token from before is worth nothing', async () => {
+    const mine = await dashboard()
+    const theirs = await dashboard(t.other.salon)
+    const token = await socketToken(t.demo.salon)
+    const closed = new Promise((resolve) => { mine.socket.on('disconnect', resolve) })
+    const { _id } = t.demo.salon
+    const r = await call(`${t.base}/auth/logout?all=true`, { method: 'POST', headers: { cookie: `refresh=${signRefresh({ _id, tokenVersion: 0 })}` } })
+    expect(r.status).toBe(204)
+    expect(await closed).toBe('io server disconnect')
+    expect((await connect({ token })).error).toBe('UNAUTHENTICATED')
+    expect(theirs.socket.connected).toBe(true)
   })
 
   it('refuses no token, garbage, a token of another type and one signed with another secret', async () => {

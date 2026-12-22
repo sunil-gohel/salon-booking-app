@@ -191,6 +191,33 @@ describe('session', () => {
     expect(r.status).toBe(401)
   })
 
+  it('"log out everywhere" on phone A: the very next request of device B is a 401', async () => {
+    const a = jar()
+    const b = jar()
+    await call(a, 'POST', '/auth/signup', signupBody())
+    await call(b, 'POST', '/auth/login', { email: 'meera@example.com', password: 'salon-pass-123' })
+    const PATHS = ['/owner/today', '/auth/me', '/auth/socket-token']
+    for (const path of PATHS) expect((await call(b, 'GET', path)).status).toBe(200)
+
+    await call(a, 'POST', '/auth/logout?all=true')
+    for (const path of PATHS) {
+      const r = await call(b, 'GET', path) // B still has its access cookie, not 15 minutes old
+      expect([path, r.status, r.body.error?.code]).toEqual([path, 401, 'UNAUTHENTICATED'])
+    }
+    // Logging in again works, and a plain "log out" leaves other devices alone.
+    await call(a, 'POST', '/auth/login', { email: 'meera@example.com', password: 'salon-pass-123' })
+    await call(b, 'POST', '/auth/login', { email: 'meera@example.com', password: 'salon-pass-123' })
+    await call(a, 'POST', '/auth/logout')
+    expect((await call(b, 'GET', '/owner/today')).status).toBe(200)
+  })
+
+  it('an account that no longer exists is logged out', async () => {
+    const j = jar()
+    await call(j, 'POST', '/auth/signup', signupBody())
+    await Owner.deleteMany({})
+    expect((await call(j, 'GET', '/owner/today')).status).toBe(401)
+  })
+
   it('socket token lasts 60 seconds', async () => {
     const j = jar()
     await call(j, 'POST', '/auth/signup', signupBody())
