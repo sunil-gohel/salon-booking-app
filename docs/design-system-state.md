@@ -92,6 +92,8 @@ _Last updated: 2026-12-22_
 
 - Step 8f ✅ (2026-12-23) Figma sync: FilterChip states; "Cancel this booking?" is one component for C10 and O4. Next: "Forgot password" or O6–O10.
 
+- Step 9a ✅ (2026-12-23) O7 Services and O8 Staff, email after a move. New in code: Toggle (as in Figma), select as a look of Input, FormSheet, HoursFields, OwnerPageHeader. Notes: `docs/figma-notes-o7-o8.md`. Next: O6, O9, O10 or "Forgot password".
+
 ## Backlog
 - [ ] **"Forgot password": needed before the deploy.** Email with a reset link (Resend): an endpoint, a one-time token that expires, a page for the new password, the link on O1. Until then an owner who forgets the password cannot get back in.
 
@@ -111,6 +113,8 @@ _Last updated: 2026-12-22_
 - [x] C8–C10 and the cancel sheet are in Figma and built; button labels are centered there too. A few states are not designed, listed in `docs/figma-notes-c8-c10.md`.
 - [x] Scrim behind bottom sheets: `overlay/scrim` = `text/primary` at 50 % (decided 2026-12-23) → `backdrop:bg-overlay-scrim` in `Sheet.jsx`, used by every sheet. In Figma as a variable since 2026-12-23, same value.
 - O4: the Move sheet is not drawn, one question in `docs/figma-notes-o4.md`.
+- O7 and O8: the lists have wireframes (`12:704`, `12:745`), the add / edit sheets are not drawn. Questions in `docs/figma-notes-o7-o8.md`.
+- Input as a select (with chevron-down) and a Toast that stays (X, not an error) are not in Figma.
 - O1, O4 and O5 have wireframes only; O3 has open questions (page links on a phone, tablet): `docs/figma-notes-o1-o3.md`.
 - [x] `FilterChip` (`118:2998`) and the O5 screens are in Figma and built; the account menu sheet too (05 UI, Overlays).
 - [x] FilterChip Hover, Pressed and Focus are in Figma and match the code (2026-12-23): `docs/figma-notes-o5.md`.

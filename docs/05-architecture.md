@@ -172,7 +172,7 @@ CLIENT_URL=http://localhost:5180
 - `CLIENT_URL`: links in emails and the only origin Socket.io accepts.
 
 ### 6.1 Client (`client/`)
-- **Routes** (`src/routes.jsx`), each page loaded on demand: `/` C1 · `/s/:slug` C2 · `/s/:slug/book` C3–C7 · `/m/:token` C8–C10 · `/owner/login` O1 · `/owner` O3. `/dev/components` exists only on the dev server.
+- **Routes** (`src/routes.jsx`), each page loaded on demand: `/` C1 · `/s/:slug` C2 · `/s/:slug/book` C3–C7 · `/m/:token` C8–C10 · `/owner/login` O1 · `/owner` O3–O5 · `/owner/services` O7 · `/owner/staff` O8. `/dev/components` exists only on the dev server.
 - **Tokens**: `tailwind.config.js` holds the Figma variables under their Figma names (`brand/primary` → `bg-brand-primary`) and replaces Tailwind's theme, so a value that is not in Figma has no class.
 - **API**: only through `src/lib/api.js`. Cookies always, errors as `{ code, message, details }` (plus `NETWORK_ERROR`, `BAD_RESPONSE`), one shared `/auth/refresh` after a 401 `UNAUTHENTICATED`, then the request once more.
 - **Money and time**: `src/lib/format.js`. Every time function needs the salon timezone and throws without it.
