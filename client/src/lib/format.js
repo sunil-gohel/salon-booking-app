@@ -1,0 +1,33 @@
+// Money and time for the screen. The API sends integer paise and UTC moments (docs/08 §1).
+
+// 161900 → "₹1,619"; paise are shown only if there are any: "₹719.50"
+export function formatPaise(paise) {
+  const digits = paise % 100 === 0 ? 0 : 2
+  return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+}
+
+// Intl falls back to the browser's timezone without a word, so a missing one is an error here:
+// a customer on holiday must still see the salon's clock.
+function parts(moment, timeZone, options) {
+  if (!timeZone) throw new Error('Pass the salon timezone')
+  const list = new Intl.DateTimeFormat('en-US', { timeZone, ...options }).formatToParts(new Date(moment))
+  return Object.fromEntries(list.map((p) => [p.type, p.value]))
+}
+
+// "10:30 am"
+export function formatTime(moment, timeZone) {
+  const p = parts(moment, timeZone, { hour: 'numeric', minute: '2-digit', hour12: true })
+  return `${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()}`
+}
+
+// "10:30 am – 12:15 pm"
+export const formatTimeRange = (start, end, timeZone) => `${formatTime(start, timeZone)} – ${formatTime(end, timeZone)}`
+
+// "Mon 14 Dec"
+export function formatDay(moment, timeZone) {
+  const p = parts(moment, timeZone, { weekday: 'short', day: 'numeric', month: 'short' })
+  return `${p.weekday} ${p.day} ${p.month}`
+}
+
+// The API's salon-local dates, "2026-12-14" → "Mon 14 Dec". Read and written in UTC, so it cannot shift.
+export const formatDate = (date) => formatDay(`${date}T00:00:00Z`, 'UTC')
