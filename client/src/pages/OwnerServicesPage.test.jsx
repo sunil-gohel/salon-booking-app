@@ -1,7 +1,7 @@
 // O7 · Services
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { answerOwner, loggedOut, openOwner, setWide } from '../test/owner.jsx'
+import { answerOwner, loggedOut, meData, openOwner, setWide } from '../test/owner.jsx'
 import { never, offline, ok, refuse } from '../test/salon.jsx'
 
 vi.mock('socket.io-client', () => import('../test/owner.jsx'))
@@ -50,14 +50,14 @@ describe('O7 list', () => {
     expect(screen.queryByText('No services yet')).toBeNull()
   })
 
-  it('loading fails → Retry; logged out → login', async () => {
+  it('loading fails → Retry', async () => {
     await openServices({ [LIST]: [offline, ok({ services: [CUT] })] })
     await press('Retry')
     expect(await screen.findByText('Haircut')).toBeTruthy()
   })
 
   it('logged out meanwhile → login, and back here afterwards', async () => {
-    answerOwner({ [LIST]: loggedOut })
+    answerOwner({ [LIST]: loggedOut, 'GET /auth/me': [ok(meData()), loggedOut] })
     const router = await openOwner('/owner/services')
     await waitFor(() => expect(router.state.location.search).toBe('?next=%2Fowner%2Fservices'))
   })
