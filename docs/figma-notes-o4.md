@@ -1,9 +1,9 @@
 # Figma notes — O4 Booking drawer: move and cancel
 
-Drawer: page 04 Wireframes, node `12:635`, described in `docs/figma-notes-o1-o3.md`. The cancel sheet follows "C10 · Cancel confirm (sheet)" (`118:3652`, 05 UI, Overlays; note 5: "Same pattern for owner cancel in O4"). **The move sheet is not drawn**: built from existing components, please check it.
+Drawer: page 04 Wireframes, node `12:635`, described in `docs/figma-notes-o1-o3.md`. Both sheets are on 05 UI since 2026-12-23, section "UI · Owner · O4 sheets + O7 Services + O8 Staff (360)" `118:3720`: Move `118:3722`, Cancel `118:3819`, notes `118:4221`.
 
 ## Move booking (`MoveSheet.jsx`)
-Handle · "Move booking", X · "Priya Shah · 1h 45m · now 10:30 am with Shreya" · Stylist (OptionCards; "Doesn't do Hair spa" is disabled) · date strip and time chips of C5 (`TimePicker.jsx`) · "Priya Shah gets no message about this. Please call." · sticky button.
+Handle · "Move booking" · "Priya Shah · Haircut + Hair spa · 1h 45m. Now: Mon 14 Dec, 10:30 am with Shreya." · Stylist (OptionCards; "Current stylist"; "Doesn't do Hair spa" is disabled) · Day and Time with the date strip and chips of C5 (`TimePicker.jsx`) · sticky button · "Keep current time" · who tells the customer: "We email Priya the new time.", or "No email on file. Call Priya after the move: 98250 12345" with a `tel:` link.
 
 - Nothing is chosen for the owner except the stylist and day the booking has now. Button: "Pick a time" (disabled) → "Move to 12:15 pm" → "Move to Wed 16 Dec, 11:00 am" on another day.
 - A chosen time stays with another stylist who is free then too; another day needs a new one.
@@ -12,9 +12,9 @@ Handle · "Move booking", X · "Priya Shah · 1h 45m · now 10:30 am with Shreya
 - Done: both sheets close, Toast "Moved to 12:15 pm with Ravi", focus on the card, or on the page heading if it is now on another day.
 
 ## Cancel this booking? (`CancelSheet.jsx`)
-Same component as C10: question, "Priya Shah · Today, 12:15 pm with Ravi", Info Banner "Customer gets a full refund of ₹200" / "Refunds reach their bank or UPI in 5–7 working days." (nothing paid: "Nothing was paid, so there is nothing to refund"), "Yes, cancel booking", "Keep booking".
+Same component as C10: question, "Priya Shah · Mon 14 Dec · 12:15 pm with Ravi", Info Banner "Customer gets a full refund of ₹200" / "Refunds reach their bank or UPI in 5–7 working days." (nothing paid: "Nothing was paid, so there is nothing to refund"), "Yes, cancel booking", "Keep booking".
 
-Only here, between the Banner and the buttons (not in Figma): whether the customer gets an email or needs a call, and "Reason (optional)", only for the salon.
+Only for the owner, between the Banner and the buttons: "Reason (optional)", which the customer reads in the cancellation email (note 3; without an address the helper says that only the owner sees it), then "We email Priya that the salon cancelled." or the number to call.
 
 - "Yes, cancel booking" does nothing for the first half second, so a double tap on "Cancel booking" never cancels.
 - Afterwards the drawer stays open: Cancelled, "Cancelled by you · reason", and the refund (on its way, done, or refused with "Try refund again").
@@ -27,3 +27,4 @@ Only here, between the Banner and the buttons (not in Figma): whether the custom
 ## Decided and open
 - Decided: a moved customer gets an email. The sheet says so. Without an address it asks to call after the move, and the toast has a "Call" link and stays until dismissed (a Toast with an X, not red: not drawn in Figma yet).
 - A reminder that was already sent before the move is not sent again (one reminder only).
+- Different from Figma: the frame shows both sentences about email and phone; the code shows the one that is true. "Day" also names the month, because the strip can cross it, and the times keep the headings Morning / Afternoon / Evening of C5.
