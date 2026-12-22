@@ -4,7 +4,7 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import { Booking, Salon, Staff, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest, notFound } from '../lib/errors.js'
-import { manageTokenFor, readManageToken } from '../lib/manageToken.js'
+import { linkWorks, manageTokenFor, readManageToken } from '../lib/manageToken.js'
 import { addDays, utcToZoned } from '../lib/time.js'
 import { SlotTakenError, claimBlocks, confirmedBlockExpiry, publicBooking } from '../services/bookings.js'
 import { confirmHold } from '../services/holds.js'
@@ -16,12 +16,12 @@ import { dayAvailability } from '../slots/availability.js'
 
 const HOUR_MS = 3600 * 1000
 
-// Bad signature, old version (link replaced), unknown booking: all the same 404,
+// Bad signature, old version (link replaced), too old, unknown booking: all the same 404,
 // so a stranger learns nothing about which bookings exist.
 async function loadManaged(req) {
   const t = readManageToken(req.params.token)
   const booking = t && mongoose.isValidObjectId(t.bookingId) ? await Booking.findById(t.bookingId) : null
-  if (!booking || booking.manageTokenVersion !== t.version) throw notFound('This booking link is not valid')
+  if (!booking || !linkWorks(t, booking)) throw notFound('This booking link is not valid')
   const salon = await Salon.findById(booking.salonId, { name: 1, slug: 1, phone: 1, address: 1, settings: 1, timezone: 1 }).lean()
   return { booking, salon }
 }

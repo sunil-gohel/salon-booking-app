@@ -10,7 +10,7 @@ export const serviceLabel = (items) =>
   items.length > 1 ? `${items[0].name} + ${items.length - 1}` : (items[0]?.name ?? '')
 
 export function cardView(b, tz) {
-  const waiting = b.status === 'waiting' && b.history.find((h) => h.status === 'waiting')
+  const waiting = b.status === 'waiting' && b.history.findLast((h) => h.status === 'waiting') // the last: it may have been moved from another day
   return {
     id: String(b._id),
     time: toClock(utcToZoned(b.start, tz).minutes),

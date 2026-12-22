@@ -117,6 +117,8 @@ function findStylist(staffList, staffId) {
   return s
 }
 
+const cannotMove = () => new ApiError(409, 'INVALID_STATUS', 'Only booked or waiting bookings can be moved')
+
 // Owner view of one day for some stylists: lead time 0, so the next 15-minute mark counts.
 async function ownerDay({ salon, staffList, staffId = 'any', serviceIds, totalMin, date, now, ignoreBookingId }) {
   const nowLocal = utcToZoned(now, salon.timezone)
@@ -247,12 +249,55 @@ export function registerBookingRoutes(router) {
     res.json({ booking: await detailView(updated, salon) })
   })
 
+  // 30. What O4 "Move to…" offers, in one answer: the stylists, and for one of them the days and the free
+  // times of one day. The booking's own blocks count as free, as in the move itself.
+  router.get('/bookings/:id/move-options', async (req, res) => {
+    const asked = { staffId: str(req.query.staffId), date: str(req.query.date) }
+    if (asked.date !== undefined && !isLocalDate(asked.date)) throw badRequest('Use a date like 2026-12-21', ['date'])
+    const [salon, booking] = await Promise.all([ownSalon(req), ownBooking(req)])
+    if (!MOVABLE.includes(booking.status)) throw cannotMove()
+
+    const staffList = await loadStaff(salon)
+    if (asked.staffId !== undefined) findStylist(staffList, asked.staffId)
+    const serviceIds = booking.items.map((i) => String(i.serviceId))
+    const staff = staffList.map((s) => {
+      const cannotDo = booking.items.filter((i) => !canDoAll(s, [String(i.serviceId)])).map((i) => i.name)
+      return { staffId: String(s._id), name: s.name, ...(cannotDo.length && { cannotDo }) }
+    })
+    const able = staff.filter((s) => !s.cannotDo)
+    const chosen = able.find((s) => s.staffId === asked.staffId) ?? able.find((s) => s.staffId === String(booking.staffId)) ?? able[0]
+    const totalMin = (booking.end - booking.start) / 60000
+    if (!chosen) return res.json({ totalMin, staff, staffId: null, days: [], date: null, slots: [] })
+
+    const now = new Date()
+    const nowLocal = utcToZoned(now, salon.timezone)
+    const last = addDays(nowLocal.date, salon.settings.bookingWindowDays - 1)
+    const person = staffList.filter((s) => String(s._id) === chosen.staffId)
+    const takenFor = await loadTaken(salon, person, nowLocal.date, last, now, { ignoreBookingId: booking._id })
+    const old = utcToZoned(booking.start, salon.timezone)
+    const isOldPlace = (date, minutes) => chosen.staffId === String(booking.staffId) && date === old.date && minutes === old.minutes
+    const days = []
+    for (let date = nowLocal.date; date <= last; date = addDays(date, 1)) {
+      const day = dayAvailability({ salon, staffList: person, serviceIds, totalMin, date, now: nowLocal, taken: takenFor(date), staffId: chosen.staffId, leadMin: 0 })
+      const slots = day.slots.filter((s) => !isOldPlace(date, s.minutes)) // staying is not a move
+      days.push({ date, status: day.status === 'open' && !slots.length ? 'full' : day.status, slots })
+    }
+    const wanted = asked.date ?? old.date
+    const shown = days.find((d) => d.date === wanted && d.status === 'open') ?? days.find((d) => d.status === 'open')
+    res.json({
+      totalMin, staff, staffId: chosen.staffId,
+      days: days.map(({ date, status, slots }) => ({ date, status, free: slots.length })),
+      date: shown?.date ?? null,
+      slots: (shown?.slots ?? []).map((s) => ({ time: toClock(s.minutes), start: zonedToUtc(shown.date, s.minutes, salon.timezone) })),
+    })
+  })
+
   // 30a. Move to another stylist and/or time (O3 drag, O4 "Move to…")
   router.post('/bookings/:id/move', async (req, res) => {
     const body = isObject(req.body) ? req.body : {}
     if (typeof body.start !== 'string' || Number.isNaN(Date.parse(body.start))) throw badRequest('Pick a new time', ['start'])
     const [salon, booking] = await Promise.all([ownSalon(req), ownBooking(req)])
-    if (!MOVABLE.includes(booking.status)) throw new ApiError(409, 'INVALID_STATUS', 'Only booked or waiting bookings can be moved')
+    if (!MOVABLE.includes(booking.status)) throw cannotMove()
 
     const staffList = await loadStaff(salon)
     const staff = findStylist(staffList, body.staffId ?? booking.staffId)
@@ -289,9 +334,11 @@ export function registerBookingRoutes(router) {
       throw err
     }
 
+    // Who waits in the salon today does not wait there on another day.
+    const otherDay = local.date !== utcToZoned(booking.start, salon.timezone).date
     const updated = await Booking.findOneAndUpdate(
       { _id: booking._id, salonId: salon._id, status: { $in: MOVABLE } },
-      { $set: { staffId: staff._id, start, end }, $push: { history: { status: 'moved', at: now, by: 'salon' } } },
+      { $set: { staffId: staff._id, start, end, ...(otherDay && { status: 'booked' }) }, $push: { history: { status: 'moved', at: now, by: 'salon' } } },
       { returnDocument: 'after' },
     )
     if (!updated) { // status changed meanwhile (e.g. cancelled on another phone): undo the swap

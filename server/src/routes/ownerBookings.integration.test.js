@@ -5,6 +5,7 @@ import { createApp } from '../app.js'
 import { NO_LIMITS, createOwners, ownerHeaders, resetDb } from '../test/harness.js'
 import { Booking, Staff, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
+import { manageTokenFor } from '../lib/manageToken.js'
 import { zonedToUtc } from '../lib/time.js'
 import { SlotTakenError, claimBlocks, createBooking } from '../services/bookings.js'
 
@@ -336,6 +337,109 @@ describe('POST /owner/bookings/:id/move', () => {
   })
 })
 
+describe('moved to another day', () => {
+  const NEXT_MONDAY = '2026-12-28'
+
+  it("the customer's link stays the same and works until a day after the new time", async () => {
+    const id = await book({ time: '11:00' })
+    const link = `/manage/${manageTokenFor(await Booking.findById(id))}` // as in the email
+    expect((await owner().post(`/owner/bookings/${id}/move`, { start: at('15:00', NEXT_MONDAY).toISOString() })).status).toBe(200)
+
+    setNow('10:00', NEXT_MONDAY) // long after the date written into the link
+    const r = await publicGet(link)
+    expect(r.status).toBe(200)
+    expect(r.body.booking.start).toBe(at('15:00', NEXT_MONDAY).toISOString())
+    setNow('15:44', '2026-12-29')
+    expect((await publicGet(link)).status).toBe(200)
+    setNow('15:46', '2026-12-29')
+    expect((await publicGet(link)).status).toBe(404)
+  })
+
+  it('who was waiting today is "booked" on the other day, but still waiting after a move within today', async () => {
+    const id = await book({ time: '10:15', status: 'waiting' })
+    expect((await owner().post(`/owner/bookings/${id}/move`, { start: at('11:15').toISOString() })).body.booking.status).toBe('waiting')
+    const r = await owner().post(`/owner/bookings/${id}/move`, { start: at('11:15', NEXT_MONDAY).toISOString() })
+    expect(r.body.booking).toMatchObject({ status: 'booked', date: NEXT_MONDAY, time: '11:15' })
+  })
+
+  it('waiting again on the new day: since the last check-in, not the first', async () => {
+    const id = await book({ time: '10:15' })
+    const wait = () => owner().patch(`/owner/bookings/${id}/status`, { status: 'waiting' })
+    await wait()
+    await owner().post(`/owner/bookings/${id}/move`, { start: at('11:15', NEXT_MONDAY).toISOString() })
+    setNow('11:05', NEXT_MONDAY)
+    expect((await wait()).body.booking.waitingSince).toBe('11:05')
+  })
+})
+
+describe('GET /owner/bookings/:id/move-options', () => {
+  const options = (id, query = '') => owner().get(`/owner/bookings/${id}/move-options${query}`)
+  const times = (r) => r.body.slots.map((s) => s.time)
+
+  it('without a question: the same stylist and day, every stylist, every day that can be booked', async () => {
+    const id = await book({ time: '11:00' })
+    const r = await options(id)
+    expect(r.status).toBe(200)
+    expect(r.body).toMatchObject({ staffId: String(demo.staff.shreya._id), date: MONDAY, totalMin: 45 })
+    expect(r.body.staff).toEqual([
+      { staffId: String(demo.staff.shreya._id), name: 'Shreya' }, { staffId: String(demo.staff.ravi._id), name: 'Ravi' },
+    ])
+    expect(r.body.days).toHaveLength(demo.salon.settings.bookingWindowDays)
+    expect(r.body.days[0]).toEqual({ date: MONDAY, status: 'open', free: r.body.slots.length })
+    expect(r.body.slots.find((s) => s.time === '12:15')).toEqual({ time: '12:15', start: at('12:15').toISOString() })
+  })
+
+  it("the next 15-minute mark counts (no 30 minutes lead), the booking's own time is free for a shift, but not offered as such", async () => {
+    const id = await book({ time: '11:00' })
+    const r = await options(id) // 10:05 now; Shreya's break is 13–14
+    expect(times(r).slice(0, 6)).toEqual(['10:15', '10:30', '10:45', '11:15', '11:30', '11:45'])
+    // The same time with somebody else is a move.
+    expect(times(await options(id, `?staffId=${demo.staff.ravi._id}&date=2026-12-23`))).toContain('12:00')
+    await book({ time: '12:15', staff: demo.staff.ravi, customer: { name: 'Aman', phone: '+919811111111' } })
+    const ravi = await options(id, `?staffId=${demo.staff.ravi._id}`)
+    expect(times(ravi)[0]).toBe('13:00')
+  })
+
+  it('what is offered can be booked, also right now', async () => {
+    const id = await book({ time: '11:00' })
+    const [first] = (await options(id)).body.slots
+    const r = await owner().post(`/owner/bookings/${id}/move`, { staffId: String(demo.staff.shreya._id), start: first.start })
+    expect([r.status, r.body.booking.time]).toEqual([200, '10:15'])
+  })
+
+  it('a stylist who cannot do it is listed with the reason; asking for them falls back to one who can', async () => {
+    const id = await book({ services: [demo.services.haircut, demo.services.colour], time: '11:00' })
+    const r = await options(id, `?staffId=${demo.staff.ravi._id}`)
+    expect(r.body.staff[1]).toEqual({ staffId: String(demo.staff.ravi._id), name: 'Ravi', cannotDo: ['Hair colour'] })
+    expect(r.body.staffId).toBe(String(demo.staff.shreya._id))
+  })
+
+  it('a stylist who has left is not offered; nobody can do it: empty lists', async () => {
+    const id = await book({ services: [demo.services.colour], time: '11:00' })
+    await Staff.updateOne({ _id: demo.staff.shreya._id }, { $set: { isActive: false } })
+    const r = await options(id)
+    expect(r.body).toMatchObject({ staffId: null, date: null, days: [], slots: [] })
+    expect(r.body.staff.map((s) => s.name)).toEqual(['Ravi'])
+  })
+
+  it('a day that is not open (full, closed, over) → the first open one', async () => {
+    const id = await book({ time: '11:00' })
+    setNow('19:30')
+    const r = await options(id, `?date=${MONDAY}`)
+    expect(r.body.days[0]).toMatchObject({ date: MONDAY, status: 'full', free: 0 })
+    expect(r.body.date).toBe(r.body.days.find((d) => d.status === 'open').date)
+    expect(r.body.slots.length).toBeGreaterThan(0)
+  })
+
+  it('400 for a bad date or stylist, 409 once it cannot be moved', async () => {
+    const id = await book({ time: '10:00', status: 'completed' })
+    expect((await options(id)).body.error.code).toBe('INVALID_STATUS')
+    const open = await book({ time: '11:00' })
+    expect((await options(open, '?date=soon')).body.error.details.fields).toEqual(['date'])
+    expect((await options(open, '?staffId=nobody')).status).toBe(404)
+  })
+})
+
 describe('POST /owner/bookings/:id/cancel', () => {
   it('salon cancel frees the slot for customers again', async () => {
     const cut = demo.services.haircut._id
@@ -450,6 +554,7 @@ describe('another salon', () => {
     expect((await b.get(`/owner/bookings/${id}`)).status).toBe(404)
     expect((await b.patch(`/owner/bookings/${id}/status`, { status: 'waiting' })).status).toBe(404)
     expect((await b.post(`/owner/bookings/${id}/move`, { start: at('15:00').toISOString() })).status).toBe(404)
+    expect((await b.get(`/owner/bookings/${id}/move-options`)).status).toBe(404)
     expect((await b.post(`/owner/bookings/${id}/cancel`)).status).toBe(404)
     expect((await b.get(`/owner/free-now?serviceIds=${demo.services.haircut._id}`)).status).toBe(404)
     expect((await b.post('/owner/walk-ins', { serviceIds: [String(other.services.haircut._id)], staffId: String(demo.staff.shreya._id), start: 'now' })).status).toBe(404)

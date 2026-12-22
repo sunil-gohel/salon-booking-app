@@ -17,22 +17,28 @@ export function createManageToken({ bookingId, version, expiresAt }) {
   return `${payload}.${sign(payload)}`
 }
 
+const DAY_MS = 24 * 3600 * 1000
+
 // The link for one booking, valid until a day after the visit. `usableFrom`: a payment can arrive
 // days late, and its rebook / refund link must still work then.
 export const manageTokenFor = (booking, usableFrom = booking.end) => createManageToken({
-  bookingId: booking._id, version: booking.manageTokenVersion, expiresAt: new Date(Math.max(booking.end.getTime(), usableFrom.getTime()) + 24 * 3600 * 1000),
+  bookingId: booking._id, version: booking.manageTokenVersion, expiresAt: new Date(Math.max(booking.end.getTime(), usableFrom.getTime()) + DAY_MS),
 })
 
-// Returns { bookingId, version } or null (bad signature, broken, or expired).
-export function readManageToken(token, now = new Date()) {
+// The salon may move the visit to a later day. The customer keeps the link from the first email, so
+// the date inside it is only the minimum: it works until a day after the visit, whenever that is now.
+export const linkWorks = (link, booking, now = new Date()) =>
+  link.version === booking.manageTokenVersion && now.getTime() <= Math.max(link.expiresAt.getTime(), booking.end.getTime() + DAY_MS)
+
+// Returns { bookingId, version, expiresAt } or null (bad signature or broken). Then ask linkWorks().
+export function readManageToken(token) {
   if (typeof token !== 'string' || !token.includes('.')) return null
   const [payload, sig] = token.split('.')
   const expected = sign(payload)
   if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null
   try {
     const { b, v, e } = JSON.parse(Buffer.from(payload, 'base64url').toString())
-    if (e * 1000 < now.getTime()) return null
-    return { bookingId: b, version: v }
+    return { bookingId: b, version: v, expiresAt: new Date(e * 1000) }
   } catch {
     return null
   }

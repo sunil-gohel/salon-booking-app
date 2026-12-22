@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createManageToken, readManageToken } from './manageToken.js'
+import { createManageToken, linkWorks, readManageToken } from './manageToken.js'
 
 beforeAll(() => { process.env.BOOKING_LINK_SECRET = 'test-secret' })
 
@@ -8,7 +8,7 @@ describe('manage token', () => {
 
   it('round-trips booking id and version', () => {
     const t = createManageToken({ bookingId: 'abc123', version: 2, expiresAt: later })
-    expect(readManageToken(t)).toEqual({ bookingId: 'abc123', version: 2 })
+    expect(readManageToken(t)).toEqual({ bookingId: 'abc123', version: 2, expiresAt: new Date(Math.floor(later / 1000) * 1000) })
   })
 
   it('rejects a changed token', () => {
@@ -23,8 +23,13 @@ describe('manage token', () => {
     expect(readManageToken('garbage')).toBeNull()
   })
 
-  it('rejects an expired token', () => {
-    const t = createManageToken({ bookingId: 'abc123', version: 0, expiresAt: new Date(Date.now() - 1000) })
-    expect(readManageToken(t)).toBeNull()
+  it('works until its date, or a day after the visit if that was moved to later', () => {
+    const now = new Date('2026-12-21T10:00:00Z')
+    const link = (e) => ({ version: 0, expiresAt: new Date(e) })
+    const booking = (end) => ({ manageTokenVersion: 0, end: new Date(end) })
+    expect(linkWorks(link('2026-12-21T10:00:01Z'), booking('2026-12-01T10:00:00Z'), now)).toBe(true)
+    expect(linkWorks(link('2026-12-21T09:59:59Z'), booking('2026-12-20T10:00:01Z'), now)).toBe(true)
+    expect(linkWorks(link('2026-12-21T09:59:59Z'), booking('2026-12-20T09:59:59Z'), now)).toBe(false)
+    expect(linkWorks({ ...link('2026-12-22T10:00:00Z'), version: 1 }, booking('2026-12-22T10:00:00Z'), now)).toBe(false)
   })
 })
