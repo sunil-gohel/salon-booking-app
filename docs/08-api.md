@@ -10,7 +10,7 @@ Builds on `05-architecture.md` (same-origin `/api`, cookies, webhook, jobs), `06
 | Base URL | `/api` on the same origin as the app (Vercel rewrites to Render). Jobs live at `/jobs/*` on the Render URL. |
 | Format | JSON in and out (`Content-Type: application/json`). The Razorpay webhook is the only raw-body route. |
 | Money | Integer **paise** (`71900` = ₹719). The client formats it. |
-| Times | Moments are ISO strings in **UTC** (`2026-12-15T05:00:00.000Z`). Responses also give the salon-local label (`"10:30"`) where a screen shows it, so the client does no timezone maths. Dates are `"YYYY-MM-DD"` in salon time. |
+| Times | Moments are ISO strings in **UTC** (`2026-12-15T05:00:00.000Z`). Responses also give the salon-local label (`"10:30"`) where a screen shows it, so the client does no timezone maths. Both customer responses (`GET /salons/:slug`, `GET /manage/:token`) carry `salon.timezone` for the few moments it formats itself (never the browser's timezone). Dates are `"YYYY-MM-DD"` in salon time. |
 | IDs | MongoDB ObjectId strings. Public customer URLs use the salon **slug** and the **manage token**, never raw IDs. |
 | Naming | Plural nouns, kebab-case paths, camelCase JSON fields. Actions that are not plain updates are sub-resources (`POST /bookings/:id/cancel`). |
 | Versioning | None in MVP (one client, deployed together). |

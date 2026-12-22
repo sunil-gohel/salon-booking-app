@@ -50,7 +50,7 @@ async function view(booking, salon, now) {
   ])
   return {
     booking: publicBooking(booking, staff?.name),
-    salon: { name: salon.name, slug: salon.slug, phone: salon.phone, address: salon.address, cancellationHours: salon.settings.cancellationHours },
+    salon: { name: salon.name, slug: salon.slug, phone: salon.phone, address: salon.address, timezone: salon.timezone, cancellationHours: salon.settings.cancellationHours },
     can: canDo(booking, salon, now, late),
     cancelCutoff: cancelCutoff(booking, salon),
   }

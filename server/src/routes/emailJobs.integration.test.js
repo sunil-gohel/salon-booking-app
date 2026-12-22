@@ -131,6 +131,7 @@ describe('POST /jobs/daily-summary', () => {
     expect(mine.subject).toBe('Glow Studio: 2 visits on Mon 21 Dec')
     expect(mine.text.indexOf('First')).toBeLessThan(mine.text.indexOf('Second')) // by time
     expect(mine.text).toContain('10:00 First, Haircut with Shreya, to pay ₹500')
+    expect(mine.text).toMatch(/http:\/\/localhost:5173\/owner$/m) // the client's O3 route
     expect(mine.html).toContain('Second &lt;b&gt;')
     expect(mine.text).not.toMatch(/Gone|Tomorrow|Elsewhere/)
     expect(all.find((m) => m.to === 'other@salon.test').text).toContain('Elsewhere')

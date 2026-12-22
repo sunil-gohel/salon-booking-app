@@ -37,7 +37,10 @@ describe('confirmed', () => {
     }
     const link = m.text.match(/http:\/\/localhost:5173\/m\/(\S+)/)
     expect(m.html).toContain(link[0])
-    expect((await call(`${t.base}/manage/${link[1]}`)).status).toBe(200)
+    const view = await call(`${t.base}/manage/${link[1]}`)
+    expect(view.status).toBe(200)
+    expect(view.body.salon.timezone).toBe('Asia/Kolkata') // the client shows every time in it
+    expect((await call(`${t.base}/salons/glow-studio`)).body.salon.timezone).toBe('Asia/Kolkata')
   })
 
   it('online: nothing while held; once after the webhook, nothing on a retry', async () => {

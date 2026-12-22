@@ -42,7 +42,7 @@ publicRouter.get('/salons/:slug', async (req, res) => {
   }
   res.set('Cache-Control', 'public, max-age=60').json({
     salon: {
-      name: salon.name, slug: salon.slug, address: salon.address, phone: salon.phone,
+      name: salon.name, slug: salon.slug, address: salon.address, phone: salon.phone, timezone: salon.timezone,
       openNow: openNow(salon, new Date()),
       settings: { cancellationHours: salon.settings.cancellationHours, bookingWindowDays: salon.settings.bookingWindowDays, advance: salon.settings.advance, payAtSalonAllowed: salon.settings.payAtSalonAllowed },
       photos: salon.photos ?? [],

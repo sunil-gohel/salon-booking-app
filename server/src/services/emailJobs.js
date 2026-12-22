@@ -71,7 +71,7 @@ export async function sendDailySummaries(now = new Date()) {
       const message = dailySummary({
         salon, owner, bookings, today,
         staffNames: new Map(staff.map((s) => [String(s._id), s.name])),
-        todayLink: `${clientUrl()}/app/today`,
+        todayLink: `${clientUrl()}/owner`,
       })
       return sendEmail({ ...message, to: owner.email, idempotencyKey: `summary/${salon._id}/${today}` })
     })
