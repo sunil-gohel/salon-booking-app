@@ -144,6 +144,8 @@ export function Component() {
           <FilterChip label="Beard trim" selected onToggle={() => {}} />
           <FilterChip label="Hover" data-preview="hover" onToggle={() => {}} />
           <FilterChip label="Selected, hover" selected data-preview="hover" onToggle={() => {}} />
+          <FilterChip label="Pressed" data-preview="pressed" onToggle={() => {}} />
+          <FilterChip label="Selected, pressed" selected data-preview="pressed" onToggle={() => {}} />
           <FilterChip label="Hair spa" tag="Not shown online" onToggle={() => {}} />
           <FilterChip label="Head massage" data-preview="focus" onToggle={() => {}} />
         </div>
