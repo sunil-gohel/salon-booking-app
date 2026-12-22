@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
-import { NO_LIMITS } from '../test/harness.js'
+import { NO_LIMITS, resetDb } from '../test/harness.js'
 import { Owner, Salon } from '../models/index.js'
 
 // Owner auth through the real app + in-memory MongoDB. Cookies are carried by hand, like a browser.
@@ -28,8 +28,7 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  await mongoose.connection.db.dropDatabase()
-  await Promise.all(mongoose.modelNames().map((n) => mongoose.model(n).syncIndexes()))
+  await resetDb()
 })
 
 // Tiny cookie jar: keeps name=value per cookie path the way a browser would for these two paths.

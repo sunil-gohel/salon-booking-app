@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
-import { NO_LIMITS } from '../test/harness.js'
+import { NO_LIMITS, resetDb } from '../test/harness.js'
 import { Salon, Service, Staff } from '../models/index.js'
 
 // Owner salon setup, endpoints 19–25 (docs/08 §2.5), through the real app + in-memory MongoDB.
@@ -25,8 +25,7 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  await mongoose.connection.db.dropDatabase()
-  await Promise.all(mongoose.modelNames().map((n) => mongoose.model(n).syncIndexes()))
+  await resetDb()
 })
 
 async function request(method, path, body, cookie) {

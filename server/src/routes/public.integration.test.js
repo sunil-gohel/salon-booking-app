@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
-import { NO_LIMITS } from '../test/harness.js'
+import { NO_LIMITS, resetDb } from '../test/harness.js'
 import { Booking, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { addDays, utcToZoned, weekdayOf, zonedToUtc } from '../lib/time.js'
@@ -28,8 +28,7 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  await mongoose.connection.db.dropDatabase()
-  await Promise.all(mongoose.modelNames().map((n) => mongoose.model(n).syncIndexes()))
+  await resetDb()
   demo = await seedDemoSalon()
 })
 

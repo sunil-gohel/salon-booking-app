@@ -35,6 +35,17 @@ export const TEST_ENV = {
   EMAIL_TEST_TO: '',
 }
 
+// An empty database with all indexes, before every test. Indexes are built once per file and only
+// the documents are deleted: dropping the database each time leaves MongoDB so many old files
+// that it needs more than 10 s to shut down after a long test file.
+let indexed = false
+export async function resetDb() {
+  const models = mongoose.modelNames().map((n) => mongoose.model(n))
+  if (!indexed) await Promise.all(models.map((m) => m.syncIndexes()))
+  indexed = true
+  await Promise.all(models.map((m) => m.deleteMany({})))
+}
+
 /**
  * Call once at the top of a test file. Returns a context object whose fields
  * (base, demo, other) are filled before each test.
@@ -64,8 +75,7 @@ export function useTestApp(appOptions = () => ({})) {
     outbox.length = 0
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(at('10:05'))
-    await mongoose.connection.db.dropDatabase()
-    await Promise.all(mongoose.modelNames().map((n) => mongoose.model(n).syncIndexes()))
+    await resetDb()
     ctx.demo = await seedDemoSalon()
     ctx.other = await seedDemoSalon({ slug: 'other-salon' })
   })

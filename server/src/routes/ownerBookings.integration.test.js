@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
-import { NO_LIMITS } from '../test/harness.js'
+import { NO_LIMITS, resetDb } from '../test/harness.js'
 import { Booking, Staff, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { signAccess } from '../lib/auth.js'
@@ -42,8 +42,7 @@ afterAll(async () => {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   setNow('10:05')
-  await mongoose.connection.db.dropDatabase()
-  await Promise.all(mongoose.modelNames().map((n) => mongoose.model(n).syncIndexes()))
+  await resetDb()
   demo = await seedDemoSalon()
   other = await seedDemoSalon({ slug: 'other-salon' })
 })
