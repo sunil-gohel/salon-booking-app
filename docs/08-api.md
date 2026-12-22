@@ -63,7 +63,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | Everything else under `/api` | 300 / 10 min |
 
 A request counts in one counter only. The Razorpay webhook and `/jobs/*` are never limited (they have a signature / a secret). Over the limit → 429 `RATE_LIMITED` with `Retry-After`. `createApp({ limits })` overrides the numbers in tests.
-- C8/C9 polling of endpoint 6 (every 2 s, max 30 s) is up to 16 requests, so even several payment tries fit in the 120. Polling never uses up the limit of the actions.
+- C8 polling of endpoint 6 (every 2 s for 30 s, then every 10 s while a payment is confirmed) is at most 72 requests in 10 minutes, which fits in the 120. Polling never uses up the limit of the actions.
 - **Check at deploy:** the limit is per `req.ip` with `trust proxy = 1`. Behind Vercel's rewrite **and** Render there may be two proxies; then every customer would share one IP and one counter. Log `req.ip` once in production and set the number of proxies to match.
 
 An in-memory counter resets when Render restarts; good enough for a single free instance.
@@ -302,18 +302,27 @@ Request `{ "orderId": "order_demo_…", "outcome": "success" | "failed" }` → `
 ### 3.6 `GET /api/manage/:token`
 ```json
 { "booking": { "status": "held", "salon": { "name": "Glow Unisex Salon", "phone": "+917900000000" },
-               "staffName": "Shreya", "date": "Mon 14 Dec", "time": "10:30 am – 12:15 pm",
+               "staffId": "6650…", "staffName": "Shreya", "serviceIds": ["6651…"],
+               "start": "2026-12-15T05:00:00.000Z", "end": "2026-12-15T06:45:00.000Z",
                "items": [ { "name": "Haircut & blow dry", "pricePaise": 71900 } ],
                "totalPaise": 161900, "payment": { "mode": "advance", "paidPaise": 0, "dueAtSalonPaise": 161900 },
                "holdExpiresAt": "2026-12-14T15:12:10.000Z" },
   "can": { "payAtSalon": true, "confirm": false, "cancel": false, "rebook": false, "refund": false },
   "cancelCutoff": "2026-12-15T03:00:00.000Z",
+  "confirmedByCustomer": false,
   "now": "2026-12-14T15:05:00.000Z" }
 ```
 `can` is computed by the server, so the client only shows buttons that will work (one primary action, as in the wireframes):
 - `payAtSalon`: `held`, hold still running, salon allows pay at salon.
 - `confirm`: `booked` and the start is ahead. `cancel`: `booked` and now < `cancelCutoff` (start − `cancellationHours`).
 - `rebook`: `expired` with a late payment and no choice made yet. `refund`: the same, or again after a refund Razorpay refused.
+
+Only when they apply:
+- `cancelledBy`: `customer` or `salon`.
+- `refund: { pending, amountPaise, delayed? }`: a cancelled booking or a late payment whose money goes back. A refused refund stays `pending` (the job tries again); `delayed: true` = given up after 5 tries, the salon has to act.
+- `latePayment: { amountPaise }`: paid after the hold ended and not used yet.
+
+Never in the answer: phone number and email address, because the link may be passed on.
 
 Actions (all 404 for a bad, old or forged link):
 - **7 pay-at-salon**: only a running hold; hold over → 410 `HOLD_EXPIRED`; not allowed → 400; already booked → 409 `INVALID_STATUS`. Sets `payment.mode = at_salon`, blocks expire a day after the visit.

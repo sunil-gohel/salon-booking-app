@@ -1,4 +1,4 @@
-# Figma notes — C7 Confirm & pay (and C8, C9 in code)
+# Figma notes — C7 Confirm & pay
 
 Read once on 2026-12-22 (browser, page 05 UI, node 17:2326), so nobody has to spend Figma MCP calls on it again. Same conventions as `figma-notes-c2-c3.md`.
 
@@ -29,17 +29,7 @@ Notes in Figma: the order is what matters first; the footer follows the chosen o
 - **The answer got lost** (no connection after the tap): the form stays, and the next tap gets the same booking, not "Just booked" (`lib/attempt.js`). Also after a reload.
 - **After booking** C7 is replaced in the history, so "back" cannot book twice.
 
-## Decided in code — C8 and C9 (`client/src/pages/ManagePage.jsx`)
-Built from existing components; the UI design comes later.
+## After C7
+C8, C9, C10 and the demo checkout have their own notes: `docs/figma-notes-c8-c10.md`.
 
-| State | Shown |
-|---|---|
-| Popup finished | "Checking your payment", asks every 2 s for 30 s, then "Check again" |
-| Popup closed / payment failed | "Payment cancelled" / "Payment failed", timer, "Try payment again" (same order, no new booking), "Pay at salon instead" if allowed |
-| Hold over | "Your 10 minutes are over", "Pick a new time" |
-| Paid too late | "Your payment came after the time was released", "Call salon" |
-| Booked | C9 "Booking confirmed": card, cancel rule, booking link + Copy |
-
-**Demo checkout** (`components/DemoCheckout.jsx`, only with `PAYMENT_PROVIDER=demo`): a bottom sheet instead of Razorpay's popup. Banner Info "Demo payment — no real money", amount, "Pay ₹200 (demo)", "Simulate failure", "Close". On C7 the Razorpay texts say "demo" then. The page behind is darkened with `text/primary` at 50 %: Figma has no scrim token.
-
-**Not designed:** the demo sheet and a scrim color, Edit links, loading and "couldn't check your time" on C7, the errors above, C8 and C9 in UI.
+**Not designed:** Edit links, loading and "couldn't check your time" on C7, the errors above.

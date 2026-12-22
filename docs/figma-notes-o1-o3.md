@@ -46,7 +46,7 @@ In code (`OwnerLayout.jsx`, `OwnerTodayPage.jsx`, `lib/today.js`, `lib/live.js`)
 - Several refunds: one button per booking (at most 3 at a time), because the filtered O6 list does not exist yet.
 - The column says "busy till …" or the next break. "Free at …" and "3 stylists working" would need the working hours in `/owner/today`.
 
-**Decided 2026-12-23:** on a phone an IconButton "Account menu" at the right of the header opens a sheet with Salon settings, Share booking link, Log out, Log out everywhere; from 768 log out stays at the bottom of the sidebar. No bell in the MVP. "New booking" opens O5 Add walk-in.
+**Decided 2026-12-23:** on a phone an IconButton "Account menu" at the right of the header opens a sheet with Salon settings, Share booking link, Log out, Log out everywhere (now in Figma: `figma-notes-c8-c10.md`, Overlays); from 768 log out stays at the bottom of the sidebar. No bell in the MVP. "New booking" opens O5 Add walk-in.
 
 **Not designed, please decide:** the page links on a phone (code: under the list); no-bookings texts; the Live status; tablet.
 

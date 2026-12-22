@@ -84,6 +84,8 @@ _Last updated: 2026-12-22_
 
 - Step 8b ✅ (2026-12-23) O5 Add walk-in as a sheet on Today, account menu on a phone, "log out everywhere" at once on every device. New in code: WalkInSheet, ServiceChip, AccountMenu. Notes: `docs/figma-notes-o5.md`. Next: the rest of O4 (move, cancel), O6–O10.
 
+- Step 8c ✅ (2026-12-23) Figma sync C8–C10 + Overlays: payment states with the hold timer, C9 with `.ics`, C10 (coming, cancel, past cutoff), one Sheet pattern (handle, tap on the scrim closes), demo checkout and account menu as drawn. Notes: `docs/figma-notes-c8-c10.md`. Next: "Forgot password" or the rest of O4 (move, cancel).
+
 ## Backlog
 - [ ] **"Forgot password": needed before the deploy.** Email with a reset link (Resend): an endpoint, a one-time token that expires, a page for the new password, the link on O1. Until then an owner who forgets the password cannot get back in.
 
@@ -99,10 +101,11 @@ _Last updated: 2026-12-22_
 - Not designed: loading skeleton, "Waking up…" line, "Salon not found", error with Retry, salon without services. Code: `border/default` blocks, Banner, Button.
 - [x] C4 states (loading, failed, no stylist fits, all full) are in Figma now and built: `docs/figma-notes-c4.md`.
 - C5: loading, errors and "no free day" are not designed. Code: `docs/figma-notes-c5.md`.
-- C7: Edit links on SummaryCard, loading, "couldn't check your time" and the payment errors are not designed. The Figma screen shows the hold timer on C7, but the hold starts only with the tap on Pay: move that Banner to C8. C8 and C9 have wireframes only. Code: `docs/figma-notes-c7.md`.
-- [x] Scrim behind bottom sheets: `overlay/scrim` = `text/primary` at 50 % (decided 2026-12-23) → `backdrop:bg-overlay-scrim` in `Sheet.jsx`, used by the demo checkout and O4. The Figma variable was not checked: the MCP limit was used up.
+- C7: Edit links on SummaryCard, loading, "couldn't check your time" and the payment errors are not designed. The hold timer is on C8 only (decided 2026-12-23). Code: `docs/figma-notes-c7.md`.
+- [x] C8–C10 are in Figma and built. Not designed yet: the two small sheets (cancel, change payment option) and a few states, listed in `docs/figma-notes-c8-c10.md`. Button labels are on the left in those frames, centered everywhere else: fix in Figma.
+- [x] Scrim behind bottom sheets: `overlay/scrim` = `text/primary` at 50 % (decided 2026-12-23) → `backdrop:bg-overlay-scrim` in `Sheet.jsx`, used by every sheet. In Figma as a variable since 2026-12-23, same value.
 - O1, O4 and O5 have wireframes only; O3 has open questions (page links on a phone, tablet): `docs/figma-notes-o1-o3.md`.
-- Chip with a checkbox (O5 services) and the account menu sheet are not in the library. Code: `ServiceChip` with the looks of TimeSlotChip, `AccountMenu` from Sheet, NavItem and Button.
+- Chip with a checkbox (O5 services) is not in the library. Code: `ServiceChip` with the looks of TimeSlotChip. The account menu sheet is in Figma now (05 UI, Overlays).
 - `status/success` on `brand/primary-muted` has a contrast of 4.2: not used for text there.
 - Desktop layout of C2–C5 is not designed. Decided 2026-12-22: customer pages (C2–C10) are one centered column, max 560 (`max-w-customer`); owner pages use the full width; the footer is part of the page from 1440.
 - [x] Skeleton blocks are `border/default` (decided 2026-12-22; `bg/subtle` was too faint on `bg/canvas`).

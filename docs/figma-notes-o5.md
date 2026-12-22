@@ -18,6 +18,6 @@ In code (`WalkInSheet.jsx`), different on purpose:
 - "New booking" (wide screens) opens the same sheet.
 - Own walk-in: only the toast "Walk-in added for Shreya", never also "New booking". The focus goes back to the button that opened the sheet.
 
-**Missing in Figma:** a chip component with a checkbox (code: `ServiceChip`, looks of `TimeSlotChip`); the states loading, nobody free, disabled stylist, 409; the account menu sheet of O3 (code: `AccountMenu`).
+**Missing in Figma:** a chip component with a checkbox (code: `ServiceChip`, looks of `TimeSlotChip`); the states loading, nobody free, disabled stylist, 409.
 
 **Not true yet:** the helper text promises a receipt, but nothing sends one: there is no email address, and WhatsApp needs a tap on a free `wa.me` link. "Remember them" works: visits are counted by phone number.
