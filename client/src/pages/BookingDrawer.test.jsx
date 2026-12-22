@@ -195,13 +195,13 @@ describe('O4 cancel', () => {
     await ask({ [CANCEL]: sent })
     expect(document.activeElement.textContent).toBe(ASK) // not the field: no keyboard over the question
     const text = dialog(ASK).textContent
-    expect(text).toContain('Customer gets a full refund of ₹200.')
+    expect(text).toContain('Customer gets a full refund of ₹200Refunds reach their bank or UPI in 5–7 working days.')
     expect(text).toContain('Today, 10:30 am with Shreya')
-    await press('Yes, cancel it') // the second half of a double tap
+    await press('Yes, cancel booking') // the second half of a double tap
     expect(sent).not.toHaveBeenCalled()
     expect(dialog(ASK)).toBeTruthy()
     await pass(600)
-    await press('Yes, cancel it')
+    await press('Yes, cancel booking')
     expect(sent).toHaveBeenCalledTimes(1)
   })
 
@@ -210,7 +210,7 @@ describe('O4 cancel', () => {
     const fetch = await ask({ [CANCEL]: sent, [ONE]: [ok(detail(PRIYA)), ok(refunded('pending'))], [TODAY]: [ok(todayData()), ok(todayData({ shreya: [MEERA] }))] })
     await pass(600)
     fireEvent.change(screen.getByLabelText('Reason (optional)'), { target: { value: ' Stylist unwell ' } })
-    await press('Yes, cancel it')
+    await press('Yes, cancel booking')
     expect(sent.mock.calls).toEqual([[{ reason: 'Stylist unwell' }]])
     expect(dialog(ASK)).toBeNull()
     const drawer = dialog('Priya Shah')
@@ -227,7 +227,7 @@ describe('O4 cancel', () => {
   it('the refund was refused: the drawer says it and offers another try', async () => {
     await ask({ [CANCEL]: ok(refunded('failed')) })
     await pass(600)
-    await press('Yes, cancel it')
+    await press('Yes, cancel booking')
     expect(await screen.findByRole('button', { name: 'Try refund again' })).toBeTruthy()
     expect(dialog('Priya Shah').textContent).toContain('Tried once.')
   })
@@ -235,10 +235,10 @@ describe('O4 cancel', () => {
   it('nothing paid: says so. No reason: none is sent', async () => {
     const sent = vi.fn(ok(refunded('pending')))
     await ask({ [ONE]: ok(detail(PRIYA, { payment: { mode: 'at_salon', paidPaise: 0, dueAtSalonPaise: 161900 } })), [CANCEL]: sent })
-    expect(dialog(ASK).textContent).toContain('Nothing was paid, so there is nothing to refund.')
+    expect(dialog(ASK).textContent).toContain('Nothing was paid, so there is nothing to refund')
     expect(dialog(ASK).textContent).not.toContain('full refund')
     await pass(600)
-    await press('Yes, cancel it')
+    await press('Yes, cancel booking')
     expect(sent.mock.calls).toEqual([[{}]])
   })
 
@@ -261,7 +261,7 @@ describe('O4 cancel', () => {
     await ask({ [CANCEL]: offline })
     await pass(600)
     fireEvent.change(screen.getByLabelText('Reason (optional)'), { target: { value: 'Power cut' } })
-    await press('Yes, cancel it')
+    await press('Yes, cancel booking')
     expect(await within(dialog('Priya Shah')).findByRole('alert')).toBeTruthy()
     await press('Cancel booking')
     expect(screen.getByLabelText('Reason (optional)').value).toBe('Power cut')

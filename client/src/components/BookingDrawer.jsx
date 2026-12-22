@@ -7,7 +7,7 @@ import { formatClock, formatDate, formatPaise, formatPhone, ordinal, speakPaise 
 import { paymentLine } from '../lib/today.js'
 import { Banner } from './Banner.jsx'
 import { Button, ButtonLink } from './Button.jsx'
-import { CancelSheet } from './CancelSheet.jsx'
+import { OwnerCancelSheet } from './CancelSheet.jsx'
 import { IconButton } from './IconButton.jsx'
 import { MoveSheet } from './MoveSheet.jsx'
 import { Sheet } from './Sheet.jsx'
@@ -175,7 +175,7 @@ export function BookingDrawer({ id, version, today, onChanged, onMoved, onClose,
           onRefused={(err) => { setFailure({ title: 'That did not work', message: err.message }); setAttempt((n) => n + 1); onChanged() }}
         />
       )}
-      {sheet === 'cancel' && <CancelSheet booking={b} today={today} reason={reason} onReason={setReason} onConfirm={cancel} onClose={closeSheet} />}
+      {sheet === 'cancel' && <OwnerCancelSheet booking={b} today={today} reason={reason} onReason={setReason} onConfirm={cancel} onClose={closeSheet} />}
     </>
   )
 }

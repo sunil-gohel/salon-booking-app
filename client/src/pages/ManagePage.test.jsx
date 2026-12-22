@@ -126,13 +126,20 @@ describe('C10 manage, from the link in the email', () => {
     const { f } = await open(until(ok(manageData({ payment: PAID })), ok(manageData({ status: 'cancelled', payment: PAID, cancelledBy: 'customer', refund: { pending: true, amountPaise: 20000 } }))))
     await tap('Cancel booking')
     const sheet = screen.getByRole('dialog', { name: 'Cancel this booking?' })
-    expect(sheet.textContent).toContain('Mon 14 Dec · 10:30 am with Shreya. Your ₹200 advance is refunded.')
+    expect(sheet.textContent).toBe("Cancel this booking?Mon 14 Dec · 10:30 am with ShreyaYou'll get your ₹200 backRefunds reach your bank or UPI in 5–7 working days.Yes, cancel bookingKeep my booking")
+    // The focus starts on the question, and the money is read with it.
+    expect(document.activeElement.textContent).toBe('Cancel this booking?')
+    expect(document.getElementById(document.activeElement.getAttribute('aria-describedby')).textContent).toContain("You'll get your ₹200 back")
     await tap('Keep my booking')
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement.textContent).toBe('Cancel booking')
     expect(posts(f)).toEqual([])
 
     await tap('Cancel booking')
-    await tap('Yes, cancel it')
+    await tap('Yes, cancel booking') // the second half of a double tap
+    expect(posts(f)).toEqual([])
+    await pass(600)
+    await tap('Yes, cancel booking')
     expect(posts(f).map(([u]) => u)).toEqual(['/api/manage/tok.1/cancel'])
     expect(banner('Booking cancelled').textContent).toContain('Your ₹200 refund is on its way (5–7 working days).')
     expect(link('Book again').getAttribute('href')).toBe('/s/glow-studio/book?services=a1,a2')
@@ -143,7 +150,9 @@ describe('C10 manage, from the link in the email', () => {
     let n = 0
     await open((q, body, method) => (method === 'POST' ? (n++, refuse(409, 'CUTOFF_PASSED', 'Please call the salon.')) : n ? late : ok(manageData()))())
     await tap('Cancel booking')
-    await tap('Yes, cancel it')
+    expect(screen.getByRole('dialog').textContent).toContain('You have nothing to pay') // no advance was paid
+    await pass(600)
+    await tap('Yes, cancel booking')
     expect(screen.getByRole('alert').textContent).toContain('Please call the salon.')
     expect(link('Call salon')).toBeTruthy()
   })

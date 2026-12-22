@@ -1,8 +1,8 @@
 // C9 · You're booked! and C10 · Your booking. Notes: docs/figma-notes-c8-c10.md
-import { useId, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Banner } from '../components/Banner.jsx'
 import { Button, ButtonLink } from '../components/Button.jsx'
-import { Sheet } from '../components/Sheet.jsx'
+import { CancelSheet } from '../components/CancelSheet.jsx'
 import { downloadCalendar } from '../lib/calendar.js'
 import { clockIn, formatDay, formatPaise, formatTime } from '../lib/format.js'
 import { useAction } from '../lib/manage.js'
@@ -42,6 +42,7 @@ export function Manage({ data, act, onBack }) {
   const { booking, salon, can, confirmedByCustomer } = data
   const { busy, failure, run } = useAction()
   const [asking, setAsking] = useState(false)
+  const opener = useRef(null)
   const { payment } = booking
   const cutoff = cutoffWords(data)
   const late = booking.status === 'booked' && !can.cancel
@@ -66,29 +67,21 @@ export function Manage({ data, act, onBack }) {
         {late && <CallSalon salon={salon} variant="primary" />}
         {!late && can.confirm && !confirmedByCustomer && <Button loading={busy === 'confirm'} loadingLabel="Telling the salon…" onClick={run('confirm', () => act('confirm'))}>Yes, I'm coming</Button>}
         <Directions salon={salon} />
-        {can.cancel && <Button variant="ghost" loading={busy === 'cancel'} loadingLabel="Cancelling…" onClick={() => setAsking(true)}>Cancel booking</Button>}
+        {can.cancel && <Button ref={opener} variant="ghost" loading={busy === 'cancel'} loadingLabel="Cancelling…" onClick={() => setAsking(true)}>Cancel booking</Button>}
       </Actions>
       {can.cancel && <p className="text-caption text-text-secondary">{`Free cancellation until ${cutoff.time} ${cutoff.day}${hours ? ` (${hours} hour${hours === 1 ? '' : 's'} before)` : ''}.${refund}`}</p>}
-      {asking && <AskCancel data={data} refund={refund} onClose={() => setAsking(false)} onCancel={run('cancel', () => act('cancel'))} />}
+      {asking && (
+        <CancelSheet
+          visit={shortVisit(data)}
+          money={payment.paidPaise > 0
+            ? { title: `You'll get your ${formatPaise(payment.paidPaise)} back`, message: 'Refunds reach your bank or UPI in 5–7 working days.' }
+            : { title: 'You have nothing to pay' }}
+          keep="Keep my booking"
+          onConfirm={run('cancel', () => act('cancel'))}
+          onClose={() => { setAsking(false); opener.current?.focus() }} // Safari does not give the focus back by itself
+        />
+      )}
     </Frame>
-  )
-}
-
-// It cannot be undone, and the time is free for others at once: one question before it.
-function AskCancel({ data, refund, onClose, onCancel }) {
-  const id = useId()
-  const dialog = useRef(null)
-  return (
-    <Sheet ref={dialog} labelledBy={id} onClose={onClose}>
-      <div className="flex flex-col gap-4">
-        <h2 id={id} className="text-heading-h2">Cancel this booking?</h2>
-        <p>{`${shortVisit(data)}.${refund}`}</p>
-        <Actions>
-          <Button onClick={() => { dialog.current.close(); onCancel() }}>Yes, cancel it</Button>
-          <Button variant="ghost" onClick={() => dialog.current.close()}>Keep my booking</Button>
-        </Actions>
-      </div>
-    </Sheet>
   )
 }
 
