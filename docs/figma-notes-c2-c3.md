@@ -32,6 +32,7 @@ Designer's notes: "Open now" answers the first question without a call. Price + 
 - No header with ←: people arrive from a link or QR code, there is no page before this one, and the name is right below.
 - No rating or distance: reviews are v2 and the API has no such data.
 - No category chips: there is no chip component yet, and C3 groups by category.
+- No "+ Add" on the rows: one main action, services are chosen on C3. "See all" shows only with more than 3 services.
 - Added: address and a "Call" button (Step 7b brief). The button says "Book now".
 
 ## Components (page 03.1)

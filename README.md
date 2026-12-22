@@ -50,7 +50,7 @@ npm run build          # in client/ → client/dist
 - [x] Phase 1 — UX discovery
 - [x] Phase 2 — Screens + design system (Figma)
 - [x] Phase 3 — Architecture, schema, API design
-- [ ] Phase 4 — Build & deploy (API done, client foundation done, screens next)
+- [ ] Phase 4 — Build & deploy (API done, client: salon page and service selection done, stylist and time next)
 - [ ] Phase 5 — Case study
 
 ## Author
