@@ -23,6 +23,7 @@ cd server
 npm install
 cp .env.example .env   # fill in MONGODB_URI and the secrets
 npm run seed           # demo salon "glow-studio"
+npm run tunnel         # public URL for Razorpay test webhooks (needs cloudflared)
 npm run dev            # http://localhost:4100
 ```
 
