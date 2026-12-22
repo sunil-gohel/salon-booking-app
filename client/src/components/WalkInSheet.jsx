@@ -1,16 +1,16 @@
 // O5 · Add walk-in. Notes: docs/figma-notes-o5.md. Service first: who is free depends on how long it takes.
-import { X } from 'lucide-react'
+import { Phone, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { mobileDigits } from '../lib/customer.js'
 import { formatClock, formatDuration, formatPaise, joinWords, speakDuration, speakPaise } from '../lib/format.js'
 import { Banner } from './Banner.jsx'
 import { Button, ButtonLink } from './Button.jsx'
+import { FilterChip } from './FilterChip.jsx'
 import { IconButton } from './IconButton.jsx'
 import { Input } from './Input.jsx'
 import { OptionCard } from './OptionCard.jsx'
 import { RadioGroup } from './RadioGroup.jsx'
-import { ServiceChip } from './ServiceChip.jsx'
 import { Sheet } from './Sheet.jsx'
 
 const canTake = (s) => s.free || Boolean(s.nextTime)
@@ -40,7 +40,9 @@ function useFreeNow({ ids, version, onLoggedOut }) {
       answered.current = ids
       setAnswer({ ids, staff })
       setPicked((p) => {
-        if (p && (p.own || sameServices) && staff.some((s) => s.staffId === p.id && canTake(s))) return p
+        // Our own suggestion stays only while it is true; the owner's choice may also be for later.
+        const stays = (s) => s.staffId === p.id && (p.own ? canTake(s) : sameServices && s.free)
+        if (p && staff.some(stays)) return p
         if (sameServices) return null // never slip in somebody else under the owner's finger
         const first = staff.find((s) => s.free)
         return first ? { id: first.staffId, own: false } : null
@@ -72,6 +74,7 @@ function useFreeNow({ ids, version, onLoggedOut }) {
 export function WalkInSheet({ version, onAdded, onClose, onLoggedOut }) {
   const id = useId()
   const dialog = useRef(null)
+  const heading = useRef(null)
   const phoneField = useRef(null)
   const problemTitle = useRef(null)
   const sending = useRef(false)
@@ -94,6 +97,9 @@ export function WalkInSheet({ version, onAdded, onClose, onLoggedOut }) {
     })
     return () => stop.abort()
   }, [attempt, onLoggedOut])
+
+  // Without this the browser takes the first field: the keyboard of the phone would cover half of the sheet.
+  useEffect(() => { heading.current.focus() }, [])
 
   // The Banner exists only after the next render.
   useEffect(() => { if (problem) problemTitle.current?.focus() }, [problem])
@@ -124,24 +130,30 @@ export function WalkInSheet({ version, onAdded, onClose, onLoggedOut }) {
       if (err.details?.fields?.includes('customer.phone')) return failPhone()
       if (err.code === 'SLOT_TAKEN') {
         clear() // the owner decides who takes it now
-        setProblem({ variant: 'warning', title: `${chosen.name} just got booked — pick another time or stylist` })
+        setProblem({ variant: 'warning', title: `${chosen.name} just got booked`, message: 'Pick another time or stylist.' })
       } else setProblem({ variant: 'error', title: 'Could not add the walk-in', message: err.message })
       reload() // also without an answer: it may have been added
     }
   }
 
   const total = (field) => services.filter((s) => serviceIds.includes(s.id)).reduce((sum, s) => sum + s[field], 0)
-  const missing = !serviceIds.length ? 'Choose a service' : !staff ? (error ? 'Load the stylists first' : 'Checking who is free…') : !chosen && 'Choose a stylist'
   const nobody = staff && !staff.some((s) => !s.cannotDo)
+  const later = staff?.some(canTake) && !staff.some((s) => s.free)
+  // The button says what will happen, or what is missing.
+  const action = !serviceIds.length ? 'Pick a service'
+    : chosen ? `Add walk-in · ${chosen.free ? 'start now' : formatClock(chosen.nextTime)}`
+      : staff?.some(canTake) ? 'Pick a stylist' : 'Add walk-in'
   return (
     <Sheet ref={dialog} labelledBy={`${id}-title`} onClose={onClose}>
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 id={`${id}-title`} className="text-heading-h2">Add walk-in</h2>
-          <IconButton icon={X} label="Close" onClick={() => dialog.current.close()} />
+          <h2 ref={heading} tabIndex={-1} id={`${id}-title`} className="text-heading-h2 outline-none">Add walk-in</h2>
+          {/* Esc and a tap outside close it. This one is for screen readers on a phone; it shows when it has the focus. */}
+          <div className="sr-only child-focused:not-sr-only"><IconButton className="-my-2" icon={X} label="Close" onClick={() => dialog.current.close()} /></div>
         </div>
+        {problem && <Banner variant={problem.variant} title={problem.title} message={problem.message} titleRef={problemTitle} />}
 
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-4">
           <h3 id={`${id}-services`} className="text-body-strong">Service</h3>
           {servicesError && (
             <>
@@ -158,22 +170,26 @@ export function WalkInSheet({ version, onAdded, onClose, onLoggedOut }) {
           )}
           {services?.length > 0 && (
             <div role="group" aria-labelledby={`${id}-services`} className="flex flex-wrap gap-2">
-              {services.map((s) => <ServiceChip key={s.id} name={s.name} tag={s.isActive ? undefined : 'Not shown online'} selected={serviceIds.includes(s.id)} onToggle={() => toggle(s.id)} />)}
+              {services.map((s) => <FilterChip key={s.id} label={s.name} tag={s.isActive ? undefined : 'Not shown online'} selected={serviceIds.includes(s.id)} onToggle={() => toggle(s.id)} />)}
             </div>
           )}
           {serviceIds.length > 0 && (
-            <p className="text-text-secondary">
+            <p className="text-caption text-text-secondary">
               <span aria-hidden="true">{`${formatDuration(total('durationMin'))} · ${formatPaise(total('pricePaise'))}`}</span>
               <span className="sr-only">{`${speakDuration(total('durationMin'))}, ${speakPaise(total('pricePaise'))}`}</span>
             </p>
           )}
         </section>
 
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-4">
           <h3 className="text-body-strong">Who&apos;s free now?</h3>
-          {problem && <Banner variant={problem.variant} title={problem.title} message={problem.message} titleRef={problemTitle} />}
           {!serviceIds.length && <p className="text-text-secondary">Choose a service first.</p>}
-          {serviceIds.length > 0 && !staff && !error && <p role="status" className="text-text-secondary">Checking who is free…</p>}
+          {serviceIds.length > 0 && !staff && !error && (
+            <>
+              {[1, 2, 3].map((n) => <div key={n} data-skeleton aria-hidden="true" className="h-[4.125rem] rounded-md bg-border-default" />)}
+              <p role="status" className="text-caption text-text-secondary">Checking who is free…</p>
+            </>
+          )}
           {serviceIds.length > 0 && error && (
             <>
               <Banner variant="error" title="Could not check who is free" message={error.message} />
@@ -191,19 +207,19 @@ export function WalkInSheet({ version, onAdded, onClose, onLoggedOut }) {
               ))}
             </RadioGroup>
           )}
+          {later && !chosen && !problem && <p role="status" className="text-caption text-text-secondary">Nobody is free right now. Pick a later time, or tell the customer the wait.</p>}
         </section>
 
         <Input
-          ref={phoneField} label="Customer phone (optional)" prefix="+91" placeholder="98xxx xxxxx" type="tel" inputMode="tel" autoComplete="off"
-          helperText="Add it to send a receipt and remember them next time" error={phoneError}
+          ref={phoneField} label="Customer phone (optional)" icon={Phone} placeholder="98765 43210" type="tel" inputMode="tel" autoComplete="off"
+          helperText="Add it to remember them next time" error={phoneError}
           value={phone} onChange={(e) => { setPhone(e.target.value); setPhoneError(null) }}
         />
 
         {/* Always in reach, however many services and stylists there are */}
-        <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col gap-2 border-t border-border-default bg-bg-surface p-4">
-          {missing && <p id={`${id}-missing`} className="text-caption text-text-secondary">{missing}</p>}
-          <Button disabled={Boolean(missing)} aria-describedby={missing ? `${id}-missing` : undefined} loading={busy} loadingLabel="Adding the walk-in…" onClick={add}>
-            {chosen ? `Add walk-in · ${chosen.free ? 'start now' : formatClock(chosen.nextTime)}` : 'Add walk-in'}
+        <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col border-t border-border-default bg-bg-surface p-4">
+          <Button disabled={!chosen} loading={busy} loadingLabel="Adding the walk-in…" onClick={add}>
+            {action}
           </Button>
         </div>
       </div>

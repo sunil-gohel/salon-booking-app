@@ -54,10 +54,12 @@ describe('O5 services', () => {
     expect(modal).toHaveBeenCalled() // a modal dialog: the browser traps the focus
     modal.mockRestore()
     await inSheet().findByRole('checkbox', { name: 'Haircut' })
-    expect(inSheet().getAllByRole('checkbox').map((c) => c.closest('label').textContent)).toEqual(['Haircut', 'Beard trim', 'Hair spaNot shown online'])
+    expect(inSheet().getAllByRole('checkbox').map((c) => c.textContent)).toEqual(['Haircut', 'Beard trim', 'Hair spaNot shown online'])
     const headings = inSheet().getAllByRole('heading').map((h) => h.textContent)
     expect(headings).toEqual(['Add walk-in', 'Service', "Who's free now?"])
     expect(radios()).toEqual([])
+    expect(document.activeElement.textContent).toBe('Add walk-in') // the heading: focus in the phone field would open the keyboard
+    expect(button().textContent).toBe('Pick a service')
     expect(button().getAttribute('aria-disabled')).toBe('true')
     await act(async () => { fireEvent.click(button()) })
     expect(fetch.count(ADD)).toBe(0)
@@ -90,7 +92,9 @@ describe('O5 who is free', () => {
       ['Ravi, Free now', true, null],
       ['Neha, Free now', false, null],
     ])
-    // Green on the plum of the selected card has a contrast of only 4.2
+    // Green on the plum of the selected card has a contrast of only 4.2: text/primary there
+    const freeNow = inSheet().getAllByText('Free now', { selector: '[data-description]' })
+    expect(freeNow.map((x) => x.classList.contains('text-text-primary'))).toEqual([true, false])
     expect([...sheet().querySelectorAll('.text-status-success')].map((x) => x.closest('label').querySelector('.text-body-strong').textContent)).toEqual(['Neha'])
     expect(inSheet().getByText('45 min · ₹500')).toBeTruthy()
     await pick(/Asha/)
@@ -104,7 +108,19 @@ describe('O5 who is free', () => {
     await chosen({ [free('cut')]: list(SHREYA) })
     expect(radios()).toEqual([['Shreya, Free at 12:15 pm', false, null]])
     expect(button().getAttribute('aria-disabled')).toBe('true')
-    expect(document.getElementById(button().getAttribute('aria-describedby')).textContent).toBe('Choose a stylist')
+    expect(button().textContent).toBe('Pick a stylist')
+    const hint = 'Nobody is free right now. Pick a later time, or tell the customer the wait.'
+    expect(inSheet().getByText(hint).getAttribute('role')).toBe('status')
+    await pick(/Shreya/)
+    expect(inSheet().queryByText(hint)).toBeNull()
+    expect(button().textContent).toBe('Add walk-in · 12:15 pm')
+  })
+
+  it('no time left today, or nobody can do it: no advice to pick a later time', async () => {
+    await chosen({ [free('cut')]: list(who('om', 'Om', at(null))) })
+    expect(inSheet().queryByText(/Nobody is free right now/)).toBeNull()
+    expect(button().textContent).toBe('Add walk-in')
+    expect(button().getAttribute('aria-disabled')).toBe('true')
   })
 
   it('another service asks again; an own choice stays if possible, a slow old answer never wins', async () => {
@@ -125,20 +141,26 @@ describe('O5 who is free', () => {
 
   it('while asking, the old list is gone and nothing can be added', async () => {
     const { fetch } = await chosen({ [free('cut,beard')]: never })
+    expect(sheet().querySelectorAll('[data-skeleton]')).toHaveLength(0)
     await tick('Beard trim')
     expect(radios()).toEqual([])
+    expect(sheet().querySelectorAll('[data-skeleton][aria-hidden="true"]')).toHaveLength(3)
+    expect(inSheet().getByText('Checking who is free…').getAttribute('role')).toBe('status')
+    expect([button().textContent, button().getAttribute('aria-disabled')]).toEqual(['Add walk-in', 'true'])
     await act(async () => { fireEvent.click(button()) })
     expect(fetch.count(ADD)).toBe(0)
   })
 
-  it('a live change on Today reads the list again, without moving the choice to somebody else', async () => {
+  it.each([['chosen for the owner', false], ['tapped by the owner', true]])('a live change on Today reads the list again, never moving on to somebody else: %s', async (_, own) => {
     await chosen({
       [TODAY]: [ok(todayData()), ok(todayData({ ravi: [card('neel', 'Neel K.', '10:45', '11:30')] }))],
       [free('cut')]: [list(RAVI, NEHA), list(who('ravi', 'Ravi', at('11:30')), NEHA)],
     })
+    if (own) { await pick(/Neha/); await pick(/Ravi/) }
     await socket.emit('booking.created', { ...MEERA, date: '2026-12-14' })
-    await waitFor(() => expect(radios()[0]).toEqual(['Ravi, Free at 11:30 am', true, null]))
-    expect(button().textContent).toBe('Add walk-in · 11:30 am')
+    // Not free now any more: only an own choice stays (O5 note 3)
+    await waitFor(() => expect(radios()).toEqual([['Ravi, Free at 11:30 am', own, null], ['Neha, Free now', false, null]]))
+    expect(button().textContent).toBe(own ? 'Add walk-in · 11:30 am' : 'Pick a stylist')
   })
 
   it('the next quarter of an hour reads it again', async () => {
@@ -191,7 +213,7 @@ describe('O5 add', () => {
     await chosen({ [ADD]: sent })
     await pick(/Shreya/)
     const phone = inSheet().getByLabelText('Customer phone (optional)')
-    expect(document.getElementById(phone.getAttribute('aria-describedby')).textContent).toBe('Add it to send a receipt and remember them next time')
+    expect(document.getElementById(phone.getAttribute('aria-describedby')).textContent).toBe('Add it to remember them next time') // no receipt: nothing sends one
     fireEvent.change(phone, { target: { value: '098250 12345' } })
     await press('Add walk-in · 12:15 pm')
     expect(sent.mock.calls).toEqual([[{ serviceIds: ['cut'], staffId: 'shreya', start: '12:15', customer: { phone: '+919825012345' } }]])
@@ -214,10 +236,16 @@ describe('O5 add', () => {
       [ADD]: sent,
       [free('cut')]: [list(who('shreya', 'Shreya'), RAVI), list(SHREYA, RAVI)],
     })
+    await pick(/Ravi/)
+    await pick(/Shreya/) // also an own choice is gone afterwards
     await press(/^Add walk-in · /)
-    expect(await inSheet().findByText('Shreya just got booked — pick another time or stylist')).toBeTruthy()
+    const title = await inSheet().findByText('Shreya just got booked')
+    expect(title.closest('[role="status"]').textContent).toBe('Shreya just got bookedPick another time or stylist.')
+    // Above everything else in the sheet
+    expect(title.compareDocumentPosition(inSheet().getByRole('heading', { name: 'Service' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     await waitFor(() => expect(radios()).toEqual([['Shreya, Free at 12:15 pm', false, null], ['Ravi, Free now', false, null]]))
-    expect(document.activeElement.textContent).toBe('Shreya just got booked — pick another time or stylist')
+    expect(document.activeElement.textContent).toBe('Shreya just got booked')
+    expect(button().textContent).toBe('Pick a stylist')
     expect(fetch.count(free('cut'))).toBe(2)
     await act(async () => { fireEvent.click(button()) }) // nothing chosen, nothing sent
     expect(sent).toHaveBeenCalledTimes(1)
@@ -231,7 +259,7 @@ describe('O5 add', () => {
     const { fetch } = await chosen({ [ADD]: offline })
     await press(/^Add walk-in · /)
     expect((await inSheet().findByRole('alert')).textContent).toContain('Could not add the walk-in')
-    expect(inSheet().getByRole('checkbox', { name: 'Haircut' }).checked).toBe(true)
+    expect(inSheet().getByRole('checkbox', { name: 'Haircut' }).getAttribute('aria-checked')).toBe('true')
     expect(fetch.count(free('cut'))).toBe(2)
   })
 
