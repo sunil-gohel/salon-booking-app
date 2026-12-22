@@ -5,6 +5,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
+import { attachSocket } from '../socket.js'
+import { signAccess } from '../lib/auth.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { zonedToUtc } from '../lib/time.js'
 
@@ -27,6 +29,7 @@ export const TEST_ENV = {
   BOOKING_LINK_SECRET: 'link-secret',
   JOBS_SECRET: 'jobs-secret-for-tests',
   RAZORPAY_WEBHOOK_SECRET: 'webhook-secret-for-tests',
+  CLIENT_URL: 'http://localhost:5173',
 }
 
 /**
@@ -43,12 +46,13 @@ export function useTestApp(appOptions = () => ({})) {
     mongod = await MongoMemoryServer.create()
     await mongoose.connect(mongod.getUri())
     server = createApp({ limits: NO_LIMITS, ...appOptions() }).listen(0)
+    ctx.io = attachSocket(server)
     ctx.origin = `http://127.0.0.1:${server.address().port}`
     ctx.base = `${ctx.origin}/api`
   }, 120_000)
 
   afterAll(async () => {
-    server?.close()
+    await ctx.io?.close() // also closes the http server
     await mongoose.disconnect()
     await mongod?.stop()
   })
@@ -84,3 +88,6 @@ export async function call(url, { method = 'GET', body, headers = {} } = {}) {
   try { parsed = text ? JSON.parse(text) : null } catch { parsed = text }
   return { status: res.status, body: parsed }
 }
+
+// Headers of a logged-in owner of this salon. Fresh per request: tests move the clock, access lives 15 min.
+export const ownerHeaders = (salon) => ({ cookie: `access=${signAccess({ _id: new mongoose.Types.ObjectId(), salonId: salon._id })}` })

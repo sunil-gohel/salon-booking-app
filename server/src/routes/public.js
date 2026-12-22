@@ -6,6 +6,7 @@ import { addDays, dayLabel, toClock, toMinutes, utcToZoned, zonedToUtc } from '.
 import { dayAvailability, groupOf, nearbySlots, salonClosed } from '../slots/availability.js'
 import { loadLiveSalon, loadServices, loadStaff, loadTaken } from '../services/availabilityData.js'
 import { createBooking, publicBooking, SlotTakenError, HOLD_MS } from '../services/bookings.js'
+import { bookingCreated } from '../services/events.js'
 import { createManageToken } from '../lib/manageToken.js'
 
 export const publicRouter = Router()
@@ -164,6 +165,8 @@ publicRouter.post('/bookings', async (req, res) => {
       throw new ApiError(502, 'PAYMENT_UNAVAILABLE', 'Online payment is not available right now. Please try again or pay at the salon.')
     }
   }
+
+  if (booking.status === 'booked') await bookingCreated(booking, salon) // holds stay hidden until paid
 
   const manageToken = createManageToken({ bookingId: booking._id, version: booking.manageTokenVersion, expiresAt: new Date(booking.end.getTime() + 24 * 3600 * 1000) })
   res.status(201).json({

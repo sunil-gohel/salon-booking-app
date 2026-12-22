@@ -12,6 +12,8 @@ import {
 } from '../services/bookings.js'
 import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
 import { refundPaidBooking } from '../services/payments.js'
+import { cardView } from '../services/bookingViews.js'
+import { bookingCreated, bookingUpdated } from '../services/events.js'
 import { canDoAll, dayAvailability } from '../slots/availability.js'
 import { BLOCK_MIN } from '../slots/freeStarts.js'
 
@@ -30,10 +32,6 @@ export const MOVABLE = ['booked', 'waiting'] // can still be moved or cancelled
 const invalidStatus = (from, to) => new ApiError(409, 'INVALID_STATUS', `A ${from.replace('_', ' ')} booking cannot become ${to.replace('_', ' ')}`)
 const str = (v) => (typeof v === 'string' ? v.trim() : undefined) // ?q=a&q=b arrives as an array: ignore it
 
-// "Haircut + 1" for the BookingCard; the drawer shows the full list.
-export const serviceLabel = (items) =>
-  items.length > 1 ? `${items[0].name} + ${items.length - 1}` : (items[0]?.name ?? '')
-
 // What the salon may do next (O4 buttons). No-show only once the start has passed.
 export function allowedActions(b, now = new Date()) {
   const moves = (MOVES[b.status] ?? []).filter((s) => s !== 'no_show' || now >= b.start)
@@ -41,20 +39,6 @@ export function allowedActions(b, now = new Date()) {
 }
 
 // ---- views. Money is always paise; the client formats ₹ ----
-function cardView(b, tz) {
-  return {
-    id: String(b._id),
-    time: toClock(utcToZoned(b.start, tz).minutes),
-    end: toClock(utcToZoned(b.end, tz).minutes),
-    customer: b.customer.name,
-    serviceLabel: serviceLabel(b.items),
-    status: b.status,
-    source: b.source,
-    paidPaise: b.payment.paidPaise,
-    dueAtSalonPaise: b.payment.dueAtSalonPaise,
-  }
-}
-
 function listView(b, tz, staffNames) {
   const start = utcToZoned(b.start, tz)
   return {
@@ -240,7 +224,7 @@ export function registerBookingRoutes(router) {
     )
     if (!updated) throw invalidStatus(booking.status, target)
     if (target === 'completed' || target === 'no_show') await releaseBlocksFrom(updated._id, now)
-    // TODO step 6: emit 'booking.updated' to Socket.io room salon:<salonId>
+    await bookingUpdated(updated, salon)
 
     res.json({ booking: await detailView(updated, salon) })
   })
@@ -297,7 +281,7 @@ export function registerBookingRoutes(router) {
       await restoreOld()
       throw new ApiError(409, 'INVALID_STATUS', 'This booking changed meanwhile. Please refresh.')
     }
-    // TODO step 6: emit 'booking.updated' to Socket.io room salon:<salonId>
+    await bookingUpdated(updated, salon)
     res.json({ booking: await detailView(updated, salon) })
   })
 
@@ -316,11 +300,11 @@ export function registerBookingRoutes(router) {
     )
     if (!updated) throw new ApiError(409, 'INVALID_STATUS', 'This booking changed meanwhile. Please refresh.')
     await TimeBlock.deleteMany({ bookingId: updated._id }) // the slot is bookable again right away
+    await bookingUpdated(updated, salon) // before the refund: Razorpay can be slow
 
     // Salon cancel = full refund of what was paid. If Razorpay refuses, the booking stays
     // cancelled and the payment is marked refundStatus "failed" for a retry.
     const refund = await refundPaidBooking(req.app.locals.razorpay, updated)
-    // TODO step 6: emit 'booking.updated' to Socket.io room salon:<salonId>
     res.json({ booking: await detailView(updated, salon), ...(refund && { refund }) })
   })
 
@@ -388,7 +372,7 @@ export function registerBookingRoutes(router) {
       if (err instanceof SlotTakenError) throw slotTakenError(salon, staffList, nowLocal.date, (await check()).slots, minutes)
       throw err
     }
-    // TODO step 6: emit 'booking.created' to Socket.io room salon:<salonId>
+    await bookingCreated(booking, salon)
     res.status(201).json({ booking: await detailView(booking, salon) })
   })
 }

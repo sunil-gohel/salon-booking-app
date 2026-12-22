@@ -10,6 +10,7 @@ import { SlotTakenError, claimBlocks, confirmedBlockExpiry, publicBooking } from
 import { confirmHold } from '../services/holds.js'
 import { claimLateChoice, lateOptions, latePaymentOf, refundPaidBooking, releaseLateChoice, startRefund } from '../services/payments.js'
 import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityData.js'
+import { bookingConfirmed, bookingUpdated } from '../services/events.js'
 import { dayAvailability } from '../slots/availability.js'
 
 const HOUR_MS = 3600 * 1000
@@ -21,7 +22,7 @@ async function loadManaged(req) {
   const t = readManageToken(req.params.token)
   const booking = t && mongoose.isValidObjectId(t.bookingId) ? await Booking.findById(t.bookingId) : null
   if (!booking || booking.manageTokenVersion !== t.version) throw notFound('This booking link is not valid')
-  const salon = await Salon.findById(booking.salonId, { name: 1, slug: 1, phone: 1, address: 1, settings: 1 }).lean()
+  const salon = await Salon.findById(booking.salonId, { name: 1, slug: 1, phone: 1, address: 1, settings: 1, timezone: 1 }).lean()
   return { booking, salon }
 }
 
@@ -91,7 +92,7 @@ export function manageRouter() {
       if (fresh.status === 'booked') throw invalidStatus('This booking is already confirmed')
       throw new ApiError(410, 'HOLD_EXPIRED', 'Your 10 minutes are over. Please pick the time again.')
     }
-    // TODO step 6: confirmation email + socket 'booking.created'
+    await bookingConfirmed(updated, salon)
     res.json(await view(updated, salon, now))
   })
 
@@ -124,11 +125,11 @@ export function manageRouter() {
     )
     if (!updated) throw invalidStatus('This booking changed meanwhile. Please refresh.')
     await TimeBlock.deleteMany({ bookingId: updated._id }) // bookable again at once
+    await bookingUpdated(updated, salon) // before the refund: Razorpay can be slow
 
     // Paid advance goes back. If Razorpay refuses, the cancel still stands and the
     // payment is marked refundStatus "failed" so it can be retried.
     const refund = await refundPaidBooking(req.app.locals.razorpay, updated)
-    // TODO step 6: email + socket 'booking.updated'
     res.json({ ...(await view(updated, salon, now)), ...(refund && { refund }) })
   })
 
@@ -192,7 +193,7 @@ export function manageRouter() {
       await TimeBlock.deleteMany({ bookingId: booking._id })
       throw invalidStatus('This booking changed meanwhile. Please refresh.')
     }
-    // TODO step 6: confirmation email + socket 'booking.created'
+    await bookingConfirmed(updated, salon)
     // The old link expired a day after the old visit: send one valid until a day after the new one.
     const manageToken = createManageToken({ bookingId: updated._id, version: updated.manageTokenVersion, expiresAt: new Date(end.getTime() + DAY_MS) })
     return { ...(await view(updated, shown, now)), manageToken }

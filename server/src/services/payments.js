@@ -3,6 +3,7 @@
 import crypto from 'node:crypto'
 import { Booking, Payment, TimeBlock } from '../models/index.js'
 import { SlotTakenError, claimBlocks, confirmedBlockExpiry } from './bookings.js'
+import { bookingConfirmed, bookingUpdated } from './events.js'
 import { confirmHold } from './holds.js'
 
 // Razorpay signs the exact raw body: hex HMAC-SHA256 with the webhook secret.
@@ -62,13 +63,15 @@ async function paymentCaptured(entity, now) {
 
   // 3a. Hold still running → booked (same race-safe path as "pay at salon").
   if (booking.status === 'held' && booking.holdExpiresAt > now) {
-    if (await confirmHold(booking, { set: paid, by: 'system', now })) return
+    const confirmed = await confirmHold(booking, { set: paid, by: 'system', now })
+    if (confirmed) return bookingConfirmed(confirmed)
   }
   const fresh = await Booking.findById(booking._id)
 
   // 3b. "Pay at salon" won the race a moment ago: keep the money on the booking, nothing else changes.
   if (fresh.status === 'booked') {
-    await Booking.updateOne({ _id: fresh._id, 'payment.paidPaise': 0 }, { $set: paid })
+    const credited = await Booking.findOneAndUpdate({ _id: fresh._id, 'payment.paidPaise': 0 }, { $set: paid }, { returnDocument: 'after' })
+    if (credited) await bookingUpdated(credited) // so the salon does not ask for the money again
     return
   }
   // 3c. Late payment (slow UPI): hold over → try to take the same time again.
@@ -96,11 +99,13 @@ async function lateCapture(booking, payment, paid, now) {
   const updated = await Booking.findOneAndUpdate(
     { _id: booking._id, status: { $in: ['held', 'expired'] } },
     { $set: { ...paid, status: 'booked' }, $unset: { holdExpiresAt: 1 }, $push: { history: { status: 'booked', at: now, by: 'system' } } },
+    { returnDocument: 'after' },
   )
   if (!updated) {
     await TimeBlock.deleteMany({ bookingId: booking._id })
-    await markLate()
+    return markLate()
   }
+  await bookingConfirmed(updated)
 }
 
 // The payment of a late capture (C8 · Paid after hold ended), refunded or not.
