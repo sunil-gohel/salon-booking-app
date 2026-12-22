@@ -53,4 +53,4 @@ In code (`OwnerLayout.jsx`, `OwnerTodayPage.jsx`, `lib/today.js`, `lib/live.js`)
 ## O4 · Booking drawer (page 04 Wireframes, node `12:635`)
 Bottom sheet: name, X, phone · 3rd visit, Call; box with time and stylist, services with prices, money; status; one main action, Move to…, No-show, Cancel booking. Notes: Esc / X closes and the focus stays inside; one primary action per status; "Move to…" is the keyboard way to drag.
 
-Built now (`BookingDrawer.jsx`): reading, Check in / Start / Complete / No-show (only what `allowedActions` allows, the first one primary) and "Try refund again". Later: move, cancel. On a wide screen it is the same centered sheet; no desktop drawer is drawn.
+Built now (`BookingDrawer.jsx`): reading, Check in / Start / Complete / No-show (only what `allowedActions` allows, the first one primary) and "Try refund again". Since step 8e also move and cancel: `docs/figma-notes-o4.md`. On a wide screen it is the same centered sheet; no desktop drawer is drawn.

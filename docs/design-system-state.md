@@ -88,6 +88,8 @@ _Last updated: 2026-12-22_
 
 - Step 8d ✅ (2026-12-23) Figma sync O5: FilterChip (was ServiceChip), states loading, just booked (409) and nobody free, "Free now" in `text/primary` on the selected card. Notes: `docs/figma-notes-o5.md`. Next: "Forgot password" or the rest of O4 (move, cancel).
 
+- Step 8e ✅ (2026-12-23) O4 complete: "Move to…" and "Cancel booking" as sheets on the drawer. New in code: MoveSheet, CancelSheet, TimePicker (date strip and times, shared with C5). C8 has only "Pay at salon instead" next to the payment button. The app is called SalonBook. Notes: `docs/figma-notes-o4.md`. Next: "Forgot password" or O6–O10.
+
 ## Backlog
 - [ ] **"Forgot password": needed before the deploy.** Email with a reset link (Resend): an endpoint, a one-time token that expires, a page for the new password, the link on O1. Until then an owner who forgets the password cannot get back in.
 
@@ -104,11 +106,12 @@ _Last updated: 2026-12-22_
 - [x] C4 states (loading, failed, no stylist fits, all full) are in Figma now and built: `docs/figma-notes-c4.md`.
 - C5: loading, errors and "no free day" are not designed. Code: `docs/figma-notes-c5.md`.
 - C7: Edit links on SummaryCard, loading, "couldn't check your time" and the payment errors are not designed. The hold timer is on C8 only (decided 2026-12-23). Code: `docs/figma-notes-c7.md`.
-- [x] C8–C10 are in Figma and built. Not designed yet: the two small sheets (cancel, change payment option) and a few states, listed in `docs/figma-notes-c8-c10.md`. Button labels are on the left in those frames, centered everywhere else: fix in Figma.
+- [x] C8–C10 are in Figma and built. Not designed yet: the cancel sheet and a few states, listed in `docs/figma-notes-c8-c10.md`. Button labels are on the left in those frames, centered everywhere else: fix in Figma.
 - [x] Scrim behind bottom sheets: `overlay/scrim` = `text/primary` at 50 % (decided 2026-12-23) → `backdrop:bg-overlay-scrim` in `Sheet.jsx`, used by every sheet. In Figma as a variable since 2026-12-23, same value.
+- O4: the Move and Cancel sheets are not drawn, two questions in `docs/figma-notes-o4.md`.
 - O1, O4 and O5 have wireframes only; O3 has open questions (page links on a phone, tablet): `docs/figma-notes-o1-o3.md`.
 - [x] `FilterChip` (`118:2998`) and the O5 screens are in Figma and built; the account menu sheet too (05 UI, Overlays).
-- FilterChip: Hover, Focus and Pressed are not drawn. Code: grey (`bg/subtle`) when not selected, `brand/primary-muted` when selected, the usual focus ring. Its border when not selected is `border/default` (contrast 1.3 on white; OptionCard and TimeSlotChip use `border/strong`): please check.
+- FilterChip: Hover, Focus and Pressed are not drawn. Code: grey (`bg/subtle`) when not selected, `brand/primary-muted` when selected, the usual focus ring. Its border when not selected is `border/strong` (decided 2026-12-23).
 - `status/success` on `brand/primary-muted` has a contrast of 4.2: not used for text there.
 - Desktop layout of C2–C5 is not designed. Decided 2026-12-22: customer pages (C2–C10) are one centered column, max 560 (`max-w-customer`); owner pages use the full width; the footer is part of the page from 1440.
 - [x] Skeleton blocks are `border/default` (decided 2026-12-22; `bg/subtle` was too faint on `bg/canvas`).

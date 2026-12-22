@@ -46,7 +46,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | Who | How | Details |
 |---|---|---|
 | Owner | httpOnly cookies `access` (JWT, 15 min) + `refresh` (7 days, path `/api/auth`) | `SameSite=Lax`, `Secure` in production. JSON-only API, so a cross-site form cannot post to it (CSRF). Both carry `tv` (the owner's `tokenVersion`), compared with the database on every request, so "log out everywhere" works at once. |
-| Customer | **Manage token** in the URL: `/api/manage/:token` | HMAC-signed with `BOOKING_LINK_SECRET`, contains `bookingId` + `manageTokenVersion`; valid until the visit end + 1 day. Works only for that one booking. |
+| Customer | **Manage token** in the URL: `/api/manage/:token` | HMAC-signed with `BOOKING_LINK_SECRET`, contains `bookingId` + `manageTokenVersion`; valid until the visit end + 1 day. If the salon moves the visit to a later day, the same link works until a day after the new time. Works only for that one booking. |
 | Razorpay | `X-Razorpay-Signature` HMAC of the raw body with `RAZORPAY_WEBHOOK_SECRET` | Rejected (400) if the signature does not match. |
 | Scheduler | `X-Jobs-Secret: <JOBS_SECRET>` header | Constant-time compare; 403 otherwise. |
 
@@ -138,6 +138,7 @@ Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
 | 28 | `GET /api/owner/bookings/:id` | O4 drawer | One booking + visit count for this phone + allowed actions |
 | 29 | `PATCH /api/owner/bookings/:id/status` | O4, O3 | Check in / start / complete / no-show |
 | 30 | `POST /api/owner/bookings/:id/move` · `POST /api/owner/bookings/:id/cancel` | O3 drag, O4 | Move to another stylist/time · salon cancel (full refund) |
+| 30b | `GET /api/owner/bookings/:id/move-options?staffId=&date=` | O4 "Move to…" | Stylists, days and free times this booking can move to |
 | 30c | `POST /api/owner/bookings/:id/retry-refund` | O3, O4 | Try a refund again that Razorpay refused |
 | 31 | `GET /api/owner/free-now` · `POST /api/owner/walk-ins` | O5 | Who's free now (docs/07 §7) · add walk-in |
 
@@ -374,7 +375,8 @@ Body `{ "status": "waiting" | "in_chair" | "completed" | "no_show" }`. Allowed m
 
 ### 3.10 Owner move, cancel, free-now (endpoints 30–31)
 All owner availability checks use the slot engine with **lead time 0** (`dayAvailability({ leadMin: 0 })`), so the next 15-minute mark counts; customers keep the 30-minute lead.
-- `POST /api/owner/bookings/:id/move { staffId?, start }`: only `booked` / `waiting`; the new stylist must do every service (else 400 `staffId`). The engine re-checks with the booking's **own blocks counted as free** (`loadTaken(..., { ignoreBookingId })`), so it can shift by 15 minutes. Then old blocks are deleted and new ones claimed; on E11000 the old blocks are put back and the answer is 409 `SLOT_TAKEN` with `nearby`. History gets `{ status: "moved", by: "salon" }`.
+- `POST /api/owner/bookings/:id/move { staffId?, start }`: only `booked` / `waiting`; the new stylist must do every service (else 400 `staffId`). The engine re-checks with the booking's **own blocks counted as free** (`loadTaken(..., { ignoreBookingId })`), so it can shift by 15 minutes. Then old blocks are deleted and new ones claimed; on E11000 the old blocks are put back and the answer is 409 `SLOT_TAKEN` with `nearby`. History gets `{ status: "moved", by: "salon" }`. A `waiting` booking that moves to another day becomes `booked` again. The customer's link does not change; there is no email about a move yet.
+- `GET /api/owner/bookings/:id/move-options?staffId=&date=` → `{ totalMin, staff: [{ staffId, name, cannotDo? }], staffId, days: [{ date, status, free }], date, slots: [{ time, start }] }`. Same rules as the move: lead time 0, own blocks free; the place it has now is not offered. `days` covers `bookingWindowDays` from today. Without a query (or if the asked stylist cannot do it, or the asked day has nothing free): the booking's own stylist and day, else the first that works. Nobody can do it → `staffId: null` and empty lists. Not `booked` / `waiting` → 409 `INVALID_STATUS`.
 - `POST /api/owner/bookings/:id/cancel { reason? }`: only `booked` / `waiting` → `cancelled`, `cancelledBy: "salon"`, all blocks deleted (the slot is bookable again at once). If `paidPaise > 0` the response has `refund: { pending: true, amountPaise }`; the Razorpay refund itself comes in step 5.
 - `GET /api/owner/free-now?serviceIds=a,b` → `{ time: "10:30", totalMin, staff: [ { staffId, name, free: true } | { staffId, name, free: false, nextTime: "12:15" | null } ] }` for every active stylist. Who cannot do all services has `free: false, nextTime: null` and `cannotDo: ["Hair colour"]`, so O5 can say why.
 - Owner endpoints accept the salon's hidden services; a service or stylist of another salon → 404.

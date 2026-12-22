@@ -1,0 +1,27 @@
+# Figma notes — O4 Booking drawer: move and cancel
+
+Drawer: page 04 Wireframes, node `12:635`, described in `docs/figma-notes-o1-o3.md`. **The two sheets below are not drawn.** They are built from existing components; please check them.
+
+## Move booking (`MoveSheet.jsx`)
+Handle · "Move booking", X · "Priya Shah · 1h 45m · now 10:30 am with Shreya" · Stylist (OptionCards; "Doesn't do Hair spa" is disabled) · date strip and time chips of C5 (`TimePicker.jsx`) · "Priya Shah gets no message about this. Please call." · sticky button.
+
+- Nothing is chosen for the owner except the stylist and day the booking has now. Button: "Pick a time" (disabled) → "Move to 12:15 pm" → "Move to Wed 16 Dec, 11:00 am" on another day.
+- A chosen time stays with another stylist who is free then too; another day needs a new one.
+- Taken meanwhile (409): warning Banner "12:15 pm was just booked" with the focus, times read again, choice cleared.
+- Not movable any more (e.g. cancelled by the customer): back to the drawer, which says so.
+- Done: both sheets close, Toast "Moved to 12:15 pm with Ravi", focus on the card, or on the page heading if it is now on another day.
+
+## Cancel this booking? (`CancelSheet.jsx`)
+Name, time, stylist · "Customer gets a full refund of ₹200." or "Nothing was paid, so there is nothing to refund." · whether the customer gets an email or needs a call · "Reason (optional)", only for the salon · "Yes, cancel it", "Keep booking".
+
+- "Yes, cancel it" does nothing for the first half second, so a double tap on "Cancel booking" never cancels.
+- Afterwards the drawer stays open: Cancelled, "Cancelled by you · reason", and the refund (on its way, done, or refused with "Try refund again").
+
+## Accessibility
+- Esc closes the top sheet only. The focus goes back to "Move to…" or "Cancel booking", and after the drawer to the card.
+- Both sheets start with the focus on their heading, not on a field, so no keyboard covers them.
+- "3rd visit" counts this visit; a walk-in without a phone has no such line.
+
+## Please decide
+- Should a moved customer get an email? None exists yet, the sheet asks the owner to call.
+- Colour of "Yes, cancel it": there is no destructive button style, so it is the normal primary one.

@@ -12,7 +12,7 @@ Handle 路 "Add walk-in" 路 "Service" with FilterChips (8 apart) 路 "45 min 路 鈧
 | Just booked (409) `118:3161` | Warning under the title: "Ravi just got booked" / "Pick another time or stylist."; nobody chosen | "Pick a stylist", disabled |
 | Nobody free now `118:3250` | Nobody chosen; "Nobody is free right now. Pick a later time, or tell the customer the wait." under the cards | "Pick a stylist", disabled |
 
-**FilterChip**: 46 high, radius full, Body/Default. Not selected: `bg/surface`, `border/default`. Selected: check mark, `brand/primary-subtle`, `brand/primary` border, `text/brand`. Tag: Caption, `text/secondary`.
+**FilterChip**: 46 high, radius full, Body/Default. Not selected: `bg/surface`, `border/strong` (decided 2026-12-23, was `border/default`). Selected: check mark, `brand/primary-subtle`, `brand/primary` border, `text/brand`. Tag: Caption, `text/secondary`.
 
 Designer's notes: 1. Services first, several possible; hidden ones have the tag "Not shown online", because the counter can still sell them. 2. The total under the chips updates live. 3. The first free stylist is chosen only when someone is free now; if nobody is, or after a 409, nobody is chosen. 4. "Free now" on the selected card is `text/primary` (green fails with 4.2). 5. The button says what will happen; "Pick a stylist" when nothing is selected. 6. The phone number is optional, and the helper text promises only what we do. FilterChip: role checkbox, `aria-checked`, Space toggles; not color alone; the tag is part of the name.
 

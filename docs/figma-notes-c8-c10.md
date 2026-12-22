@@ -44,7 +44,7 @@ Designer's notes: 1. The hold timer lives on C8 only and uses server time. 2. Wa
 - C10 Coming confirmed also shows what is paid and the refund rule (note 7: always next to "Cancel booking").
 
 ## Not designed, built from existing parts: please check
-- "Cancel this booking?" and "Change payment option" as sheets. The second one offers only "Pay at salon": the server cannot change an order from advance to full.
-- "Use another method" opens the same Razorpay window as "Try again": the methods are chosen inside it.
+- "Cancel this booking?" as a sheet.
+- Decided 2026-12-23: no "Use another method" (the methods are chosen inside the Razorpay window) and no "Change payment option". Failed and cancelled both have the payment button and "Pay at salon instead", the second only if the salon allows it. Still to change in Figma.
 - Link opened later while the hold runs ("Payment not finished"), no free time left that day, refund started / delayed / done, cancelled by the salon, visit over.
 - The account menu has a "Close" button that shows only when it has the keyboard focus (phones with a screen reader have no Esc).
