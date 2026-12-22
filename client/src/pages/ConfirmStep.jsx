@@ -10,10 +10,11 @@ import { OptionCard } from '../components/OptionCard.jsx'
 import { RadioGroup } from '../components/RadioGroup.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
 import { SummaryCard } from '../components/SummaryCard.jsx'
+import { useCheckout } from '../components/useCheckout.jsx'
 import { api } from '../lib/api.js'
 import { endAttempt, openAttempt, startAttempt } from '../lib/attempt.js'
 import { useAvailability } from '../lib/availability.js'
-import { loadCheckout, openCheckout } from '../lib/checkout.js'
+import { loadCheckout } from '../lib/checkout.js'
 import { mobileDigits, rememberCustomer, rememberedCustomer, rememberOwnTime } from '../lib/customer.js'
 import { formatDate, formatDay, formatPaise, formatTime, formatTimeRange, speakPaise } from '../lib/format.js'
 import { StepPage, totalsOf } from './StepPage.jsx'
@@ -30,7 +31,7 @@ const wrongFields = ({ name, phone, email }) => [
 ].filter(Boolean)
 
 /** The ways to pay this salon allows. The server checks it again and decides every amount itself. */
-function paymentOptions({ advance, payAtSalonAllowed }, total) {
+function paymentOptions({ advance, payAtSalonAllowed }, total, demo) {
   const now = advance?.enabled ? advance.amountPaise : 0
   const rest = total - now
   return [
@@ -41,7 +42,7 @@ function paymentOptions({ advance, payAtSalonAllowed }, total) {
       footer: `Advance now · ${formatPaise(rest)} at salon`, amount: now, button: `Pay ${formatPaise(now)}`, refund: 'your advance is refunded',
     },
     {
-      mode: 'full', title: `Pay full ${formatPaise(total)} now`, description: 'UPI, cards or netbanking via Razorpay',
+      mode: 'full', title: `Pay full ${formatPaise(total)} now`, description: demo ? 'Demo checkout, no real money' : 'UPI, cards or netbanking via Razorpay',
       split: `Pay now ${formatPaise(total)}`,
       footer: 'Full payment now', amount: total, button: `Pay ${formatPaise(total)}`, refund: 'your payment is refunded',
     },
@@ -88,16 +89,18 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
   const sending = useRef(false) // two taps can come before React has drawn the Loading button
   const inputs = useRef({})
   const salonOption = useRef(null)
+  const [openCheckout, checkoutSheet] = useCheckout()
   const problem = useRef(null)
 
   const totals = totalsOf(picked)
   const total = day.data?.totalPaise ?? totals.paise
-  const options = paymentOptions(salon.settings, total)
+  const demo = salon.paymentProvider === 'demo'
+  const options = paymentOptions(salon.settings, total, demo)
   const option = options.find((o) => o.mode === wantedMode) ?? options[0]
   const online = option.mode !== 'at_salon'
 
   // Ready before the tap on "Pay". If it fails here, the tap tries again and tells.
-  useEffect(() => { loadCheckout().catch(() => {}) }, [])
+  useEffect(() => { if (!demo) loadCheckout().catch(() => {}) }, [demo])
 
   // The button is always on the screen, the message above the options maybe not.
   useEffect(() => { if (failure) problem.current.scrollIntoView?.({ block: 'center' }) }, [failure])
@@ -117,7 +120,7 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
     const customer = { name: values.name.trim(), phone: `+91${mobileDigits(values.phone)}`, ...(values.email.trim() && { email: values.email.trim() }) }
     rememberCustomer({ name: customer.name, phone: values.phone.trim() })
     // First the popup's script: without it a booking would only block the time for 10 minutes.
-    if (online) await loadCheckout().catch(() => { throw Object.assign(new Error(), { code: 'PAYMENT_UNAVAILABLE' }) })
+    if (online && !demo) await loadCheckout().catch(() => { throw Object.assign(new Error(), { code: 'PAYMENT_UNAVAILABLE' }) })
     const { key } = startAttempt(visit, slot)
     const { manageToken, razorpay, holdMinutes } = await api.post('/bookings', {
       salonSlug: salon.slug,
@@ -127,14 +130,15 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
       customer,
       paymentMode: option.mode,
     }, { headers: { 'Idempotency-Key': key } })
-    endAttempt()
     rememberOwnTime(salon.slug, date, time)
-    if (!razorpay) return onBooked(manageToken)
+    const done = (state) => { endAttempt(); onBooked(manageToken, state) }
+    if (!razorpay) return done()
     // A lost online attempt, and now "Pay at salon": the time is held, C8 finishes it.
-    if (!online) return onBooked(manageToken, { paid: false, razorpay })
+    if (!online) return done({ razorpay })
     // The hold exists now, so whatever happens to the popup, C8 is the right place.
-    const paid = await openCheckout({ razorpay, salonName: salon.name, customer, seconds: Math.floor(holdMinutes * 60) }).catch(() => false)
-    onBooked(manageToken, { paid, razorpay })
+    // The attempt stays open meanwhile: after a reload the next tap opens the same order again.
+    const outcome = await openCheckout({ razorpay, salonName: salon.name, customer, seconds: Math.floor(holdMinutes * 60) }).catch(() => 'cancelled')
+    done({ outcome, razorpay })
   }
 
   async function submit(e) {
@@ -233,9 +237,10 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
       {online && (
         <p className="flex items-start gap-1 text-caption text-text-secondary">
           <Lock aria-hidden="true" className="size-icon-sm shrink-0" />
-          Payment opens Razorpay. We never see your card or UPI PIN.
+          {demo ? 'Demo payment: no real money is taken.' : 'Payment opens Razorpay. We never see your card or UPI PIN.'}
         </p>
       )}
+      {checkoutSheet}
     </StepPage>
   )
 }

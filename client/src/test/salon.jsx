@@ -49,11 +49,11 @@ export const nextData = (over = {}) => ({
 })
 
 /** Answers by address. Each one gets the query; an array answers in order, the last one repeats. */
-export function answerAll({ salon = ok(), next = ok(nextData()), days = ok(daysData()), day = (q) => ok(dayData({ date: q.get('date') }))(), book, manage } = {}) {
+export function answerAll({ salon = ok(), next = ok(nextData()), days = ok(daysData()), day = (q) => ok(dayData({ date: q.get('date') }))(), book, manage, demoPay } = {}) {
   const f = vi.fn((url, { body, method, headers } = {}) => {
     const { pathname, searchParams } = new URL(url, 'http://localhost')
     const a = pathname.endsWith('/next') ? next : pathname.endsWith('/days') ? days : pathname.endsWith('/availability') ? day
-      : pathname.includes('/manage/') ? manage : pathname.endsWith('/bookings') ? book : salon
+      : pathname.includes('/manage/') ? manage : pathname.endsWith('/demo/complete') ? demoPay : pathname.endsWith('/bookings') ? book : salon
     return (Array.isArray(a) ? (a.length > 1 ? a.shift() : a[0]) : a)(searchParams, body && JSON.parse(body), method, headers)
   })
   vi.stubGlobal('fetch', f)

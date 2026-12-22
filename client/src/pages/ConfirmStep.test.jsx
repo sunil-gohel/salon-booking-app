@@ -29,7 +29,7 @@ async function open(path = url(), answers = {}) {
 }
 /** Razorpay's popup: remembers its options; the test closes it. */
 function fakeRazorpay() {
-  const popup = { open: vi.fn() }
+  const popup = { open: vi.fn(), on: (event, f) => { popup[event] = f } }
   vi.stubGlobal('Razorpay', vi.fn(function (options) { popup.options = options; return popup }))
   return popup
 }
@@ -307,7 +307,7 @@ describe('C7 the answer gets lost', () => {
     await waitFor(() => expect(popup.open).toHaveBeenCalled())
     expect([popup.options.order_id, popup.options.timeout]).toEqual(['order_1', 435])
     await act(async () => popup.options.modal.ondismiss())
-    await screen.findByRole('heading', { name: 'Payment not finished' })
+    await screen.findByRole('heading', { name: 'Payment cancelled' })
     expect(r.state.location.pathname).toBe('/m/tok.1')
   })
 
@@ -394,7 +394,18 @@ describe('C7 online payment (Razorpay is a fake)', () => {
     fireEvent.click(go())
     await waitFor(() => expect(popup.open).toHaveBeenCalled())
     await act(async () => popup.options.modal.ondismiss())
-    expect(await screen.findByRole('heading', { name: 'Payment not finished' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Payment cancelled' })).toBeTruthy()
+  })
+
+  it('refused by the bank, then closed → C8 says "failed"', async () => {
+    const popup = fakeRazorpay()
+    await open(url(), { book: held, manage: ok(manageData({ status: 'held' })) })
+    fill()
+    fireEvent.click(go())
+    await waitFor(() => expect(popup.open).toHaveBeenCalled())
+    popup['payment.failed']()
+    await act(async () => popup.options.modal.ondismiss())
+    expect(await screen.findByRole('heading', { name: 'Payment failed' })).toBeTruthy()
   })
 
   it('502 (no keys on the server): clear words and "Pay at salon", which then books', async () => {
@@ -448,5 +459,68 @@ describe('C7 online payment (Razorpay is a fake)', () => {
     expect(screen.getByRole('button', { name: 'Booking…' })).toBeTruthy()
     fireEvent.click(go())
     expect(posts(f)).toHaveLength(1)
+  })
+})
+
+describe('C7 demo payment (PAYMENT_PROVIDER=demo)', () => {
+  const demoSalon = ok(salonData({ paymentProvider: 'demo' }))
+  const demoHeld = ok({ booking: { status: 'held' }, manageToken: 'tok.1', holdMinutes: 10, razorpay: { orderId: 'order_demo_1', keyId: 'demo', amountPaise: 20000, demo: true } })
+  const completes = (f) => f.mock.calls.filter(([u]) => u === '/api/payments/demo/complete').map(([, o]) => JSON.parse(o.body))
+  const tap = (name) => fireEvent.click(screen.getByRole('button', { name }))
+
+  async function openSheet(answers = {}) {
+    const r = await open(url(), { salon: demoSalon, book: demoHeld, demoPay: ok({ ok: true }), manage: ok(manageData({ status: 'held' })), ...answers })
+    fill()
+    fireEvent.click(go())
+    await screen.findByRole('dialog', { name: 'Demo checkout' })
+    return r
+  }
+
+  it('says it is a demo, with the amount; Razorpay is never loaded or named', async () => {
+    await openSheet()
+    const sheet = screen.getByRole('dialog')
+    for (const text of ['Demo payment — no real money', '₹200', 'Pay ₹200 (demo)', 'Simulate failure', 'Close']) expect(sheet.textContent).toContain(text)
+    expect(document.querySelector('script[src*=razorpay]')).toBeNull()
+    expect(document.body.textContent).not.toContain('Razorpay')
+  })
+
+  it.each([
+    ['Pay ₹200 (demo)', 'success', 'Checking your payment'],
+    ['Simulate failure', 'failed', 'Payment failed'],
+  ])('%s: tells the server once, no amount, then C8', async (button, outcome, heading) => {
+    const { f } = await openSheet()
+    tap(button)
+    tap(/^(Paying…|Sending…)$/)
+    tap(outcome === 'success' ? 'Simulate failure' : 'Pay ₹200 (demo)') // not both
+    tap('Close') // too late
+    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy()
+    expect(completes(f)).toEqual([{ orderId: 'order_demo_1', outcome }])
+  })
+
+  it('Close: C8 "Payment cancelled", the server is not told anything', async () => {
+    const { f } = await openSheet()
+    tap('Close')
+    expect(await screen.findByRole('heading', { name: 'Payment cancelled' })).toBeTruthy()
+    expect(completes(f)).toEqual([])
+  })
+
+  it('no connection: the sheet stays, and the next tap works', async () => {
+    const { f } = await openSheet({ demoPay: [offline, ok({ ok: true })] })
+    tap('Pay ₹200 (demo)')
+    expect((await screen.findByRole('alert')).textContent).toContain('No connection')
+    tap('Pay ₹200 (demo)')
+    expect(await screen.findByRole('heading', { name: 'Checking your payment' })).toBeTruthy()
+    expect(completes(f)).toHaveLength(2)
+  })
+
+  it('reloaded with the sheet open: the same time and the same attempt again', async () => {
+    const { f } = await openSheet()
+    cleanup()
+    const again = await openSheet({ day: ok(dayData({ times: ['12:30'] })) }) // held by this customer
+    const key = (x) => x.mock.calls.find(([u]) => u === '/api/bookings')[1].headers['Idempotency-Key']
+    expect(key(again.f)).toBe(key(f))
+    tap('Close')
+    await screen.findByRole('heading', { name: 'Payment cancelled' })
+    expect(sessionStorage).toHaveLength(0)
   })
 })

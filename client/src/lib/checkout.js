@@ -21,16 +21,18 @@ export function loadCheckout() {
 }
 
 /**
- * Opens the popup for an order of our server and waits until it is closed.
+ * Opens Razorpay's popup for an order of our server and waits until it is closed.
  * @param {{ orderId: string, keyId: string, amountPaise: number }} razorpay  from POST /bookings
  * @param {{ name: string, phone: string, email?: string }} [customer]  fills in Razorpay's own form
  * @param {number} [seconds]  closes the popup when the hold ends
- * @returns {Promise<boolean>} true = the customer finished paying. Only a hint for the words on C8:
+ * @returns {Promise<'paid'|'failed'|'cancelled'>} Only a hint for the words on C8:
  *   the booking is confirmed by the signed webhook, never by the browser.
  */
-export function openCheckout({ razorpay, salonName, customer, seconds }) {
+export async function openCheckout({ razorpay, salonName, customer, seconds }) {
+  await loadCheckout()
   return new Promise((resolve) => {
-    new window.Razorpay({
+    let closed = 'cancelled'
+    const popup = new window.Razorpay({
       key: razorpay.keyId,
       order_id: razorpay.orderId,
       amount: razorpay.amountPaise,
@@ -38,8 +40,10 @@ export function openCheckout({ razorpay, salonName, customer, seconds }) {
       name: salonName,
       prefill: customer && { name: customer.name, contact: customer.phone, email: customer.email },
       timeout: seconds,
-      handler: () => resolve(true),
-      modal: { ondismiss: () => resolve(false) },
-    }).open()
+      handler: () => resolve('paid'),
+      modal: { ondismiss: () => resolve(closed) },
+    })
+    popup.on('payment.failed', () => { closed = 'failed' }) // the popup stays open for another try
+    popup.open()
   })
 }

@@ -5,8 +5,9 @@ import { useLocation, useParams } from 'react-router'
 import { Banner } from '../components/Banner.jsx'
 import { Button, ButtonLink } from '../components/Button.jsx'
 import { SummaryCard } from '../components/SummaryCard.jsx'
+import { useCheckout } from '../components/useCheckout.jsx'
 import { api } from '../lib/api.js'
-import { checkoutReady, openCheckout } from '../lib/checkout.js'
+import { checkoutReady } from '../lib/checkout.js'
 import { formatDay, formatPaise, formatTime, formatTimeRange } from '../lib/format.js'
 import { NotFound } from './NotFoundPage.jsx'
 import { Bone, COLUMN } from './WithSalon.jsx'
@@ -144,9 +145,19 @@ function useSecondsLeft(moment) {
 }
 const two = (n) => String(n).padStart(2, '0')
 
+// How the checkout ended. Without a state (the link opened later) nobody knows.
+const NOT_PAID = {
+  failed: ['Payment failed', 'No money was taken'],
+  cancelled: ['Payment cancelled', 'You closed the payment'],
+  unknown: ['Payment not finished', 'You are not booked yet'],
+}
+
 function Held({ data, clockError, checking, check, payAtSalon, state }) {
   const { booking, salon, can } = data
-  const [paid, setPaid] = useState(state?.paid === true)
+  const [outcome, setOutcome] = useState(state?.outcome)
+  const paid = outcome === 'paid'
+  const [heading, reason] = NOT_PAID[outcome] ?? NOT_PAID.unknown
+  const [openCheckout, checkoutSheet] = useCheckout()
   const [busy, setBusy] = useState(null)
   const [failure, setFailure] = useState(null)
   const sending = useRef(false)
@@ -171,13 +182,13 @@ function Held({ data, clockError, checking, check, payAtSalon, state }) {
     setBusy(null)
   }
   const retry = once('retry', async () => {
-    if (await openCheckout({ razorpay: state.razorpay, salonName: salon.name, seconds: left })) setPaid(true)
+    setOutcome(await openCheckout({ razorpay: state.razorpay, salonName: salon.name, seconds: left }))
     check()
   })
 
   if (over && !checking) return <Over data={data} />
   return (
-    <Page key={String(paid)} title={paid ? 'Checking your payment' : 'Payment not finished'}>
+    <Page key={outcome} title={paid ? 'Checking your payment' : heading}>
       {paid && checking && <Banner title="This takes a few seconds" message="Please keep this page open." />}
       {paid && !checking && (
         <>
@@ -185,7 +196,7 @@ function Held({ data, clockError, checking, check, payAtSalon, state }) {
           <Button variant="secondary" className="self-start" onClick={check}>Check again</Button>
         </>
       )}
-      {!paid && <Banner variant="warning" title="You are not booked yet" message="Finish the payment before the time runs out." />}
+      {!paid && <Banner variant="warning" title={reason} message="Your time is still held. Finish the payment before it runs out." />}
       {failure && <Banner variant="error" title="That did not work" message={failure} />}
 
       <p aria-live="polite" className="sr-only">{over ? 'Time is up' : `${minutes} minute${minutes === 1 ? '' : 's'} left`}</p>
@@ -199,11 +210,12 @@ function Held({ data, clockError, checking, check, payAtSalon, state }) {
       {!paid && !over && (
         <div className="flex flex-wrap gap-2">
           {/* After a reload checkout.js is not here any more: it is loaded only on C7. */}
-          {state?.razorpay && checkoutReady() && <Button loading={busy === 'retry'} loadingLabel="Opening payment…" onClick={retry}>Try payment again</Button>}
+          {state?.razorpay && (state.razorpay.demo || checkoutReady()) && <Button loading={busy === 'retry'} loadingLabel="Opening payment…" onClick={retry}>Try payment again</Button>}
           {can.payAtSalon && <Button variant="secondary" loading={busy === 'salon'} loadingLabel="Booking…" onClick={once('salon', payAtSalon)}>Pay at salon instead</Button>}
         </div>
       )}
       <CallSalon salon={salon} />
+      {checkoutSheet}
     </Page>
   )
 }
