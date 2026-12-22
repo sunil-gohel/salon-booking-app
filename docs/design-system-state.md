@@ -87,10 +87,10 @@ _Last updated: 2026-12-22_
 - [x] Input `State=Error focus` is in Figma and matches the code: red border inside, focus ring 2 with a 2 gap. In Figma the variant lies exactly on top of `Error` (both X 1480, Y 40): move it.
 - IconButton on a dark surface (Toast) is not designed. Code: white icon, same hover / pressed circles with a dark icon on them.
 - C2 has a wireframe only. Code: tokens and existing components; differences from the wireframe are listed in `docs/figma-notes-c2-c3.md`.
-- Not designed: loading skeleton, "Waking up…" line, "Salon not found", error with Retry, salon without services. Code: `bg/subtle` blocks, Banner, Button.
+- Not designed: loading skeleton, "Waking up…" line, "Salon not found", error with Retry, salon without services. Code: `border/default` blocks, Banner, Button.
 - C4: loading of the free times, times that do not load, and "nobody can do it / everybody is full" are not designed. Code: `docs/figma-notes-c4.md`.
-- Desktop layout of C2 / C3 / C4 is not designed. Code: one centered column, max 768; the footer is part of the page from 1440.
-- Skeleton blocks (`bg/subtle`) are faint on `bg/canvas`; a stronger tone would need a design decision.
+- Desktop layout of C2 / C3 / C4 is not designed. Decided 2026-12-22: customer pages (C2–C10) are one centered column, max 560 (`max-w-customer`); owner pages use the full width; the footer is part of the page from 1440.
+- [x] Skeleton blocks are `border/default` (decided 2026-12-22; `bg/subtle` was too faint on `bg/canvas`).
 - [x] `Logo` → `client/public/icons`: `icon.svg` (favicon), 192 / 512 with the rounded corners, maskable 512 and apple-touch 180 full-bleed because the phone cuts the shape itself. The horizontal lockup is not used on a page yet.
 - [x] Button Loading: only the spinner shows, over the invisible label, so the width stays. Screen readers hear `loadingLabel`.
 - Breakpoint names in code: `tablet:` (768), `desktop:` (1440); 360 is the base.

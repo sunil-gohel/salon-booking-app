@@ -62,6 +62,7 @@ export default {
     colors: { transparent: 'transparent', current: 'currentColor', ...colors },
     spacing: Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16].map((n) => [n, rem(n * 4)])),
     size: sizes, width: sizes, height: sizes, minWidth: sizes,
+    maxWidth: { ...sizes, customer: rem(560) }, // customer pages (C1–C10); owner pages use the full width
     borderWidth: { DEFAULT: borderWidths['width-default'], ...borderWidths },
     outlineWidth: borderWidths,
     boxShadow: { toast: '0 4px 16px rgb(0 0 0 / 0.16)' }, // effect style Shadow/Toast

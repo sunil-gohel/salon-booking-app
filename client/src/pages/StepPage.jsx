@@ -15,7 +15,7 @@ export function StepPage({ salon, title, step, backLabel, onBack, footer, childr
   return (
     <main className="flex min-h-dvh flex-col">
       <header className="border-b border-border-default bg-bg-surface">
-        <div className="mx-auto flex w-full max-w-[768px] flex-col gap-3 px-4 py-3">
+        <div className="mx-auto flex w-full max-w-customer flex-col gap-3 px-4 py-3">
           <div className="flex items-center gap-2">
             <IconButton icon={ChevronLeft} label={backLabel} onClick={onBack} />
             <div className="min-w-0 flex-1">
@@ -26,7 +26,7 @@ export function StepPage({ salon, title, step, backLabel, onBack, footer, childr
           <Stepper current={step} />
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-[768px] flex-1 flex-col gap-3 px-4 py-4 desktop:flex-none">{children}</div>
+      <div className="mx-auto flex w-full max-w-customer flex-1 flex-col gap-3 px-4 py-4 desktop:flex-none">{children}</div>
       {footer}
     </main>
   )

@@ -35,6 +35,17 @@ describe('design tokens', () => {
     expect(rule('shadow-toast')).toMatch(/0 4px 16px .*rgb\(0 0 0 \/ 0\.16\)/)
   })
 
+  it('customer pages are at most 560 wide, owner pages are not; skeletons are border/default', async () => {
+    expect(await build(['max-w-customer'])).toMatch(/max-width: 35rem/)
+    const page = (name) => readFile(`src/${name}.jsx`, 'utf8')
+    for (const name of ['pages/SalonPage', 'pages/StepPage', 'pages/WithSalon', 'components/StickyFooter']) {
+      expect(await page(name), name).toContain('max-w-customer')
+      expect(await page(name), name).not.toContain('768px')
+    }
+    for (const name of ['pages/OwnerLoginPage', 'pages/OwnerTodayPage']) expect(await page(name), name).toContain('owner ')
+    expect(await page('pages/WithSalon')).toContain('bg-border-default')
+  })
+
   it('components use these tokens, not the raw numbers', async () => {
     const raw = /\[(44|48|88|96)px\]|\bh-12\b|(border|outline)-[12]\b|size=\{(16|20|24)\}/
     const found = []

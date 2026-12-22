@@ -29,7 +29,7 @@ function Salon({ salon, categories }) {
   const { line, area, city } = salon.address ?? {}
   return (
     <main className="flex min-h-dvh flex-col">
-      <div className="mx-auto flex w-full max-w-[768px] flex-1 flex-col gap-4 px-4 py-4 desktop:flex-none">
+      <div className="mx-auto flex w-full max-w-customer flex-1 flex-col gap-4 px-4 py-4 desktop:flex-none">
         <Photo src={salon.photos[0]} name={salon.name} />
         <div className="flex flex-col gap-1">
           <h1 className="text-heading-h2">{salon.name}</h1>

@@ -7,8 +7,8 @@ import { Button } from './Button.jsx'
  */
 export function FooterBar({ children }) {
   return (
-    <footer className="sticky bottom-0 z-10 border-t border-border-default bg-bg-surface desktop:static desktop:mx-auto desktop:w-full desktop:max-w-[768px]">
-      <div className="mx-auto flex w-full max-w-[768px] items-center justify-between gap-3 px-4 py-3">{children}</div>
+    <footer className="sticky bottom-0 z-10 border-t border-border-default bg-bg-surface desktop:static desktop:mx-auto desktop:w-full desktop:max-w-customer">
+      <div className="mx-auto flex w-full max-w-customer items-center justify-between gap-3 px-4 py-3">{children}</div>
     </footer>
   )
 }

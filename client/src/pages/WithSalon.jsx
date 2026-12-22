@@ -5,7 +5,7 @@ import { Button, ButtonLink } from '../components/Button.jsx'
 import { useSalon } from '../lib/salon.js'
 import { NotFound } from './NotFoundPage.jsx'
 
-const COLUMN = 'mx-auto flex w-full max-w-[768px] flex-col gap-4 px-4 py-4'
+const COLUMN = 'mx-auto flex w-full max-w-customer flex-col gap-4 px-4 py-4'
 
 /** Loads the salon of this URL and deals with everything that is not "here it is". */
 export function WithSalon({ skeleton, children }) {
@@ -33,7 +33,7 @@ export function WithSalon({ skeleton, children }) {
 }
 
 /** A grey block in the shape of what is coming. */
-export const Bone = ({ className }) => <div className={`rounded-md bg-bg-subtle ${className}`} />
+export const Bone = ({ className }) => <div className={`rounded-md bg-border-default ${className}`} />
 
 export const CallButton = ({ salon, ...rest }) =>
   salon.phone ? <ButtonLink href={`tel:${salon.phone}`} variant="secondary" icon={Phone} aria-label={`Call ${salon.name}`} {...rest}>Call</ButtonLink> : null
