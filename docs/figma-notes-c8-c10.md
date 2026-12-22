@@ -22,6 +22,7 @@ Designer's notes: 1. The hold timer lives on C8 only and uses server time. 2. Wa
 - **One Sheet for all**: `overlay/scrim` (#1A1716 at 50 %, the same as in code), `bg/surface`, radius 16 on top, handle, padding 16. Esc or a tap on the scrim closes; focus trapped; focus returns to the opener.
 - **Demo checkout** `118:2713`: "Demo checkout", "Glow Unisex Salon · Advance", Info "Demo payment — no real money" / "This portfolio app uses a test checkout. Nothing is charged.", "Pay now ₹200", three buttons. Close = Cancelled (amber) on C8.
 - **Account menu** `118:2773`: salon name, email, "Salon settings", "Share booking link", divider, "Log out", "Log out everywhere", "“Log out everywhere” signs out every phone and laptop right away." No bell. On 1440 the same items are at the bottom of the sidebar.
+- **Cancel confirm** `118:3652` (added and read 2026-12-23): "Cancel this booking?", "Mon 14 Dec · 10:30 am with Shreya" in `text/secondary` (4 under the title), Info Banner "You'll get your ₹200 back" / "Refunds reach your bank or UPI in 5–7 working days.", "Yes, cancel booking" (primary), "Keep my booking" (ghost), gaps 16. Note 5: a second step because it cannot be undone; the money comes right after the question; "Keep my booking" is the safe way out; same pattern for the owner in O4. In code: `CancelSheet.jsx` for both.
 
 ## In code
 `pages/ManagePage.jsx` (loads and decides), `PaymentStates.jsx` (C8), `BookingStates.jsx` (C9, C10), `ManageFrame.jsx`, `lib/manage.js` (polling), `lib/book.js`, `lib/calendar.js`.
@@ -40,11 +41,10 @@ Designer's notes: 1. The hold timer lives on C8 only and uses server time. 2. Wa
 - The email line on C9 only if an address was given, and "we will email you" too. The API never sends the address: the link may be passed on.
 - "Pay now ₹200 · At salon ₹1,419" in the card only on C8. On C9 and C10 the money is paid, and the line under the card says so.
 - The two messages that must start with the money do: "You were not charged. …" and "Your ₹200 is safe. …" (notes 4 and 5; the screens have them second).
-- Button labels are centered, as on all other screens; in these frames they are on the left.
 - C10 Coming confirmed also shows what is paid and the refund rule (note 7: always next to "Cancel booking").
 
 ## Not designed, built from existing parts: please check
-- "Cancel this booking?" as a sheet.
+- "Cancel this booking?" when nothing was paid: the Banner says "You have nothing to pay".
 - Decided 2026-12-23: no "Use another method" (the methods are chosen inside the Razorpay window) and no "Change payment option". Failed and cancelled both have the payment button and "Pay at salon instead", the second only if the salon allows it. Still to change in Figma.
 - Link opened later while the hold runs ("Payment not finished"), no free time left that day, refund started / delayed / done, cancelled by the salon, visit over.
 - The account menu has a "Close" button that shows only when it has the keyboard focus (phones with a screen reader have no Esc).
