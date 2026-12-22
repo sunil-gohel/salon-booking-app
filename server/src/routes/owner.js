@@ -12,6 +12,7 @@ import {
   cleanDates, cleanOpeningHours, cleanPhotos, cleanService, cleanStaff, isObject, mergeSettings,
 } from '../lib/ownerInput.js'
 import { setupGaps } from '../services/setup.js'
+import { bookingsLeftOutside } from '../services/staffConflicts.js'
 
 const invalid = (bad) => badRequest('Please check the highlighted fields', bad)
 const bodyOf = (req) => (isObject(req.body) ? req.body : {})
@@ -166,14 +167,23 @@ export function ownerRouter() {
     res.status(201).json({ staff: staffView(staff) })
   })
 
-  // 25. Edit skills, hours, breaks, leaves, active
+  // 25. Edit skills, hours, breaks, leaves, active. If booked visits would fall outside: 409 with the
+  // list, nothing saved. The owner sees them and sends the same again with their ids in acceptOutside.
   router.patch('/staff/:id', async (req, res) => {
     const staff = await ownDoc(Staff, req, 'Stylist')
     const body = bodyOf(req)
     const bad = []
     const fields = cleanStaff(body, bad, { create: false })
     if (body.serviceIds !== undefined) fields.serviceIds = await checkServiceIds(body.serviceIds, req.owner.salonId, bad)
+    const accepted = body.acceptOutside ?? []
+    if (!Array.isArray(accepted)) bad.push('acceptOutside')
     if (bad.length) throw invalid(bad)
+
+    const outside = await bookingsLeftOutside(await ownSalon(req), staff.toObject(), { ...staff.toObject(), ...fields })
+    if (outside.some((b) => !accepted.includes(b.id))) {
+      const n = outside.length
+      throw new ApiError(409, 'BOOKINGS_OUTSIDE_HOURS', `${n} ${n === 1 ? 'booking falls' : 'bookings fall'} outside the new hours`, { bookings: outside })
+    }
     staff.set(fields)
     await staff.save()
     res.json({ staff: staffView(staff) })

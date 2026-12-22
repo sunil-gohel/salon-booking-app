@@ -3,7 +3,7 @@
 // Problems are pushed to `bad` as field paths ("openingHours.1", "closedDates.0")
 // so the form can mark every wrong field at once. Clean values are returned.
 
-const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
+const HHMM = /^([01]\d|2[0-3]):(00|15|30|45)$/ // slots and their blocks start on the quarter of an hour
 export const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isClock = (v) => typeof v === 'string' && HHMM.test(v)
 const isDay = (v) => Number.isInteger(v) && v >= 0 && v <= 6 // 0 = Sunday

@@ -27,6 +27,14 @@ export function workingWindow(salon, staff, dateStr) {
   return end > start ? { start, end } : null
 }
 
+// Does a visit (minutes of that day) fit into the stylist's hours, without a break in it?
+export function insideHours(salon, staff, { date, start, end }) {
+  const window = workingWindow(salon, staff, date)
+  if (!window || start < window.start || end > window.end) return false
+  const day = weekdayOf(date)
+  return !(staff.breaks ?? []).some((b) => b.day === day && start < toMinutes(b.end) && end > toMinutes(b.start))
+}
+
 export function salonClosed(salon, dateStr) {
   const open = salon.openingHours.find((h) => h.day === weekdayOf(dateStr))
   return !open || open.closed || (salon.closedDates ?? []).includes(dateStr)
