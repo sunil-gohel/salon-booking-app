@@ -3,7 +3,7 @@ import { createApp } from './app.js'
 import { connectDB } from './db.js'
 import { attachSocket } from './socket.js'
 
-const PORT = process.env.PORT || 4000
+const PORT = process.env.PORT || 4100
 
 try {
   await connectDB(process.env.MONGODB_URI)

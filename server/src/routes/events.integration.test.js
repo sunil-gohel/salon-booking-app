@@ -71,7 +71,7 @@ describe('socket connection', () => {
       await r.text()
       return r.headers.get('access-control-allow-origin')
     }
-    expect(await allowed('http://localhost:5173')).toBe('http://localhost:5173')
+    expect(await allowed('http://localhost:5180')).toBe('http://localhost:5180')
     expect(await allowed('https://evil.example')).not.toMatch(/evil|\*/)
 
     const { createServer } = await import('node:http')

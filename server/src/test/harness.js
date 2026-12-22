@@ -30,7 +30,7 @@ export const TEST_ENV = {
   BOOKING_LINK_SECRET: 'link-secret',
   JOBS_SECRET: 'jobs-secret-for-tests',
   RAZORPAY_WEBHOOK_SECRET: 'webhook-secret-for-tests',
-  CLIENT_URL: 'http://localhost:5173',
+  CLIENT_URL: 'http://localhost:5180',
   EMAIL_TRANSPORT: 'log', // never a real email from a test
   EMAIL_TEST_TO: '',
 }

@@ -35,7 +35,7 @@ const staffView = (s) => ({
   isActive: s.isActive, sortOrder: s.sortOrder,
 })
 
-// "http://localhost:5173/" + "/s/glow-studio" without a double slash.
+// "http://localhost:5180/" + "/s/glow-studio" without a double slash.
 const bookingLink = (slug) => `${(process.env.CLIENT_URL ?? '').replace(/\/+$/, '')}/s/${slug}`
 
 // New items go to the end of the owner's list.

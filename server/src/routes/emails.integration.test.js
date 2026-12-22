@@ -35,7 +35,7 @@ describe('confirmed', () => {
     for (const body of [m.text, m.html]) {
       for (const part of ['Priya Shah', 'Haircut', 'Shreya', 'Mon 21 Dec, 3:00 pm', '₹500', '12 CG Road', '2 hours before']) expect(body).toContain(part)
     }
-    const link = m.text.match(/http:\/\/localhost:5173\/m\/(\S+)/)
+    const link = m.text.match(/http:\/\/localhost:5180\/m\/(\S+)/)
     expect(m.html).toContain(link[0])
     const view = await call(`${t.base}/manage/${link[1]}`)
     expect(view.status).toBe(200)
@@ -114,7 +114,7 @@ describe('late payment', () => {
     for (const body of [m.text, m.html]) {
       for (const part of ['Priya Shah', '₹100', 'Glow Studio', 'Mon 21 Dec, 3:00 pm', 'full refund', 'new time']) expect(body).toContain(part)
     }
-    const link = m.text.match(/http:\/\/localhost:5173\/m\/(\S+)/)
+    const link = m.text.match(/http:\/\/localhost:5180\/m\/(\S+)/)
     expect(m.html).toContain(link[0])
     expect((await call(`${t.base}/manage/${link[1]}`)).body.can).toMatchObject({ rebook: true, refund: true })
   })
@@ -149,7 +149,7 @@ describe('cancelled', () => {
     for (const body of [m.text, m.html]) {
       expect(body).toContain('You cancelled')
       expect(body).toMatch(/refund of ₹100/i)
-      expect(body).toContain('http://localhost:5173/s/glow-studio') // book again
+      expect(body).toContain('http://localhost:5180/s/glow-studio') // book again
     }
     await manage(free, 'cancel')
     const [n] = await mails()

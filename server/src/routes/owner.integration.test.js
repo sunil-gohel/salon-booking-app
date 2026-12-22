@@ -11,7 +11,7 @@ let mongod, server, base
 beforeAll(async () => {
   process.env.JWT_ACCESS_SECRET = 'access-secret'
   process.env.JWT_REFRESH_SECRET = 'refresh-secret'
-  process.env.CLIENT_URL = 'http://localhost:5173/' // trailing slash on purpose
+  process.env.CLIENT_URL = 'http://localhost:5180/' // trailing slash on purpose
   mongod = await MongoMemoryServer.create()
   await mongoose.connect(mongod.getUri())
   server = createApp({ limits: NO_LIMITS, authLimit: { max: 1000, windowMs: 60_000 } }).listen(0)
@@ -71,7 +71,7 @@ describe('GET /owner/salon', () => {
     expect(r.status).toBe(200)
     expect(r.body.salon).toMatchObject({ name: 'Glow Studio', slug: 'glow-studio', isLive: false, timezone: 'Asia/Kolkata' })
     expect(r.body.salon.settings).toMatchObject({ cancellationHours: 2, bookingWindowDays: 14, payAtSalonAllowed: true })
-    expect(r.body.bookingLink).toBe('http://localhost:5173/s/glow-studio')
+    expect(r.body.bookingLink).toBe('http://localhost:5180/s/glow-studio')
   })
 
   it('setupGaps uses the same checks as go-live, also for a live salon ([] when all is set)', async () => {

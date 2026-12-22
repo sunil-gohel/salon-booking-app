@@ -4,7 +4,7 @@
 npm install
 npm test          # unit + integration tests (MongoDB runs in memory, first run downloads it once)
 npm run seed      # puts the demo salon "Glow Studio" into MONGODB_URI (dev only)
-npm run dev       # http://localhost:4000/api/health
+npm run dev       # http://localhost:4100/api/health
 ```
 
 Try after seeding:

@@ -144,8 +144,8 @@ sequenceDiagram
 
 | | Local | Production |
 |---|---|---|
-| Client | Vite dev server `:5173`, proxy `/api` → `:4000` | Vercel, rewrite `/api/*` → Render |
-| API | `node --watch` on `:4000` | Render free web service |
+| Client | Vite dev server `:5180`, proxy `/api` → `:4100` (`VITE_API_PROXY`) | Vercel, rewrite `/api/*` → Render |
+| API | `node --watch` on `:4100` | Render free web service |
 | DB | Atlas free cluster (separate `dev` database) | Atlas free cluster (`prod` database) |
 | Payments | Razorpay test keys | Razorpay test keys (portfolio stays in test mode) |
 
@@ -163,7 +163,7 @@ EMAIL_TRANSPORT=log
 RESEND_API_KEY=
 EMAIL_FROM="Salon Booking <onboarding@resend.dev>"
 EMAIL_TEST_TO=
-CLIENT_URL=http://localhost:5173
+CLIENT_URL=http://localhost:5180
 ```
 
 - `EMAIL_TRANSPORT`: `log` (default, nothing is sent) or `resend`. Production needs `resend` + `RESEND_API_KEY`.

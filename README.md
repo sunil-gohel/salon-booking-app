@@ -23,16 +23,16 @@ cd server
 npm install
 cp .env.example .env   # fill in MONGODB_URI and the secrets
 npm run seed           # demo salon "glow-studio"
-npm run dev            # http://localhost:4000
+npm run dev            # http://localhost:4100
 ```
 
 **2. Client** (terminal 2)
 ```bash
 cd client
 npm install
-npm run dev            # http://localhost:5173
+npm run dev            # http://localhost:5180
 ```
-The dev server passes `/api` on to `localhost:4000`, so app and API share one origin, like in production, and the login cookies work. Both ports must be free.
+The dev server passes `/api` on to `localhost:4100`, so app and API share one origin, like in production, and the login cookies work. Both ports must be free. Another API address: `VITE_API_PROXY=http://localhost:4200 npm run dev`.
 
 | Page | What |
 |---|---|

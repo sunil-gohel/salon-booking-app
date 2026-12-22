@@ -32,7 +32,7 @@ describe('POST /jobs/send-reminders', () => {
     expect([r.status, r.body]).toEqual([200, { sent: 1 }])
     const [m] = mails()
     expect(m).toMatchObject({ to: 'priya@example.com', subject: 'Reminder: Glow Studio, Mon 21 Dec, 3:00 pm' })
-    const token = m.text.match(/http:\/\/localhost:5173\/m\/(\S+)/)[1]
+    const token = m.text.match(/http:\/\/localhost:5180\/m\/(\S+)/)[1]
     expect((await call(`${t.base}/manage/${token}`)).body.can).toMatchObject({ confirm: true, cancel: true })
     expect((await Booking.findById(b._id).lean()).reminderSentAt).toEqual(at('15:00', SUNDAY))
 
@@ -131,7 +131,7 @@ describe('POST /jobs/daily-summary', () => {
     expect(mine.subject).toBe('Glow Studio: 2 visits on Mon 21 Dec')
     expect(mine.text.indexOf('First')).toBeLessThan(mine.text.indexOf('Second')) // by time
     expect(mine.text).toContain('10:00 First, Haircut with Shreya, to pay ₹500')
-    expect(mine.text).toMatch(/http:\/\/localhost:5173\/owner$/m) // the client's O3 route
+    expect(mine.text).toMatch(/http:\/\/localhost:5180\/owner$/m) // the client's O3 route
     expect(mine.html).toContain('Second &lt;b&gt;')
     expect(mine.text).not.toMatch(/Gone|Tomorrow|Elsewhere/)
     expect(all.find((m) => m.to === 'other@salon.test').text).toContain('Elsewhere')
