@@ -25,9 +25,10 @@ describe('PATCH /owner/staff/:id with bookings outside the new hours', () => {
     const r = await patch({ role: 'Changed', weeklyHours: hours('10:00', '18:00') })
     expect(r.status).toBe(409)
     expect(r.body.error).toMatchObject({ code: 'BOOKINGS_NEED_ATTENTION', message: '2 bookings need your attention first' })
+    const same = { serviceLabel: 'Haircut', services: ['Haircut'], status: 'booked', source: 'online', paidPaise: 0, dueAtSalonPaise: 50000, reason: 'hours' }
     expect(r.body.error.details.bookings).toEqual([
-      { id: early, customer: 'Priya Shah', date: MONDAY, time: '17:30', end: '18:15', reason: 'hours' },
-      { id: late, customer: 'Meera K.', date: WEDNESDAY, time: '18:00', end: '18:45', reason: 'hours' },
+      { id: early, customer: 'Priya Shah', date: MONDAY, time: '17:30', end: '18:15', ...same },
+      { id: late, customer: 'Meera K.', date: WEDNESDAY, time: '18:00', end: '18:45', ...same },
     ])
     expect(await saved()).toMatchObject({ role: 'Senior stylist' })
     expect((await saved()).weeklyHours[0].end).toBe('19:00')
@@ -52,10 +53,11 @@ describe('PATCH /owner/staff/:id with bookings outside the new hours', () => {
 
   it('a day off, a leave, a break and a stylist who leaves count too', async () => {
     const id = await book('15:00')
-    expect(outside(await patch({ weeklyHours: hours('10:00', '19:00').filter((h) => h.day !== 1) }))).toEqual([id])
-    expect(outside(await patch({ leaves: [{ date: MONDAY }] }))).toEqual([id])
-    expect(outside(await patch({ breaks: [{ day: 1, start: '15:30', end: '16:00' }] }))).toEqual([id])
-    expect(outside(await patch({ isActive: false }))).toEqual([id])
+    const found = async (body) => (await patch(body)).body.error.details.bookings.map((b) => [b.id, b.reason])
+    expect(await found({ weeklyHours: hours('10:00', '19:00').filter((h) => h.day !== 1) })).toEqual([[id, 'day_off']])
+    expect(await found({ leaves: [{ date: MONDAY }] })).toEqual([[id, 'leave']])
+    expect(await found({ breaks: [{ day: 1, start: '15:30', end: '16:00' }] })).toEqual([[id, 'break']])
+    expect(await found({ isActive: false })).toEqual([[id, 'left']])
   })
 
   it('exactly up to the edge is inside', async () => {
@@ -68,6 +70,7 @@ describe('PATCH /owner/staff/:id with bookings outside the new hours', () => {
     await patch({ weeklyHours: hours('10:00', '18:00'), acceptBookings: [id] })
     expect((await patch({ role: 'Colourist' })).status).toBe(200)
     expect((await patch({ weeklyHours: hours('10:00', '17:00') })).status).toBe(200)
+    expect((await patch({ leaves: [{ date: MONDAY }] })).status).toBe(200) // another reason, but the time did not fit before either
   })
 
   it('over, cancelled, held and other stylists do not count; waiting and late does', async () => {
@@ -116,8 +119,16 @@ describe('PATCH /owner/staff/:id with "Works here" off or a skill less', () => {
     expect((await patch({ serviceIds: without(colour) })).status).toBe(200)
     const r = await patch({ serviceIds: without(haircut) })
     expect(reasons(r)).toEqual([['Priya Shah', 'skill']])
+    expect(r.body.error.details.bookings[0].cannotDo).toEqual(['Haircut'])
     expect((await patch({ serviceIds: without(haircut), acceptBookings: [id] })).status).toBe(200)
     expect((await patch({ role: 'Colourist' })).status).toBe(200)
+  })
+
+  it('a visit with two services: only the one that is gone is named', async () => {
+    const { colour, haircut } = t.demo.services
+    await createBooking({ salon: t.demo.salon, staffId: t.demo.staff.shreya._id, services: [haircut, colour], start: at('11:00'), customer: { name: 'Both B.', phone: '+919876543210' }, paymentMode: 'at_salon', status: 'booked' })
+    const [both] = (await patch({ serviceIds: without(colour) })).body.error.details.bookings
+    expect([both.services, both.cannotDo]).toEqual([['Haircut', 'Hair colour'], ['Hair colour']])
   })
 
   it('hours and skill in one save: each visit once', async () => {

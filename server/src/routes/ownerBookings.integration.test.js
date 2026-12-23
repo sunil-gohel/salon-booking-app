@@ -190,7 +190,7 @@ describe('GET /owner/bookings', () => {
     for (const id of [paid, free]) await owner().post(`/owner/bookings/${id}/cancel`)
     await Payment.create({ salonId: demo.salon._id, bookingId: paid, amountPaise: 10000, status: 'refunded', refundStatus: 'processed', razorpayOrderId: 'order_list' })
     const { bookings } = (await owner().get('/owner/bookings')).body
-    expect(bookings.map((b) => [b.services, b.refund])).toEqual([[['Haircut', 'Hair colour'], { status: 'processed' }], [['Haircut'], undefined]])
+    expect(bookings.map((b) => [b.services, b.refund])).toEqual([[['Haircut', 'Hair colour'], { status: 'processed', amountPaise: 10000 }], [['Haircut'], undefined]])
   })
 
   it('a phone number as people write it: with spaces, +91 or a 0 in front', async () => {

@@ -213,12 +213,12 @@ export function registerBookingRoutes(router) {
       Staff.find({ salonId: salon._id }, { name: 1 }).lean(),
     ])
     const names = new Map(staff.map((s) => [String(s._id), s.name]))
-    const refunds = await Payment.find({ bookingId: { $in: rows.map((b) => b._id) }, refundStatus: { $exists: true } }, { bookingId: 1, refundStatus: 1 }).lean()
-    const refundStatus = new Map(refunds.map((p) => [String(p.bookingId), p.refundStatus]))
+    const refunds = await Payment.find({ bookingId: { $in: rows.map((b) => b._id) }, refundStatus: { $exists: true } }, { bookingId: 1, refundStatus: 1, amountPaise: 1 }).lean()
+    const refundFor = new Map(refunds.map((p) => [String(p.bookingId), { status: p.refundStatus, amountPaise: p.amountPaise }]))
     const row = (b) => ({
       ...listView(b, tz, names),
       services: b.items.map((i) => i.name),
-      ...(refundStatus.has(String(b._id)) && { refund: { status: refundStatus.get(String(b._id)) } }),
+      ...(refundFor.has(String(b._id)) && { refund: refundFor.get(String(b._id)) }),
     })
     const hasAny = total > 0 || Boolean(await Booking.exists({ salonId: salon._id, status: { $in: LIST_STATUSES } }))
     res.json({ bookings: rows.map(row), total, page, hasAny })
