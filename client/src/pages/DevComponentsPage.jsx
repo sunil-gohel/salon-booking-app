@@ -148,6 +148,15 @@ export function Component() {
           totalPaise={161900}
           split="Pay now ₹200 · At salon ₹1,419"
         />
+        <SummaryCard
+          salonName="Glow Unisex Salon"
+          when="Mon 14 Dec · 10:30 am – 12:15 pm"
+          staffName="Shreya"
+          items={[{ name: 'Hair spa', pricePaise: 90000, durationMin: 60 }, { name: 'Haircut + blow dry', pricePaise: 71900, durationMin: 45 }]}
+          totalPaise={161900}
+          split="Pay now ₹200 · At salon ₹1,419"
+          edit={{ time: '#', stylist: '#', services: '#' }}
+        />
       </Section>
       <Section title="StickyFooter">
         <StickyFooter summary="2 services · 1h 45m" total="₹1,619" spoken="" />

@@ -187,7 +187,7 @@ Each job is **idempotent**: running it twice does nothing extra (e.g. reminders 
     "name": "Glow Unisex Salon", "slug": "glow-unisex",
     "address": { "line": "12 CG Road", "area": "Navrangpura", "city": "Ahmedabad" },
     "phone": "+917900000000",
-    "openNow": { "isOpen": true, "label": "Open now · Closes 9 pm" },
+    "openNow": { "isOpen": true, "label": "Open now · Closes 9:00 pm" },
     "settings": { "cancellationHours": 2, "bookingWindowDays": 14,
                   "advance": { "enabled": true, "amountPaise": 20000 }, "payAtSalonAllowed": true },
     "photos": []

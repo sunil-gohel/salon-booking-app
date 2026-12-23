@@ -6,6 +6,7 @@ import { NO_LIMITS, listen, resetDb } from '../test/harness.js'
 import { Booking, Staff, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { addDays, utcToZoned, weekdayOf, zonedToUtc } from '../lib/time.js'
+import { openNow } from './public.js'
 import { claimBlocks } from '../services/bookings.js'
 import { fakeRazorpay } from '../test/fakeRazorpay.js'
 
@@ -70,6 +71,24 @@ describe('GET /api/salons/:slug', () => {
     const r = await get('/salons/nope')
     expect(r.status).toBe(404)
     expect(r.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Salon not found' } })
+  })
+})
+
+describe('"Open now" on C2, on the clock of the salon', () => {
+  const week = (days) => days.map((day) => ({ day, open: '10:00', close: '20:30' }))
+  const say = (utc, over = {}) => openNow({ timezone: 'Asia/Kolkata', openingHours: week([1, 2, 3, 4, 5, 6]), closedDates: [], ...over }, new Date(utc))
+  it.each([
+    ['open, one minute before the end', '2026-12-14T14:59:00Z', {}, true, 'Open now · Closes 8:30 pm'],
+    ['the closing minute', '2026-12-14T15:00:00Z', {}, false, 'Closed now · Opens tomorrow 10:00 am'],
+    ['before opening', '2026-12-14T04:29:00Z', {}, false, 'Closed now · Opens today 10:00 am'],
+    ['the opening minute', '2026-12-14T04:30:00Z', {}, true, 'Open now · Closes 8:30 pm'],
+    ['Saturday night, Sunday off', '2026-12-19T16:00:00Z', {}, false, 'Closed now · Opens Mon 10:00 am'],
+    ['a closed date in the way', '2026-12-14T15:00:00Z', { closedDates: ['2026-12-15'] }, false, 'Closed now · Opens Wed 10:00 am'],
+    ['a closed date today', '2026-12-14T05:00:00Z', { closedDates: ['2026-12-14'] }, false, 'Closed now · Opens tomorrow 10:00 am'],
+    ['only Mondays, and next Monday is a closed date', '2026-12-14T15:00:00Z', { openingHours: week([1]), closedDates: ['2026-12-21'] }, false, 'Closed now · Opens Mon 28, 10:00 am'],
+    ['no hours at all', '2026-12-14T05:00:00Z', { openingHours: [] }, false, 'Closed now'],
+  ])('%s', (_, utc, over, isOpen, label) => {
+    expect(say(utc, over)).toEqual({ isOpen, label })
   })
 })
 

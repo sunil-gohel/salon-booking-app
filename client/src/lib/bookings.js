@@ -8,7 +8,7 @@ import { statusWord } from '../components/StatusPill.jsx'
 export const PAGE = 20 // the API's page size
 export const LIST_STATUSES = ['booked', 'waiting', 'in_chair', 'completed', 'no_show', 'cancelled']
 
-const addDays = (date, n) => new Date(Date.parse(date) + n * 86_400_000).toISOString().slice(0, 10)
+export const addDays = (date, n) => new Date(Date.parse(date) + n * 86_400_000).toISOString().slice(0, 10)
 const isDate = (text) => /^\d{4}-\d{2}-\d{2}$/.test(text ?? '')
 
 /** The days a date filter means. "This week" is Monday to Sunday, so the days already gone are in it. */

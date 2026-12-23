@@ -136,6 +136,7 @@ function Booking({ salon, categories, staff }) {
         taken={state?.taken === true}
         onChange={(when) => replace({ ...at, ...when, step: 'time' })}
         onBack={() => go({ ...at, step: 'stylist' })}
+        onServices={() => go(at)}
         onContinue={(when) => go({ ...at, ...when, step: 'confirm' })}
       />
     )

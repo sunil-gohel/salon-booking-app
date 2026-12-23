@@ -37,7 +37,7 @@ function paymentOptions({ advance, payAtSalonAllowed }, total, demo) {
   return [
     // An advance of the whole price is the full payment.
     now > 0 && rest > 0 && {
-      mode: 'advance', title: `Pay ${formatPaise(now)} advance now`, description: `${formatPaise(now)} now · ${formatPaise(rest)} at the salon`,
+      mode: 'advance', title: `Pay ${formatPaise(now)} advance now`, description: `Rest ${formatPaise(rest)} at the salon · salon's rule`,
       split: `Pay now ${formatPaise(now)} · At salon ${formatPaise(rest)}`,
       footer: `Advance now · ${formatPaise(rest)} at salon`, amount: now, button: `Pay ${formatPaise(now)}`, refund: 'your advance is refunded',
     },
@@ -146,9 +146,9 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
         setRefused(fields)
         return focusFirst(fields)
       }
-      if (err.code !== 'PAYMENT_UNAVAILABLE') return setFailure({ title: 'Your booking did not go through', message: err.message })
+      if (err.code !== 'PAYMENT_UNAVAILABLE') return setFailure({ title: 'Your booking did not go through', message: err.code === 'NETWORK_ERROR' ? 'Check your internet and tap the button again. You are never booked twice.' : err.message })
       const offerSalon = salon.settings.payAtSalonAllowed
-      setFailure({ title: "Online payment isn't available right now.", message: offerSalon ? 'You can pay at the salon.' : 'Please try again in a few minutes, or call the salon.', offerSalon, call: !offerSalon })
+      setFailure({ title: "Online payment isn't available right now", message: offerSalon ? 'You can pay at the salon.' : 'Please try again in a few minutes, or call the salon.', offerSalon, call: !offerSalon })
     }
   }
 
@@ -157,15 +157,16 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
     salonOption.current.querySelector('input:checked').focus() // the button that had the focus is gone
   }
 
+  const waiting = day.error ? 'Time not checked yet' : 'Checking your time…'
   const footer = (
     <StickyFooter
-      summary={option.footer}
+      summary={slot ? option.footer : waiting}
       total={formatPaise(option.amount)}
-      spoken={slot ? `${option.footer.replaceAll(' · ', ', ')}, ${speakPaise(option.amount)}` : 'Checking your time…'}
+      spoken={slot ? `${option.footer.replaceAll(' · ', ', ')}, ${speakPaise(option.amount)}` : waiting}
       disabled={!slot}
       loading={busy}
       loadingLabel="Booking…"
-      actionLabel={option.button}
+      actionLabel={slot ? option.button : 'Continue'}
       form={formId}
     />
   )
@@ -175,10 +176,10 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
       {day.error && (
         <>
           <Banner variant="error" title="Couldn't check your time" message="Check your internet and try again. Your choices are saved." />
-          <Button variant="secondary" className="self-start" onClick={day.reload}>Try again</Button>
+          <Button variant="secondary" onClick={day.reload}>Try again</Button>
         </>
       )}
-      {!day.data && !day.error && <div aria-hidden="true" data-skeleton><Bone className="h-16" /></div>}
+      {!day.data && !day.error && <div aria-hidden="true" data-skeleton><Bone className="h-[19.75rem] rounded-lg" /></div>}
       {slot && (
         <SummaryCard
           salonName={salon.name}
@@ -196,14 +197,14 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
         {wrong.length > 0 && <Banner variant="error" title={`Check ${wrong.length} field${wrong.length === 1 ? '' : 's'}`} message="They are marked in red below." />}
         <Input label="Name" helperText="So the salon knows who is coming" autoComplete="name" {...field('name')} />
         <Input label="Mobile number" prefix="+91" helperText="The salon may call if something changes. No OTP." type="tel" inputMode="tel" autoComplete="tel-national" {...field('phone')} />
-        <Input label="Email (optional)" helperText="For your confirmation and reminder" placeholder="you@example.com" type="email" autoComplete="email" {...field('email')} />
+        <Input label="Email (optional)" helperText="We send your booking link and reminder here" placeholder="you@example.com" type="email" autoComplete="email" {...field('email')} />
 
         <h2 className="text-body-strong">How do you want to pay?</h2>
         {failure && (
           <div ref={problem} className="flex flex-col gap-4">
             <Banner variant="error" title={failure.title} message={failure.message} />
-            {failure.offerSalon && <Button variant="secondary" className="self-start" onClick={switchToSalon}>Pay at salon</Button>}
-            {failure.call && <CallButton salon={salon} className="self-start" />}
+            {failure.offerSalon && <Button variant="secondary" onClick={switchToSalon}>Pay at salon</Button>}
+            {failure.call && <CallButton salon={salon} />}
           </div>
         )}
         <div ref={salonOption}>
@@ -217,7 +218,7 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
 
       {slot && <CancelRule start={slot.start} salon={salon} refund={option.refund} />}
       {online && (
-        <p className="flex items-start gap-1 text-caption text-text-secondary">
+        <p className="flex items-start gap-2 text-caption text-text-secondary">
           <Lock aria-hidden="true" className="size-icon-sm shrink-0" />
           {demo ? 'Demo payment: no real money is taken.' : 'Payment opens Razorpay. We never see your card or UPI PIN.'}
         </p>

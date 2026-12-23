@@ -10,6 +10,22 @@ import { TimeSlotChip } from './TimeSlotChip.jsx'
 const GROUPS = ['Morning', 'Afternoon', 'Evening']
 export const groupOf = (time) => (time < '12:00' ? 'Morning' : time < '17:00' ? 'Afternoon' : 'Evening') // as on the server
 
+const MonthRow = ({ first, last, title, onScroll }) => (
+  <div className="flex items-center gap-1">
+    <h2 className="flex-1 text-body-strong">{[title, formatMonths(first, last)].filter(Boolean).join(' · ')}</h2>
+    <IconButton icon={ChevronLeft} label="Earlier dates" disabled={!onScroll} onClick={() => onScroll(-1)} />
+    <IconButton icon={ChevronRight} label="Later dates" disabled={!onScroll} onClick={() => onScroll(1)} />
+  </div>
+)
+
+/** The strip while its days load: the same size, so nothing jumps. */
+export const DateStripLoading = ({ first, last }) => (
+  <>
+    <MonthRow first={first} last={last} />
+    <div aria-hidden="true" data-skeleton className="flex gap-2 overflow-hidden">{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <div key={n} className="h-[4.75rem] w-[4.125rem] shrink-0 rounded-md bg-border-default" />)}</div>
+  </>
+)
+
 /** @param {{date: string, status: string, free: number}[]} days  @param {string} [selected]  @param {(date: string) => void} onSelect
     @param {string} [title]  "Day" → "Day · December 2026" */
 export function DateStrip({ days, selected, onSelect, title }) {
@@ -23,11 +39,7 @@ export function DateStrip({ days, selected, onSelect, title }) {
   const scroll = (direction) => strip.current.scrollBy({ left: direction * Math.max(strip.current.clientWidth - 74, 296) })
   return (
     <>
-      <div className="flex items-center gap-1">
-        <h2 className="flex-1 text-body-strong">{[title, formatMonths(days[0].date, days.at(-1).date)].filter(Boolean).join(' · ')}</h2>
-        <IconButton icon={ChevronLeft} label="Earlier dates" onClick={() => scroll(-1)} />
-        <IconButton icon={ChevronRight} label="Later dates" onClick={() => scroll(1)} />
-      </div>
+      <MonthRow first={days[0].date} last={days.at(-1).date} title={title} onScroll={scroll} />
       {/* The padding leaves room for the focus ring, which scrolling would cut off. */}
       <RadioGroup label="Date" ref={strip} className="-my-1 -ml-1 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none] motion-safe:scroll-smooth">
         {days.map((d) => <DateChip key={d.date} {...d} selected={d.date === selected} onSelect={() => onSelect(d.date)} />)}

@@ -25,12 +25,21 @@ Read once on 2026-12-22 (browser), so nobody has to spend Figma MCP calls on it 
 - **URL:** `&date=2026-12-14&time=10:30`. A new day drops the time. A new stylist or new services drop both.
 - **Strip:** fixed chip width, scrolls sideways; the selected day is always scrolled to the middle.
 - **First day:** the first open one. Full and closed days stay in the strip, can get the focus, and cannot be selected.
-- **"Just booked":** the time in the URL is still ahead (30 min lead) but not free any more → Banner "Just booked — here are nearby times", that chip as Taken, Continue off, and a live region says it. If that day became full, the next open day opens. C7 sends people back to this URL after a 409 `SLOT_TAKEN`. With "Any", another stylist can still be free at that time: then the Banner adds "10:30 am is still free with Ravi." A time this customer booked or holds is never called "just booked".
+- **"Just booked":** the time in the URL is still ahead (30 min lead) but not free any more → Banner "Just booked — here are nearby times" / "Someone was faster. 10:30 am is taken now.", that chip as Taken, Continue off, and a live region says it. C7 sends people back to this URL after a 409 `SLOT_TAKEN`. With "Any", another stylist can still be free at that time: then the Banner says "10:30 am is still free with Ravi." A time this customer booked or holds is never called "just booked".
 - **Taken chips:** only the time the customer had chosen. The API returns free starts only; every booked quarter of an hour would be clutter.
 - **Stylist on the chip** only for "Any" (hidden in the Figma screen, where a stylist is chosen).
 - **Times** come from the API as the salon's clock; the footer range is formatted in the salon's time zone.
 - **Two months in the strip:** "Dec 2026 – Jan 2027".
 
-**Not designed:** loading (skeleton chips), dates or times that do not load (error Banner + Retry), no free day in the window (Banner + Call), Hover / Pressed border of 1.5 has no token.
+## States (page 05 UI, section `140:8669`, read 2026-12-23)
+| State | In code |
+|---|---|
+| Any stylist | the name on every chip; with a chosen stylist it is not repeated |
+| Loading | month row (arrows off), blocks in the size of the chips, footer "Pick a time" off |
+| Could not load the dates | only the Banner and "Retry"; the choices stay in the address |
+| Day is full now | the day stays selected and says "Full", Info "No free time left on Mon 14 Dec" / "Try another day.", the strip stays. If the customer had chosen a time: "10:30 am was just booked. Try another day." |
+| No free day | Info "No time fits 1h 45m in the next 14 days", then "Change stylist" (C4) and "Call" side by side; with "Any stylist" the first one is "Change services" (C3) |
 
-**Figma to check:** the notes ask for a strike-through on Taken, Full and Closed, but the variants are drawn without it. Code follows the notes.
+The chip of the selected day follows the times below it, because they are the newer answer.
+
+**Not designed:** times (not dates) that do not load: same Banner and "Retry", below the strip. Hover / Pressed border of 1.5 has no token.

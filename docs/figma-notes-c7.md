@@ -19,17 +19,28 @@ Notes in Figma: the order is what matters first; the footer follows the chosen o
 
 ## Decided in code — C7 (`client/src/pages/ConfirmStep.jsx`)
 - **No hold timer here.** The hold starts with `POST /bookings`, so before the tap nothing is held and the Banner would not be true. The timer is on C8.
-- **Edit links** (not drawn): one each for time, stylist, services. Date and stylist are therefore two rows, and the card is 268 px high with two services. On C8 and C9 it has no links and looks as drawn.
+- **"Change"** (SummaryCard, Type "Booking with change", 328 × 316): one link each for time, stylist and services, to C5, C4 and C3. Rows 36 high, gap 8, so each link has a target of 44. Screen readers hear "Change time", "Change stylist", "Change services". C8, C9 and C10 use Type "Booking" without links.
 - **The time is checked again on opening.** Not free any more → C5 with "Just booked". The booking is sent with the stylist the card names, also for "Any".
 - **Options:** advance only if the salon asks for one and it is smaller than the total; full always (the salon has no setting for it); pay at salon if allowed. The first one is selected.
 - **Mobile number:** "+91" is fixed in front. Spaces, a leading 0 or a pasted +91 are fine; 10 digits must be left.
 - **Errors** appear on submit: Banner "Check 2 fields", all fields at once, focus on the first wrong one.
 - **Cancel line:** start minus `cancellationHours`, in the salon's time zone. If that moment is over: "… can't be cancelled online. Please call the salon."
-- **No online payment** (502, or Razorpay's script does not load): "Online payment isn't available right now. You can pay at the salon." The button only selects "Pay at salon"; the customer still confirms.
+- **No online payment** (502, or Razorpay's script does not load): "Online payment isn't available right now" / "You can pay at the salon." The button only selects "Pay at salon"; the customer still confirms.
 - **The answer got lost** (no connection after the tap): the form stays, and the next tap gets the same booking, not "Just booked" (`lib/attempt.js`). Also after a reload.
 - **After booking** C7 is replaced in the history, so "back" cannot book twice.
 
 ## After C7
 C8, C9, C10 and the demo checkout have their own notes: `docs/figma-notes-c8-c10.md`.
 
-**Not designed:** Edit links, loading and "couldn't check your time" on C7, the errors above.
+## States (page 05 UI, section `140:9398`, read 2026-12-23)
+| State | In code |
+|---|---|
+| Check 2 fields | Banner under "Your details", errors after the first tap, focus on the first one |
+| No online payment | Banner and "Pay at salon" above the options; if the salon does not allow it, "Call" |
+| Did not go through | "Check your internet and tap the button again. You are never booked twice." The form stays, the same key goes out again. A refusal by the server shows its own message |
+| Booking… | spinner, the button keeps its width |
+| Checking the time | only the card is a block (316 high), the form can be filled in; footer "Checking your time…", "Continue" off |
+| Couldn't check the time | Banner and "Try again"; footer "Time not checked yet", "Continue" off |
+| The time is gone | no state here: C5 "Just booked" |
+
+Different from Figma: the line about free cancellation comes with the checked time, because it depends on it. Without that answer it is not there.

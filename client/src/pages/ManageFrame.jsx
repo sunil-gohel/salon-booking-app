@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { Banner } from '../components/Banner.jsx'
 import { ButtonLink } from '../components/Button.jsx'
 import { SummaryCard } from '../components/SummaryCard.jsx'
-import { placeOf } from '../lib/calendar.js'
+import { mapsUrl } from '../lib/calendar.js'
 import { formatDay, formatPaise, formatTime, formatTimeRange } from '../lib/format.js'
 import { StepPage } from './StepPage.jsx'
 
@@ -57,7 +57,7 @@ export function Visit({ data: { booking, salon }, split }) {
 export const CallSalon = ({ salon, variant = 'secondary' }) => salon.phone && <ButtonLink variant={variant} href={`tel:${salon.phone}`}>Call salon</ButtonLink>
 
 export const Directions = ({ salon }) => (
-  <ButtonLink variant="secondary" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(placeOf(salon))}`} target="_blank" rel="noreferrer">
+  <ButtonLink variant="secondary" href={mapsUrl(salon)} target="_blank" rel="noreferrer">
     <span>Get directions<span className="sr-only"> (opens in a new tab)</span></span>
   </ButtonLink>
 )

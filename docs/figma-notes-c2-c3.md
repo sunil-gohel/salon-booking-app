@@ -16,24 +16,29 @@ Frame: vertical, fill `bg/canvas`, no gap.
 
 Designer's notes: plum only for what the user chose and the one main action. Unavailable services stay visible with a reason. Each group = `<fieldset>` + `<legend>`, each card = checkbox. Footer total is `aria-live` and stays above the fold; focused items are never hidden behind it (WCAG 2.4.11).
 
-## C2 · Salon page (page 04 Wireframes, node `11:32`, 360 × 694, wireframe only)
-Frame: vertical, padding 16 (top/bottom), gap 16. Top to bottom:
-1. Header: ← + salon name
-2. Photo 16:9, `bg/subtle`, `radius/md`: **one** light image, lazy, no carousel (budget Android on slow 4G)
-3. Salon name (H2), "★ 4.6 (212) · Satellite, Ahmedabad · 1.2 km", "● Open now · Closes 9:00 pm" in `status/success`
-4. Category chips
-5. Three services: name (`Body/Strong`), "45 min · ₹719" (`Body/Default`, `text/secondary`), "+ Add" on the right
-6. "See all 24 services ›"
-7. Sticky footer with one full-width button
+## C2 · Salon page (page 05 UI, section `140:8366`, read 2026-12-23)
+Content: padding 16, gap 16, one column, at most 560.
 
-Designer's notes: "Open now" answers the first question without a call. Price + duration on every row, because a surprise bill is a top complaint.
+| State | Content |
+|---|---|
+| Open | Name `Heading/H1`; address `text/secondary`; dot + "Open now · Closes 9:00 pm" `status/success` · "Call" and "Directions" side by side (Secondary, with icon) · card with 3 services · "See all 24 services" (Ghost) · "Good to know" · footer "Book now" |
+| Closed now | "Closed now · Opens tomorrow 10:00 am" in `text/secondary`: grey, not red, booking works all the same |
+| With a photo | 16:9 on top. No photo = no empty box |
+| Loading, slow start | after 3 s "Waking up the salon's booking page… this can take up to a minute", blocks 32, 20, 48, 208, 96 high |
+| No services yet | Info "No services to book online yet" / "Please call the salon to book a visit.", then the two buttons |
+| Could not load | Error "Could not load the salon" / "Check your internet and try again.", "Retry" |
+| Not found | "Salon not found", "Please check the link, or ask the salon for a new one.", "Go to SalonBook" (leads to `/`) |
 
-**Built differently, and why**
-- No header with ←: people arrive from a link or QR code, there is no page before this one, and the name is right below.
-- No rating or distance: reviews are v2 and the API has no such data.
-- No category chips: there is no chip component yet, and C3 groups by category.
-- No "+ Add" on the rows: one main action, services are chosen on C3. "See all" shows only with more than 3 services.
-- Added: address and a "Call" button (Step 7b brief). The button says "Book now".
+Services card: `bg/surface`, border 1 `border/default`, `radius/lg`, padding 4 / 16; rows 64 with a line between; name `Body/Strong`, minutes `Caption`, `Price`. To read, not to choose: that is C3.
+
+"Good to know" (`GoodToKnow` in `SalonPage.jsx`) comes from the settings:
+- "Book in 4 steps. No app, no login."
+- "Free cancellation until 2 hours before."; with 0 hours "… until your visit starts."
+- "₹200 advance now, or pay at the salon." Without "Pay at salon": "…, the rest at the salon." Without an advance: "Pay online, or pay at the salon." or "Pay online when you book."
+
+"Opens …" comes from the API (`openNow`): today, tomorrow, a weekday, from a week on with the date; nothing within two weeks: only "Closed now".
+
+Different from Figma: without an address there is no "Directions". A server error shows its own message, only a missing connection says "Check your internet".
 
 ## Components (page 03.1)
 | Component | Spec |

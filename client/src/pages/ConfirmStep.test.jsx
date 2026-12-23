@@ -38,22 +38,22 @@ describe('C7 the visit', () => {
   it('step 4 of 4: salon, services, stylist, time in the salon\'s clock, total', async () => {
     await open()
     expect(screen.getByText('Step 4 of 4')).toBeTruthy()
-    for (const text of ['Mon 14 Dec · 10:30 am – 12:15 pm', 'Shreya', 'Haircut', '₹500', 'Hair colour', '₹1,500', 'Total · 1h 45m', '₹2,000']) expect(screen.getByText(text), text).toBeTruthy()
+    for (const text of ['Mon 14 Dec · 10:30 am – 12:15 pm', 'With Shreya', '2 services', 'Haircut', '₹500', 'Hair colour', '₹1,500', 'Total · 1h 45m', '₹2,000']) expect(screen.getByText(text), text).toBeTruthy()
   })
 
   it('"Any": names the stylist who is free at that time', async () => {
     const f = await open(url('any', '&date=2026-12-14&time=14:00'))
-    expect(screen.getByText('Ravi')).toBeTruthy()
+    expect(screen.getByText('With Ravi')).toBeTruthy()
     expect(f.f.mock.calls.some(([u]) => u.includes('staffId=any&date=2026-12-14'))).toBe(true)
   })
 
   it.each([
     ['services', 'Choose services', `?services=${HAIRCUT},${COLOUR}&staff=shreya`],
     ['stylist', 'Choose a stylist', `?services=${HAIRCUT},${COLOUR}&staff=shreya&step=stylist`],
-    ['date and time', 'Pick date & time', `?services=${HAIRCUT},${COLOUR}&staff=shreya${WHEN}&step=time`],
-  ])('Edit %s goes to that step with the choices', async (what, heading, search) => {
+    ['time', 'Pick date & time', `?services=${HAIRCUT},${COLOUR}&staff=shreya${WHEN}&step=time`],
+  ])('Change %s goes to that step with the choices', async (what, heading, search) => {
     const r = await open()
-    fireEvent.click(screen.getByRole('link', { name: `Edit ${what}` }))
+    fireEvent.click(screen.getByRole('link', { name: `Change ${what}` }))
     await screen.findByText(heading)
     expect(r.state.location.search).toBe(search)
     await act(() => r.navigate(-1))
@@ -79,11 +79,21 @@ describe('C7 the visit', () => {
     expect(await screen.findByText('Just booked — here are nearby times')).toBeTruthy()
   })
 
+  it('while the time is checked: a block for the card, the form is ready, the footer says why', async () => {
+    answerAll({ day: never })
+    await openPage(url())
+    expect(await screen.findByLabelText('Name')).toBeTruthy()
+    expect(document.querySelector('[data-skeleton]')).toBeTruthy()
+    expect(screen.getByText('Checking your time…', { ignore: '.sr-only' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Continue' }).getAttribute('aria-disabled')).toBe('true')
+  })
+
   it('the time cannot be checked: message, Retry, and no booking until then', async () => {
     answerAll({ day: [offline, ok(dayData())] })
     await openPage(url())
     expect((await screen.findByRole('alert')).textContent).toContain("Couldn't check your time")
-    expect(go().getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByText('Time not checked yet', { ignore: '.sr-only' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Continue' }).getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Mon 14 Dec · 10:30 am – 12:15 pm')).toBeTruthy()
   })
@@ -112,9 +122,9 @@ describe('C7 how to pay', () => {
   const options = () => screen.getAllByRole('radio').map((r) => r.closest('label').querySelector('.sr-only:not(input)').textContent)
   it('all three, advance first and selected; the footer follows', async () => {
     await open()
-    expect(options()).toEqual(['Pay ₹200 advance now, ₹200 now, ₹1,800 at the salon', 'Pay full ₹2,000 now, UPI, cards or netbanking via Razorpay', 'Pay at salon, Booking is confirmed; pay after your visit'])
+    expect(options()).toEqual(['Pay ₹200 advance now, Rest ₹1,800 at the salon, salon\'s rule', 'Pay full ₹2,000 now, UPI, cards or netbanking via Razorpay', 'Pay at salon, Booking is confirmed; pay after your visit'])
     expect(screen.getAllByRole('radio').map((r) => r.checked)).toEqual([true, false, false])
-    expect(screen.getByText('₹200 now · ₹1,800 at the salon')).toBeTruthy()
+    expect(screen.getByText("Rest ₹1,800 at the salon · salon's rule")).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Pay ₹200' })).toBeTruthy()
     pick(/^Pay full/)
     expect(screen.getByRole('button', { name: 'Pay ₹2,000' })).toBeTruthy()
@@ -138,7 +148,7 @@ describe('C7 details', () => {
     await open()
     expect([field('Name').autocomplete, field('Mobile number').inputMode, field('Mobile number').autocomplete, field('Email (optional)').type]).toEqual(['name', 'tel', 'tel-national', 'email'])
     expect(screen.getByText('+91')).toBeTruthy()
-    expect(screen.getByText('For your confirmation and reminder')).toBeTruthy()
+    expect(screen.getByText('We send your booking link and reminder here')).toBeTruthy()
   })
 
   it('all errors at once, the focus on the first wrong field, nothing sent', async () => {
@@ -236,7 +246,7 @@ describe('C7 pay at salon', () => {
     pick(/^Pay at salon/)
     fill()
     fireEvent.click(go())
-    expect((await screen.findByRole('alert')).textContent).toContain('No connection')
+    expect((await screen.findByRole('alert')).textContent).toContain('Check your internet and tap the button again.')
     expect(field('Name').value).toBe(' Priya Shah ')
     fireEvent.click(go())
     await screen.findByRole('heading', { name: "You're booked!" })
@@ -257,7 +267,7 @@ describe('C7 pay at salon', () => {
     const r = await openPage(url().replace('step=confirm', 'step=time'))
     await screen.findByText(/10:30 am – 12:15 pm/)
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await screen.findByText('Shreya')
+    await screen.findByText('With Shreya')
     pick(/^Pay at salon/)
     fill()
     fireEvent.click(go())
@@ -285,6 +295,7 @@ describe('C7 the answer gets lost', () => {
     fill()
     fireEvent.click(go())
     await screen.findByText('Your booking did not go through')
+    expect(screen.getByRole('alert').textContent).toContain('Check your internet and tap the button again. You are never booked twice.')
   }
 
   it('pay at salon: the retry sends the same key and reaches C9', async () => {
@@ -320,7 +331,7 @@ describe('C7 the answer gets lost', () => {
     cleanup()
     await open(url('any', '&date=2026-12-14&time=14:00'), { book, day: gone })
     pick(/^Pay at salon/)
-    expect(screen.getByText('Ravi')).toBeTruthy()
+    expect(screen.getByText('With Ravi')).toBeTruthy()
     fireEvent.click(go())
     expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeTruthy()
   })
@@ -414,7 +425,7 @@ describe('C7 online payment (Razorpay is a fake)', () => {
     fill()
     fireEvent.click(go())
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe("Online payment isn't available right now.You can pay at the salon.")
+    expect(alert.textContent).toBe("Online payment isn't available right nowYou can pay at the salon.")
     fireEvent.click(screen.getByRole('button', { name: 'Pay at salon' }))
     expect(screen.getByRole('radio', { name: /^Pay at salon/ }).checked).toBe(true)
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: /^Pay at salon/ }))
@@ -447,7 +458,7 @@ describe('C7 online payment (Razorpay is a fake)', () => {
     fireEvent.click(go())
     expect(script()).toHaveLength(1)
     await act(async () => { fireEvent.error(script()[0]) })
-    expect((await screen.findByRole('alert')).textContent).toContain("Online payment isn't available right now.")
+    expect((await screen.findByRole('alert')).textContent).toContain("Online payment isn't available right now")
     expect(posts(f)).toHaveLength(0)
   })
 

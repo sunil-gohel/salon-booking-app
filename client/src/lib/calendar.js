@@ -15,6 +15,7 @@ function fold(line) {
   return lines.join('\r\n')
 }
 
+export const mapsUrl = (salon) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(placeOf(salon))}`
 export const placeOf = ({ name, address }) => [name, address?.line, address?.area, address?.city].filter(Boolean).join(', ')
 
 /**

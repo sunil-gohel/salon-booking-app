@@ -8,7 +8,7 @@ export const HAIRCUT = 'a1', COLOUR = 'a2', BEARD = 'b1', KERATIN = 'b2'
 export const salonData = (over = {}) => ({
   salon: {
     name: 'Glow Studio', slug: 'glow-studio', address: { line: '12 CG Road', area: 'Navrangpura', city: 'Ahmedabad' },
-    phone: '+919800000000', timezone: 'Asia/Kolkata', openNow: { isOpen: true, label: 'Open now · Closes 9 pm' }, settings: { bookingWindowDays: 14, cancellationHours: 2, advance: { enabled: true, amountPaise: 20000 }, payAtSalonAllowed: true }, photos: [], ...over,
+    phone: '+919800000000', timezone: 'Asia/Kolkata', openNow: { isOpen: true, label: 'Open now · Closes 9:00 pm' }, settings: { bookingWindowDays: 14, cancellationHours: 2, advance: { enabled: true, amountPaise: 20000 }, payAtSalonAllowed: true }, photos: [], ...over,
   },
   categories: [
     { name: 'Hair', services: [

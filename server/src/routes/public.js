@@ -2,7 +2,7 @@
 import { Router } from 'express'
 import { Booking, Payment, Service, Staff, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest } from '../lib/errors.js'
-import { addDays, dayLabel, toClock, toMinutes, utcToZoned, zonedToUtc } from '../lib/time.js'
+import { addDays, dayLabel, toClock, toMinutes, utcToZoned, weekdayOf, zonedToUtc } from '../lib/time.js'
 import { canDoAll, dayAvailability, groupOf, nearbySlots, salonClosed } from '../slots/availability.js'
 import { loadLiveSalon, loadServices, loadStaff, loadTaken } from '../services/availabilityData.js'
 import { bookingForKey, createBooking, isDuplicateKey, publicBooking, stillWorking, SlotTakenError, HOLD_MS } from '../services/bookings.js'
@@ -16,15 +16,20 @@ const PAYMENT_MODES = ['advance', 'full', 'at_salon']
 const csv = (v) => (Array.isArray(v) ? v : String(v ?? '').split(',')).map((x) => x.trim()).filter(Boolean)
 const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
 
-function openNow(salon, now) {
+export function openNow(salon, now) {
   const local = utcToZoned(now, salon.timezone)
-  const today = salon.openingHours.find((h) => h.day === local.weekday)
-  if (salonClosed(salon, local.date) || !today) return { isOpen: false, label: 'Closed today' }
-  const open = toMinutes(today.open), close = toMinutes(today.close)
-  const fmt = (m) => { const h = Math.floor(m / 60), mm = m % 60; return `${((h + 11) % 12) + 1}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}` }
-  if (local.minutes < open) return { isOpen: false, label: `Opens at ${fmt(open)}` }
-  if (local.minutes >= close) return { isOpen: false, label: 'Closed now' }
-  return { isOpen: true, label: `Open now · Closes ${fmt(close)}` }
+  const hoursOn = (date) => (salonClosed(salon, date) ? null : salon.openingHours.find((h) => h.day === weekdayOf(date)))
+  const fmt = (clock) => { const [h, m] = clock.split(':'); return `${((Number(h) + 11) % 12) + 1}:${m} ${h < 12 ? 'am' : 'pm'}` }
+  const today = hoursOn(local.date)
+  if (today && local.minutes >= toMinutes(today.open) && local.minutes < toMinutes(today.close)) return { isOpen: true, label: `Open now · Closes ${fmt(today.close)}` }
+  // The next opening within two weeks. Later (a long holiday) there is no promise.
+  for (let i = today && local.minutes < toMinutes(today.open) ? 0 : 1; i <= 14; i += 1) {
+    const date = addDays(local.date, i)
+    const hours = hoursOn(date)
+    const day = ['today', 'tomorrow'][i] ?? (i < 7 ? dayLabel(date).split(' ')[0] : `${dayLabel(date)},`) // "Mon", from a week on "Mon 28,"
+    if (hours) return { isOpen: false, label: `Closed now · Opens ${day} ${fmt(hours.open)}` }
+  }
+  return { isOpen: false, label: 'Closed now' }
 }
 
 // 2. GET /api/salons/:slug — loads C2, C3, C4 in one request (slow 4G)

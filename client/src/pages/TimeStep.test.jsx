@@ -118,6 +118,7 @@ describe('C5 pick date & time', () => {
       expect(screen.queryByText(BANNER)).toBeNull()
       await comeBack()
       expect(await screen.findByText(BANNER)).toBeTruthy()
+      expect(screen.getByText('Someone was faster. 10:30 am is taken now.')).toBeTruthy()
       expect(names(await group('Morning'))).toEqual(['10:30 am, booked', '11:15 am'])
       expect((await time('10:30 am')).checked).toBe(false)
       expect(next().getAttribute('aria-disabled')).toBe('true')
@@ -135,14 +136,23 @@ describe('C5 pick date & time', () => {
       expect(names(await group('Morning'))).toEqual(['10:30 am, booked', '11:15 am'])
     })
 
-    it('it was the last one of that day: the next open day, with the same banner', async () => {
+    it('it was the last one of that day: that day stays, says it is full, and the next one is a tap away', async () => {
       const r = await open(url(chosen), { days: ok(daysData({ 14: 'full' })), day: (q) => ok(dayData({ date: q.get('date'), times: q.get('date') === '2026-12-14' ? [] : ['11:15'] }))() })
-      expect(await screen.findByText(BANNER)).toBeTruthy()
-      expect(screen.getByText('Mon 14 Dec is full now. The next free day is Thu 17 Dec.')).toBeTruthy()
-      expect(screen.getByRole('radio', { name: /^Thu 17 Dec/ }).checked).toBe(true)
+      const banner = (await screen.findByText('No free time left on Mon 14 Dec')).closest('[role=status]')
+      expect(banner.textContent).toContain('10:30 am was just booked. Try another day.')
+      expect(screen.queryByText(BANNER)).toBeNull()
+      expect(screen.getByRole('radio', { name: 'Mon 14 Dec, full' }).checked).toBe(true)
+      expect(next().getAttribute('aria-disabled')).toBe('true')
+      fireEvent.click(screen.getByRole('radio', { name: /^Thu 17 Dec/ }))
       fireEvent.click(await time('11:15 am'))
       await waitFor(() => expect(search(r)).toContain('date=2026-12-17&time=11:15'))
-      expect(screen.queryByText(BANNER)).toBeNull()
+      expect(screen.queryByText(/No free time left/)).toBeNull()
+    })
+
+    it('the last time went while the page was open: the chip says "Full" before the strip knows', async () => {
+      await open(url(chosen), { day: ok(dayData({ times: [] })) })
+      expect(await screen.findByText('No free time left on Mon 14 Dec')).toBeTruthy()
+      expect(names(await group('Date'))[0]).toBe('Mon 14 Dec, full')
     })
 
     it('a time that has simply passed was not "just booked"', async () => {
@@ -164,6 +174,8 @@ describe('C5 pick date & time', () => {
   it('days load: skeleton; day loads: the strip is there already', async () => {
     await open(url(), { days: never })
     expect(document.querySelector('[data-skeleton]')).toBeTruthy()
+    expect(screen.getByText('December 2026')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Later dates' }).disabled).toBe(true)
     expect(next().getAttribute('aria-disabled')).toBe('true')
   })
 
@@ -176,6 +188,7 @@ describe('C5 pick date & time', () => {
     const good = key === 'days' ? ok(daysData()) : ok(dayData())
     const r = await open(url(), { [key]: [offline, good] })
     expect((await screen.findByRole('alert')).textContent).toContain('Could not load')
+    expect(screen.queryAllByText(/^Only times that fit/)).toHaveLength(key === 'days' ? 0 : 1)
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await time('10:30 am')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
@@ -196,6 +209,19 @@ describe('C5 pick date & time', () => {
     expect(screen.getByRole('link', { name: 'Call Glow Studio' })).toBeTruthy()
     expect((await group('Date'))).toBeTruthy()
     expect(next().getAttribute('aria-disabled')).toBe('true')
+    expect(screen.queryByText(/^Only times that fit/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Change stylist' }))
+    expect(await screen.findByRole('heading', { name: 'Choose a stylist' })).toBeTruthy()
+  })
+
+  it('no free day with "Any", also from a link to one of them: the services are what can change', async () => {
+    const r = await open(url('&staff=any&date=2026-12-14&time=10:30', `?services=${HAIRCUT}`), { days: ok(daysData({ 14: 'full', 17: 'full' })), day: ok(dayData({ times: [] })) })
+    expect(await screen.findByText('No time fits 45 min in the next 14 days')).toBeTruthy()
+    expect(screen.queryByText(/No free time left/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Change stylist' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Change services' }))
+    expect(await screen.findByRole('heading', { name: 'Choose services' })).toBeTruthy()
+    expect(search(r)).toBe(`?services=${HAIRCUT}&staff=any`)
   })
 
   it('the selected day is scrolled to the middle: from the link and after a tap', async () => {
