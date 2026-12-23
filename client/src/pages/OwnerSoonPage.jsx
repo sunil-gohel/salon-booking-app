@@ -3,7 +3,6 @@ import { Placeholder } from './Placeholder.jsx'
 
 // Owner pages that later steps build. The links on Today already lead to the right address.
 export const SOON = {
-  bookings: ['Bookings', 'O6 · Bookings'],
   settings: ['Settings', 'O9 · Salon settings'],
   share: ['Share link', 'O10 · Share link'],
 }

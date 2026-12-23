@@ -11,13 +11,17 @@ export const loginUrl = ({ pathname, search }) => {
 }
 
 // From "tablet" on: sidebar and a column per stylist. Below: one list, the menu under it.
-const WIDE = '(min-width: 768px)'
-const watchWide = (cb) => {
-  const list = window.matchMedia?.(WIDE)
-  list?.addEventListener('change', cb)
-  return () => list?.removeEventListener('change', cb)
+const minWidth = (query) => {
+  const watch = (cb) => {
+    const list = window.matchMedia?.(query)
+    list?.addEventListener('change', cb)
+    return () => list?.removeEventListener('change', cb)
+  }
+  return () => useSyncExternalStore(watch, () => window.matchMedia?.(query).matches ?? false)
 }
-export const useWide = () => useSyncExternalStore(watchWide, () => window.matchMedia?.(WIDE).matches ?? false)
+export const useWide = minWidth('(min-width: 768px)')
+/** From "desktop" on: room for a table (O6). */
+export const useDesktop = minWidth('(min-width: 1440px)')
 
 const TICK_MS = 15_000
 /** The salon's clock, running. @returns {{ date: string, clock: string }} "2026-12-14", "10:40" */
