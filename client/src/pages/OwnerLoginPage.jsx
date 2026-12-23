@@ -128,7 +128,7 @@ export function Component() {
         <Button type="submit" loading={busy} loadingLabel={signup ? 'Creating your account…' : 'Logging in…'}>{signup ? 'Create account · free' : 'Log in'}</Button>
       </form>
       {!signup && <ButtonLink variant="ghost" to="/owner/forgot-password" state={{ email: values.email.trim() }}>Forgot password?</ButtonLink>}
-      {signup && <p className="text-caption text-text-secondary">Free, no card needed. Next: your opening hours, services and stylists.</p>}
+      {signup && <p className="text-caption text-text-secondary">Next: 4 quick setup steps. Free, no card needed.</p>}
     </AuthPage>
   )
 }

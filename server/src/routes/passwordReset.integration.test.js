@@ -63,7 +63,7 @@ describe('asking for a link', () => {
     const known = await forgot(' MEERA@example.com ')
     const unknown = await forgot('nobody@example.com')
     expect(known.status).toBe(200)
-    expect(known.body).toEqual({ message: 'If this email has an account, we sent a link.' })
+    expect(known.body).toEqual({ message: 'If this email has an account, we sent a link' })
     expect([unknown.status, unknown.text]).toEqual([known.status, known.text])
     const names = (r) => [...r.headers.keys()].sort()
     expect(names(unknown)).toEqual(names(known))
@@ -88,7 +88,7 @@ describe('asking for a link', () => {
     vi.stubEnv('EMAIL_TRANSPORT', 'no-such-service')
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      expect((await forgot()).body).toEqual({ message: 'If this email has an account, we sent a link.' })
+      expect((await forgot()).body).toEqual({ message: 'If this email has an account, we sent a link' })
       await emailsSettled()
       expect(error).toHaveBeenCalled()
       expect(error.mock.calls.flat().join(' ')).not.toMatch(/token|reset-password|meera/i)

@@ -2,6 +2,14 @@
 
 Read once on 2026-12-23 in the browser (the MCP limit was used up), so nobody has to do it again. Text and looks are as drawn; sizes are measured on the screen.
 
+## O1 · Account (page 05 UI, section "UI · Owner · O1 Account + Forgot password (360)" `137:7923`, step 10b)
+This is what counts now; the wireframe below is how it began.
+- Every page without a login: `Logo` (Type=Horizontal, mark 32) on top, leads to `/`; then the title. Padding 32 / 16, at most 560, centered.
+- Log in, Sign up ("Next: 4 quick setup steps. Free, no card needed."), Forgot password, link sent, new password, too short, link does not work, password changed: texts as drawn, see the table below.
+- Reset email (`passwordReset` in `emailTemplates.js`): card 560, padding 32, logo, title, who asked, button, "The link works once and for 30 minutes.", "Was it not you? Then do nothing. Your password stays the same." The other emails are not designed yet and stay plain.
+
+Different from Figma: the mark is `/icons/icon.svg`, with the corners of the app icon (8 at this size, which is no radius token). In the email it is the PNG of the same icon, because Gmail shows no SVG. The logo has a target of 48, it is drawn 32 high.
+
 ## O1 · Log in / Sign up (page 04 Wireframes, "Owner · Account, bookings & settings", nodes `13:1116`, `13:1142`)
 | Part | Log in | Sign up |
 |---|---|---|
@@ -22,17 +30,17 @@ In code (`client/src/pages/OwnerLoginPage.jsx`), different on purpose:
 - The wrong password has no red border: the generic error blames no field.
 - Two addresses, `/owner/login` and `/owner/signup`. `?next=` brings the owner back to the page they wanted; only `/owner…` paths are accepted.
 
-## Forgot password (step 10a, no Figma yet: please design)
+## Forgot password (steps 10a and 10b)
 Built from the parts of the login page (`AuthParts.jsx`, `ForgotPasswordPage.jsx`, `ResetPasswordPage.jsx`). API: `docs/08-api.md` #18a, #18b.
 | State | Text |
 |---|---|
 | `/owner/forgot-password` | "Forgot your password?", Email, "Send link", "Back to log in" |
-| Sent, or no such account | Banner success "If this email has an account, we sent a link." The form stays, the button says "Send again" |
+| Sent, or no such account | Banner success "If this email has an account, we sent a link" "It works once and for 30 minutes. Nothing there? Look in your spam folder." The form stays, the button says "Send again" |
 | Could not send (no network, too many) | Banner error "Could not send the link" and why |
 | `/owner/reset-password` | "Choose a new password", "New password" with Show, "Save new password"; says before that every device is logged out |
 | Link too old, used, wrong, or page reloaded | One message: "This link does not work any more", "Send a new link", "Back to log in"; no form |
 | Saved | Login page with Banner success "Password changed" |
-| Email | "Choose a new SalonBook password": who asked, button, 30 minutes and once, "Was it not you? …" |
+| Email | see above |
 
 ## O3 · Today (page 05 UI, nodes `33:2465` 360, `33:2574` 1440, states `105:738`)
 | Part | 360 | 1440 |

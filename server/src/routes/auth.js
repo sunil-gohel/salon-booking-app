@@ -148,7 +148,7 @@ export function authRouter({ authLimit = { max: 10, windowMs: TEN_MIN }, resetLi
   // Per email too, so that nobody can fill one inbox from many addresses. Unknown emails count the same.
   router.post('/forgot-password', rateLimit(resetLimits.ip), wantEmail, rateLimit(resetLimits.email, (req) => req.resetEmail), (req, res) => {
     requestReset(req.resetEmail)
-    res.json({ message: 'If this email has an account, we sent a link.' })
+    res.json({ message: 'If this email has an account, we sent a link' })
   })
 
   // 18b. The new password, with the token from the email. Logs out every device and nobody in.

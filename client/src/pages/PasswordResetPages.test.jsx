@@ -25,7 +25,7 @@ async function open(path, over) {
 }
 
 const FORGOT = 'POST /auth/forgot-password', RESET = 'POST /auth/reset-password'
-const MESSAGE = 'If this email has an account, we sent a link.'
+const MESSAGE = 'If this email has an account, we sent a link'
 
 describe('asking for a link', () => {
   it('from the login, with the email that is typed there already; not from the sign up', async () => {
@@ -49,7 +49,7 @@ describe('asking for a link', () => {
     await act(async () => { fireEvent.submit(button.form); fireEvent.submit(button.form) })
     expect(sent(fetch, '/forgot-password')).toEqual([{ email: 'meera@example.com' }])
     expect(document.activeElement.textContent).toBe(MESSAGE)
-    expect(screen.getByText(/30 minutes/)).toBeTruthy()
+    expect(screen.getByText('It works once and for 30 minutes. Nothing there? Look in your spam folder.')).toBeTruthy()
     await press('Send again')
     expect(fetch.count(FORGOT)).toBe(2)
   })
@@ -71,6 +71,13 @@ describe('asking for a link', () => {
     expect(screen.getByRole('alert').textContent).toContain(text)
     expect(screen.queryByText(MESSAGE)).toBeNull()
   })
+})
+
+it.each([['/owner/login', 'Welcome back'], ['/owner/signup', 'Get your salon online'], ['/owner/forgot-password', 'Forgot your password?'], ['/owner/reset-password', 'Choose a new password']])('%s: the logo is on top and leads to Home', async (path, title) => {
+  await open(path)
+  expect(h1()).toBe(title)
+  const logo = document.querySelector('main').firstElementChild
+  expect([logo.textContent, logo.getAttribute('href'), logo.querySelector('img').alt]).toEqual(['SalonBook', '/', ''])
 })
 
 describe('the new password', () => {

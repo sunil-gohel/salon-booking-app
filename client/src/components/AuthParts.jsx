@@ -1,6 +1,7 @@
 // What the pages without a login share: Log in, Sign up, Forgot password, new password (O1).
 import { useState } from 'react'
 import { Input } from './Input.jsx'
+import { Logo } from './Logo.jsx'
 
 /** The same rules as on the server: [message, check]. */
 export const EMAIL_RULE = ['Enter an email like name@example.com', (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())]
@@ -9,10 +10,8 @@ export const NEW_PASSWORD_HELP = 'At least 8 characters, so nobody can guess it'
 
 export const AuthPage = ({ title, children }) => (
   <main className="mx-auto flex w-full max-w-customer flex-col gap-4 px-4 py-8">
-    <div className="flex flex-col gap-2">
-      <p className="text-text-secondary">SalonBook · for owners</p>
-      <h1 className="text-heading-h1">{title}</h1>
-    </div>
+    <Logo />
+    <h1 className="text-heading-h1">{title}</h1>
     {children}
   </main>
 )

@@ -38,7 +38,7 @@ export function Component() {
   }
   return (
     <AuthPage title="Forgot your password?">
-      {answer?.said && <Banner variant="success" titleRef={banner} title={answer.said} message="It works once and for 30 minutes. Nothing there? Look in your spam folder, and check the email below." />}
+      {answer?.said && <Banner variant="success" titleRef={banner} title={answer.said} message="It works once and for 30 minutes. Nothing there? Look in your spam folder." />}
       {answer?.problem && <Banner variant="error" titleRef={banner} title="Could not send the link" message={answer.problem} />}
       {!answer?.said && <p className="text-text-secondary">Enter the email you log in with. We send you a link to choose a new password.</p>}
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">

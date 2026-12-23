@@ -98,6 +98,7 @@ describe('O1 Sign up', () => {
     expect(inputs).toHaveLength(4)
     for (const i of inputs) expect(document.getElementById(i.getAttribute('aria-describedby')).textContent).not.toBe('')
     expect(screen.getByLabelText('Password').autocomplete).toBe('new-password')
+    expect(screen.getByText('Next: 4 quick setup steps. Free, no card needed.')).toBeTruthy()
   })
 
   it('checks before sending, and the first wrong field gets the focus', async () => {

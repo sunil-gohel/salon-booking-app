@@ -115,13 +115,34 @@ export const latePayment = (d) => {
   ])
 }
 
+// The look of Figma "Email · New password". Mail programs know no CSS variables, so these are the values of the tokens.
+const COLOR = { 'text/primary': '#1A1716', 'text/secondary': '#5C5551', 'text/on-brand': '#FFFFFF', 'brand/primary': '#6E3466', 'bg/surface': '#FFFFFF' }
+const TYPE = {
+  'heading/h1': 'font-size:24px;line-height:32px;font-weight:700', 'heading/h3': 'font-size:18px;line-height:26px;font-weight:600',
+  'body/default': 'font-size:14px;line-height:20px', 'label/button': 'font-size:15px;line-height:20px;font-weight:600', caption: 'font-size:12px;line-height:16px;font-weight:500',
+}
+const look = (type, color) => `margin:0 0 16px;${TYPE[type]};color:${COLOR[color]}`
+
 // For the owner, "Forgot password".
-export const passwordReset = ({ name, link, minutes }) => render('Choose a new SalonBook password', [
-  `Hi ${name}, someone asked for a new password for your SalonBook account.`,
-  { button: 'Choose a new password', href: link },
-  `The link works once and for ${minutes} minutes. If you ask for another one, this one stops working.`,
-  'Was it not you? Then you can ignore this email. Your password stays the same.',
-])
+export function passwordReset({ email, link, minutes }) {
+  const title = 'Choose a new SalonBook password'
+  const who = `Someone asked for a new password for ${email}.`
+  const button = 'Choose a new password'
+  const rule = `The link works once and for ${minutes} minutes.`
+  const notYou = 'Was it not you? Then do nothing. Your password stays the same.'
+  // A table: Outlook does not know padding on other boxes. A PNG: Gmail shows no SVG.
+  const html = `<!doctype html><html lang="en"><body style="margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif">
+<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;margin:0 auto;background:${COLOR['bg/surface']}"><tr><td style="padding:32px">
+<p style="${look('heading/h3', 'text/primary')}"><img src="${escape(new URL('/icons/icon-192.png', link))}" alt="" width="32" height="32" style="vertical-align:middle;margin-right:8px">SalonBook</p>
+<h1 style="${look('heading/h1', 'text/primary')}">${title}</h1>
+<p style="${look('body/default', 'text/primary')}">${escape(who)}</p>
+<p style="margin:0 0 16px"><a href="${escape(link)}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:${COLOR['brand/primary']};color:${COLOR['text/on-brand']};${TYPE['label/button']};text-decoration:none">${button}</a></p>
+<p style="${look('body/default', 'text/secondary')}">${rule}</p>
+<p style="${look('caption', 'text/secondary')};margin:0">${notYou}</p>
+</td></tr></table>
+</body></html>`
+  return { subject: title, html, text: `${[who, `${button}: ${link}`, rule, notYou].join('\n\n')}\n` }
+}
 
 // For the owner, 8 am: today's visits in order.
 export const dailySummary = ({ salon, owner, bookings, staffNames, today, todayLink }) => {
