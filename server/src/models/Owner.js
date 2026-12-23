@@ -11,8 +11,12 @@ const ownerSchema = new mongoose.Schema(
     tokenVersion: { type: Number, default: 0 }, // bump = log out every device
     failedLogins: { type: Number, default: 0 },
     lockedUntil: Date, // "After 5 tries, wait 10 minutes"
+    resetTokenHash: String, // "Forgot password": SHA-256 of the token in the email, never the token
+    resetExpiresAt: Date,
   },
   { timestamps: true },
 )
+
+ownerSchema.index({ resetTokenHash: 1 }, { sparse: true }) // only owners who asked for a link
 
 export const Owner = mongoose.model('Owner', ownerSchema)

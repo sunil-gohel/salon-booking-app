@@ -1,11 +1,12 @@
-// Tiny in-memory rate limit per IP (docs/08 §1.3). No extra service; resets when Render restarts.
+// Tiny in-memory rate limit, per IP or another key (docs/08 §1.3). No extra service; resets when Render restarts.
 import { ApiError } from './errors.js'
 
-export function rateLimit({ max, windowMs }) {
-  const hits = new Map() // ip → { count, resetAt }
+/** @param {(req) => string} [keyOf]  what is counted */
+export function rateLimit({ max, windowMs }, keyOf = (req) => req.ip) {
+  const hits = new Map() // key → { count, resetAt }
   return (req, res, next) => {
     const now = Date.now()
-    const key = req.ip
+    const key = keyOf(req)
     let entry = hits.get(key)
     if (!entry || entry.resetAt <= now) {
       entry = { count: 0, resetAt: now + windowMs }

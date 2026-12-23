@@ -20,6 +20,22 @@ describe('sendEmail', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  describe('what log prints', () => {
+    const link = 'https://salon.test/owner/reset-password#token=secret-token'
+    const printed = async (env) => {
+      vi.stubEnv('NODE_ENV', env)
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+      await sendEmail({ ...mail, html: `<a href="${link}">Go</a>`, text: `Go: ${link}` })
+      return log.mock.calls.flat().join('\n')
+    }
+    it.each(['production', '', 'staging'])('NODE_ENV "%s": the subject only, never a link, token or address', async (env) => {
+      expect(await printed(env)).toBe('[email] Hello')
+    })
+    it('only "development" (npm run dev) prints the link: without it nobody could follow it there', async () => {
+      expect(await printed('development')).toBe(`[email] Hello\n${link}`)
+    })
+  })
+
   it('log keeps the last 100 only', async () => {
     for (let i = 0; i < 105; i++) await sendEmail({ ...mail, subject: `#${i}` })
     expect(outbox).toHaveLength(100)

@@ -1,5 +1,6 @@
 // Sends one email. EMAIL_TRANSPORT picks how:
-//   log    (default) nothing leaves the machine; the last 100 emails wait in `outbox` (tests, local work)
+//   log    (default) nothing leaves the machine; the last 100 emails wait in `outbox` (tests, local work).
+//          Prints the subject only. With NODE_ENV=development (npm run dev) the links too: there is no other way to follow them.
 //   resend real email through Resend's REST API with Node's fetch, no package
 // An email is never worth a failed booking: sendEmail() answers true or false and never throws.
 const DEFAULT_FROM = 'SalonBook <onboarding@resend.dev>'
@@ -10,7 +11,8 @@ const transports = {
   async log({ idempotencyKey, ...message }) {
     outbox.push(message)
     if (outbox.length > KEEP) outbox.shift()
-    if (process.env.NODE_ENV !== 'test') console.log(`[email] ${message.subject}`) // no address or link in logs
+    if (process.env.NODE_ENV !== 'test') console.log(`[email] ${message.subject}`) // no address, link or token in logs
+    if (process.env.NODE_ENV === 'development') for (const link of message.text.match(/https?:\/\/\S+/g) ?? []) console.log(link)
   },
   async resend({ to, idempotencyKey, ...message }) {
     const key = process.env.RESEND_API_KEY

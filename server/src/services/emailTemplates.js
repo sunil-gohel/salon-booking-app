@@ -115,6 +115,14 @@ export const latePayment = (d) => {
   ])
 }
 
+// For the owner, "Forgot password".
+export const passwordReset = ({ name, link, minutes }) => render('Choose a new SalonBook password', [
+  `Hi ${name}, someone asked for a new password for your SalonBook account.`,
+  { button: 'Choose a new password', href: link },
+  `The link works once and for ${minutes} minutes. If you ask for another one, this one stops working.`,
+  'Was it not you? Then you can ignore this email. Your password stays the same.',
+])
+
 // For the owner, 8 am: today's visits in order.
 export const dailySummary = ({ salon, owner, bookings, staffNames, today, todayLink }) => {
   const line = (b) => [

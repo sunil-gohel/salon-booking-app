@@ -1,4 +1,4 @@
-// Owner auth endpoints 13–18 (docs/08 §2.4). Screen O1, app start, O3.
+// Owner auth endpoints 13–18b (docs/08 §2.4). Screen O1, app start, O3.
 import { Router } from 'express'
 import { Owner, Salon } from '../models/index.js'
 import { ApiError, badRequest } from '../lib/errors.js'
@@ -8,11 +8,15 @@ import {
 } from '../lib/auth.js'
 import { rateLimit } from '../lib/rateLimit.js'
 import { disconnectOwner } from '../services/events.js'
+import { requestReset, resetPassword } from '../services/passwordReset.js'
 
 export const MAX_FAILED_LOGINS = 5
 export const LOCK_MS = 10 * 60 * 1000 // "After 5 tries, wait 10 minutes"
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const goodPassword = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 72 // bcrypt reads max 72 bytes
+const TEN_MIN = 10 * 60 * 1000
+const RESET_LIMITS = { ip: { max: 10, windowMs: TEN_MIN }, email: { max: 3, windowMs: TEN_MIN } }
 const invalidLogin = () => new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is wrong')
 const unauthenticated = () => new ApiError(401, 'UNAUTHENTICATED', 'Please log in again')
 
@@ -39,7 +43,7 @@ const ownerView = (owner, salon) => ({
   },
 })
 
-export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } } = {}) {
+export function authRouter({ authLimit = { max: 10, windowMs: TEN_MIN }, resetLimits = RESET_LIMITS } = {}) {
   const router = Router()
   const limited = rateLimit(authLimit)
 
@@ -49,7 +53,7 @@ export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } }
     const bad = []
     if (!name?.trim()) bad.push('name')
     if (!EMAIL.test(email ?? '')) bad.push('email')
-    if (typeof password !== 'string' || password.length < 8 || password.length > 72) bad.push('password') // bcrypt reads max 72 bytes
+    if (!goodPassword(password)) bad.push('password')
     if (!salonName?.trim()) bad.push('salonName')
     if (bad.length) throw badRequest('Please check the highlighted fields', bad)
 
@@ -132,6 +136,28 @@ export function authRouter({ authLimit = { max: 10, windowMs: 10 * 60 * 1000 } }
   // 18. Short token for the Socket.io connection
   router.get('/socket-token', requireOwner, (req, res) => {
     res.json({ token: signSocket({ ...req.owner, _id: req.owner.id }), expiresIn: 60 })
+  })
+
+  // 18a. Forgot password: always the same answer, right away (see requestReset)
+  function wantEmail(req, res, next) {
+    const { email } = req.body ?? {}
+    if (typeof email !== 'string' || email.length > 254 || !EMAIL.test(email.trim())) throw badRequest('Enter your email', ['email'])
+    req.resetEmail = email.trim().toLowerCase()
+    next()
+  }
+  // Per email too, so that nobody can fill one inbox from many addresses. Unknown emails count the same.
+  router.post('/forgot-password', rateLimit(resetLimits.ip), wantEmail, rateLimit(resetLimits.email, (req) => req.resetEmail), (req, res) => {
+    requestReset(req.resetEmail)
+    res.json({ message: 'If this email has an account, we sent a link.' })
+  })
+
+  // 18b. The new password, with the token from the email. Logs out every device and nobody in.
+  router.post('/reset-password', rateLimit(resetLimits.ip), async (req, res) => {
+    const { token, password } = req.body ?? {}
+    if (!goodPassword(password)) throw badRequest('Use 8 to 72 characters', ['password']) // the link stays good
+    if (!(await resetPassword(token, password))) throw new ApiError(400, 'RESET_LINK_INVALID', 'This link does not work any more. Please ask for a new one.')
+    clearAuthCookies(res)
+    res.status(204).end()
   })
 
   return router
