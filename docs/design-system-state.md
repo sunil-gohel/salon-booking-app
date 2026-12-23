@@ -105,9 +105,10 @@ _Last updated: 2026-12-22_
 - Step 9f ✅ (2026-12-23) Figma sync O9, O10 and O2 (05 UI): closed dates with their own row and sheet, O9 at most 720 wide, opening hours in step 1 of the setup, the main button of "Almost there" does what is missing, O3 says "Connected". No new component or token. Open differences: `docs/figma-notes-o2-o9-o10.md`.
 
 - Step 10a ✅ (2026-12-23) "Forgot password": link on O1, `/owner/forgot-password`, `/owner/reset-password`, endpoints 18a and 18b, one-time link by email. Built from the parts of the login page, no new token or component look. Notes: `docs/figma-notes-o1-o3.md`. Next: its UI design in Figma, then the deploy.
+- Step 10b ✅ (2026-12-23) The whole app follows 05 UI: C2, C5 and C7 states; O4 drawer; one menu sheet on every owner page up to 767; O2, O9 and O10; O1 with the `Logo`, and the reset email. New components: `Logo`, `RowCard`, `SalonFields` (`useSalonForm`), `ownerPages`. The label `openNow` of the public salon API now says when a closed salon opens. **Next: "UI · C1 Home" and the demo salon Banner.** Nothing is deployed yet.
 
 ## Backlog
-- [x] "Forgot password" (step 10a, 2026-12-23). Still open: its UI design in Figma, and a real email through Resend.
+- [x] "Forgot password" (step 10a) and its UI design (step 10b). Still open: a real email through Resend.
 
 ## Gaps found while building the components (Figma has no token or no answer; nothing invented as a color)
 - [x] Sizes and border widths are Figma variables now (`size/*`, `border-width/*`) and in `client/tailwind.config.js`: `size-icon-md`, `size-touch`, `h-control`, `min-w-button-min-width` (96, was 88), `border-width-strong`. A test keeps the raw numbers out of components.
@@ -117,25 +118,26 @@ _Last updated: 2026-12-22_
 - [x] Toast Error has the IconButton X in Figma and in code, 44 × 44 inside the normal padding (Toast is 68 high then).
 - [x] Input `State=Error focus` is in Figma and matches the code: red border inside, focus ring 2 with a 2 gap. In Figma the variant lies exactly on top of `Error` (both X 1480, Y 40): move it.
 - IconButton on a dark surface (Toast) is not designed. Code: white icon, same hover / pressed circles with a dark icon on them.
-- C2 has a wireframe only. Code: tokens and existing components; differences from the wireframe are listed in `docs/figma-notes-c2-c3.md`.
+- [x] C2 with all its states is in Figma and built (step 10b): `docs/figma-notes-c2-c3.md`.
 - Not designed: loading skeleton, "Waking up…" line, "Salon not found", error with Retry, salon without services. Code: `border/default` blocks, Banner, Button.
 - [x] C4 states (loading, failed, no stylist fits, all full) are in Figma now and built: `docs/figma-notes-c4.md`.
-- C5: loading, errors and "no free day" are not designed. Code: `docs/figma-notes-c5.md`.
-- C7: Edit links on SummaryCard, loading, "couldn't check your time" and the payment errors are not designed. The hold timer is on C8 only (decided 2026-12-23). Code: `docs/figma-notes-c7.md`.
+- [x] C5 and C7 states (loading, errors, "no free day", "Change" links) are in Figma and built (step 10b): `docs/figma-notes-c5.md`, `docs/figma-notes-c7.md`. The hold timer is on C8 only.
 - [x] C8–C10 and the cancel sheet are in Figma and built; button labels are centered there too. A few states are not designed, listed in `docs/figma-notes-c8-c10.md`.
 - [x] Scrim behind bottom sheets: `overlay/scrim` = `text/primary` at 50 % (decided 2026-12-23) → `backdrop:bg-overlay-scrim` in `Sheet.jsx`, used by every sheet. In Figma as a variable since 2026-12-23, same value.
 - [x] O7 and O8 lists and sheets, O4 Move and Cancel are in Figma and built. Questions in `docs/figma-notes-o7-o8.md`.
 - [x] Select is in Figma and built (Default and Focus; Hover, Error, Disabled and helper text are taken from Input).
 - A Toast that stays (X, not an error) is not in Figma.
 - [x] O6 is in Figma at 360 and 1440 and built; what is not drawn: `docs/figma-notes-o6.md`.
-- O2, O9 and O10: the UI design is done (05 UI, 2026-12-23). Differences that still need a decision: `docs/figma-notes-o2-o9-o10.md`.
-- O1, O4 and O5 have wireframes only; O3 has open questions (page links on a phone, tablet): `docs/figma-notes-o1-o3.md`.
+- [x] O2, O9 and O10 are built like the UI design (05 UI, step 10b). What is different on purpose: `docs/figma-notes-o2-o9-o10.md`.
+- [x] O1 with Forgot password and the reset email, all six O4 drawer states and the phone menu are built like the UI design (step 10b): `docs/figma-notes-o1-o3.md`, `docs/figma-notes-o4.md`. Tablet is not drawn.
+- The mark of `Logo` (Type=Horizontal) has a corner radius of 8 in Figma, which is no radius token (6, 10, 16, 24). Code: the app icon as it is.
+- The other emails (booked, moved, cancelled, reminder, daily summary) have no design yet and stay plain.
 - [x] `FilterChip` (`118:2998`) and the O5 screens are in Figma and built; the account menu sheet too (05 UI, Overlays).
 - [x] FilterChip Hover, Pressed and Focus are in Figma and match the code (2026-12-23): `docs/figma-notes-o5.md`.
 - `status/success` on `brand/primary-muted` has a contrast of 4.2: not used for text there.
 - Desktop layout of C2–C5 is not designed. Decided 2026-12-22: customer pages (C2–C10) are one centered column, max 560 (`max-w-customer`); owner pages use the full width; the footer is part of the page from 1440.
 - [x] Skeleton blocks are `border/default` (decided 2026-12-22; `bg/subtle` was too faint on `bg/canvas`).
-- [x] `Logo` → `client/public/icons`: `icon.svg` (favicon), 192 / 512 with the rounded corners, maskable 512 and apple-touch 180 full-bleed because the phone cuts the shape itself. The horizontal lockup is not used on a page yet.
+- [x] `Logo` → `client/public/icons`: `icon.svg` (favicon), 192 / 512 with the rounded corners, maskable 512 and apple-touch 180 full-bleed because the phone cuts the shape itself. The horizontal lockup is `Logo.jsx`: O1 and the reset email.
 - [x] Button Loading: only the spinner shows, over the invisible label, so the width stays. Screen readers hear `loadingLabel`.
 - Breakpoint names in code: `tablet:` (768), `desktop:` (1440); 360 is the base.
 

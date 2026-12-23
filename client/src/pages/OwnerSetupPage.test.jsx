@@ -113,6 +113,14 @@ describe('the steps', () => {
     expect(sent.mock.calls.map(([b]) => Object.keys(b))).toEqual([['openingHours'], ['name', 'phone', 'address']])
   })
 
+  it('1 Salon: nothing typed, but the hours are new: Continue still saves them', async () => {
+    const sent = vi.fn()
+    await openSetup({ ...saving(sent), salon: { ...READY, openingHours: [] } })
+    await tap('Continue')
+    expect(sent.mock.calls[0]?.[0].openingHours).toHaveLength(7)
+    await waitFor(() => expect(title()).toBe(T[2]))
+  })
+
   it('1 Salon, Do this later: what is typed is saved too, but not hours that nobody confirmed', async () => {
     const sent = vi.fn()
     const { router } = await openSetup(saving(sent))

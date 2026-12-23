@@ -68,7 +68,7 @@ In code (`OwnerLayout.jsx`, `OwnerTodayPage.jsx`, `lib/today.js`, `lib/live.js`)
 
 **Decided 2026-12-23:** on a phone an IconButton "Account menu" at the right of the header opens a sheet with all other pages, Log out, Log out everywhere (now in Figma: `figma-notes-c8-c10.md`, Overlays); from 768 log out stays at the bottom of the sidebar. No bell in the MVP. "New booking" opens O5 Add walk-in.
 
-**Not designed, please decide:** the page links on a phone (code: under the list); no-bookings texts; tablet.
+The page links under the list are gone (step 10b): on a phone every owner page has the menu button. **Not designed:** no-bookings texts; tablet.
 
 ## O4 · Booking drawer (page 04 Wireframes, node `12:635`)
 Bottom sheet: name, X, phone · 3rd visit, Call; box with time and stylist, services with prices, money; status; one main action, Move to…, No-show, Cancel booking. Notes: Esc / X closes and the focus stays inside; one primary action per status; "Move to…" is the keyboard way to drag.
