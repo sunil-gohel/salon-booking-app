@@ -13,6 +13,7 @@ import { FormSheet } from './FormSheet.jsx'
 import { BreakFields, DayFields } from './HoursFields.jsx'
 import { IconButton } from './IconButton.jsx'
 import { Input } from './Input.jsx'
+import { Toggle } from './Toggle.jsx'
 
 const DOUBLE_TAP_MS = 500
 
@@ -26,15 +27,25 @@ const Part = ({ id, title, text, children }) => (
   </section>
 )
 
-/** Booked visits that the new hours would leave outside. Nothing is saved yet; the next Save keeps them as they are. */
-function Outside({ bookings, titleRef, onOpen }) {
+// Why a visit does not fit any more, by the `reason` of the API: [one booking, more of them]
+const WHY = {
+  left: (name) => [`is still with ${name}`, `are still with ${name}`],
+  skill: (name) => [`needs a service ${name} no longer does`, `need a service ${name} no longer does`],
+  hours: () => ['falls outside the new hours', 'fall outside the new hours'],
+  mixed: (name) => ['', `do not fit ${name} any more`],
+}
+
+/** Booked visits that the changes would leave behind. Nothing is saved yet; the next Save keeps them as they are. */
+function NeedAttention({ bookings, name, titleRef, onOpen }) {
   const [listed, setListed] = useState(false)
   const one = bookings.length === 1
+  const reasons = new Set(bookings.map((b) => b.reason))
+  const why = WHY[reasons.size > 1 ? 'mixed' : bookings[0].reason](name)
   return (
     <div className="flex flex-col gap-3">
       <Banner
         variant="warning" titleRef={titleRef}
-        title={one ? '1 booking falls outside the new hours' : `${bookings.length} bookings fall outside the new hours`}
+        title={one ? `1 booking ${why[0]}` : `${bookings.length} bookings ${why[1]}`}
         message={one ? 'It stays booked. Open it to move or cancel before saving.' : 'They stay booked. Open them to move or cancel before saving.'}
       />
       {!listed && <Button variant="secondary" onClick={(e) => (one ? onOpen(bookings[0].id, e.currentTarget) : setListed(true))}>{one ? 'Open 1 booking' : `Open ${bookings.length} bookings`}</Button>}
@@ -49,7 +60,7 @@ function Outside({ bookings, titleRef, onOpen }) {
  * @param {object} [person]  the stylist; without: a new one
  * @param {object[]} services  all of the salon  @param {object} salon  openingHours
  * @param {string} today  the salon's date
- * @param {(person: object, outside: number) => void} onSaved  outside: bookings left outside the new hours
+ * @param {(person: object, left: number) => void} onSaved  left: bookings that do not fit and were kept
  */
 export function StaffSheet({ person, services, salon, today, onSaved, onClose, onLoggedOut }) {
   const id = useId()
@@ -58,13 +69,13 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
   const leaveButton = useRef(null)
   const warnedAt = useRef(0)
   const dateField = useRef(null)
-  const outsideTitle = useRef(null)
+  const needTitle = useRef(null)
   const noteTitle = useRef(null)
   const sending = useRef(false)
   const drawerOpener = useRef(null)
   const drawerChanged = useRef(false)
   const [first] = useState(() => ({
-    name: person?.name ?? '', role: person?.role ?? '', serviceIds: person?.serviceIds ?? [], week: weekOf(salon, person), leaves: person?.leaves ?? [],
+    name: person?.name ?? '', role: person?.role ?? '', serviceIds: person?.serviceIds ?? [], week: weekOf(salon, person), leaves: person?.leaves ?? [], isActive: person?.isActive ?? true,
   }))
   const [form, setForm] = useState(first)
   const [picking, setPicking] = useState(false) // the date field is open
@@ -73,15 +84,15 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
   const [checked, setChecked] = useState(false) // mistakes show after the first try to save
   const [failure, setFailure] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [outside, setOutside] = useState(null)
+  const [need, setNeed] = useState(null)
   const [note, setNote] = useState(null) // what happened to one of them
   const [openId, setOpenId] = useState(null)
 
   // The Banner exists only after the next render.
-  useEffect(() => { if (outside) (outside.length ? outsideTitle : noteTitle).current?.focus() }, [outside])
+  useEffect(() => { if (need) (need.length ? needTitle : noteTitle).current?.focus() }, [need])
 
-  // Other hours, another list: the next Save looks again.
-  const change = (patch) => { setForm((f) => ({ ...f, ...patch })); if (patch.week || patch.leaves) { setOutside(null); setNote(null) } }
+  // Other hours, skills …: another list. The next Save looks again.
+  const change = (patch) => { setForm((f) => ({ ...f, ...patch })); if (!('name' in patch || 'role' in patch)) { setNeed(null); setNote(null) } }
   const nameError = checked && !form.name.trim() && 'Enter a name'
   const hoursErrors = checked ? weekErrors(form.week) : {}
   const upcoming = form.leaves.filter((l) => l.date >= today).sort((a, b) => a.date.localeCompare(b.date))
@@ -122,17 +133,17 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
     const body = { name: form.name.trim(), role: form.role.trim(), serviceIds: form.serviceIds, ...hoursOf(form.week), leaves }
     try {
       const r = person
-        ? await api.patch(`/owner/staff/${person.id}`, { ...body, ...(outside && { acceptOutside: outside.map((b) => b.id) }) })
+        ? await api.patch(`/owner/staff/${person.id}`, { ...body, isActive: form.isActive, ...(need && { acceptBookings: need.map((b) => b.id) }) })
         : await api.post('/owner/staff', body)
       dialog.current?.close() // first: a toast under an open dialog is neither seen nor heard
-      onSaved(r.staff, outside?.length ?? 0)
+      onSaved(r.staff, need?.length ?? 0)
     } catch (err) {
       if (err.code === 'UNAUTHENTICATED') return onLoggedOut()
       sending.current = false
       setBusy(false)
-      if (err.code === 'BOOKINGS_OUTSIDE_HOURS') {
+      if (err.code === 'BOOKINGS_NEED_ATTENTION') {
         warnedAt.current = Date.now()
-        setOutside(err.details.bookings)
+        setNeed(err.details.bookings)
       } else setFailure({ title: `Could not save ${form.name.trim()}`, message: err.message })
     }
   }
@@ -141,20 +152,21 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
   async function closeDrawer() {
     const bookingId = openId
     setOpenId(null)
-    setTimeout(() => (drawerOpener.current?.isConnected ? drawerOpener.current : outsideTitle.current ?? noteTitle.current)?.focus())
+    setTimeout(() => (drawerOpener.current?.isConnected ? drawerOpener.current : needTitle.current ?? noteTitle.current)?.focus())
     if (!drawerChanged.current) return
     try {
       const { booking: b } = await api.get(`/owner/bookings/${bookingId}`)
-      const still = (x) => ['booked', 'waiting'].includes(b.status) && b.staffId === person.id && b.date === x.date && b.time === x.time
-      const rest = outside.filter((x) => x.id !== bookingId || still(x))
-      setOutside(rest)
-      if (!rest.length) setNote((n) => n ?? { message: 'No booking is outside the new hours now' })
+      // Another time helps only if the time was the problem.
+      const still = (x) => ['booked', 'waiting'].includes(b.status) && b.staffId === person.id && (x.reason !== 'hours' || (b.date === x.date && b.time === x.time))
+      const rest = need.filter((x) => x.id !== bookingId || still(x)).map((x) => (x.id === bookingId ? { ...x, date: b.date, time: b.time } : x))
+      setNeed(rest)
+      if (!rest.length) setNote((n) => n ?? { message: 'No booking needs your attention now' })
     } catch (err) {
       if (err.code === 'UNAUTHENTICATED') onLoggedOut() // else it stays on the list; Save looks again anyway
     }
   }
 
-  const left = outside?.length ?? 0
+  const left = need?.length ?? 0
   return (
     <>
       <FormSheet
@@ -192,18 +204,24 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
               ))}
             </ul>
           )}
-          {picking && <Input ref={dateField} autoFocus type="date" label="Day off" min={today} value={date} error={dateError} onChange={(e) => { setDate(e.target.value); setDateError(null); setOutside(null) }} />}
+          {picking && <Input ref={dateField} autoFocus type="date" label="Day off" min={today} value={date} error={dateError} onChange={(e) => { setDate(e.target.value); setDateError(null); setNeed(null) }} />}
           {picking
             ? <Button variant="secondary" onClick={addLeave}>Add leave</Button>
             : <Button ref={leaveButton} variant="ghost" onClick={() => setPicking(true)}>Add a leave day</Button>}
         </Part>
+        {person && (
+          <Toggle
+            label="Works here" description={`Off: customers cannot book ${person.name}. Old bookings keep the name.`}
+            checked={form.isActive} onToggle={() => change({ isActive: !form.isActive })}
+          />
+        )}
         {note && (
           <div className="flex flex-col gap-1">
             <Banner variant="success" title={note.message} titleRef={noteTitle} />
             {note.actionHref && <ButtonLink variant="ghost" href={note.actionHref} className="self-start">{note.actionLabel}</ButtonLink>}
           </div>
         )}
-        {left > 0 && <Outside bookings={outside} titleRef={outsideTitle} onOpen={openBooking} />}
+        {left > 0 && <NeedAttention bookings={need} name={person.name} titleRef={needTitle} onOpen={openBooking} />}
       </FormSheet>
       {openId && (
         <BookingDrawer

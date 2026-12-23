@@ -24,7 +24,7 @@ export function Component() {
   const [saves, setSaves] = useState(0) // the setup warning looks again after each
   const opener = useRef(null)
   const addButton = useRef(null)
-  const staff = data?.staff
+  const staff = data?.staff.toSorted((a, b) => b.isActive - a.isActive) // whoever has left comes last
 
   const open = (e, next) => { opener.current = e.currentTarget; toast.close(); setSheet(next) }
   function closeSheet() {
@@ -32,10 +32,10 @@ export function Component() {
     // The button of the empty state is gone after the first stylist.
     setTimeout(() => (opener.current?.isConnected ? opener : addButton).current?.focus())
   }
-  function saved(person, outside) {
+  function saved(person, left) {
     setData((d) => ({ ...d, staff: withSaved(d.staff, person) }))
     setSaves((n) => n + 1)
-    const still = outside && ` · ${outside === 1 ? '1 booking is' : `${outside} bookings are`} still outside the hours`
+    const still = left && ` · ${left === 1 ? '1 booking is' : `${left} bookings are`} still to move or cancel`
     toast.show({ atEnd: true, variant: 'success', message: `${person.name} ${sheet.person ? 'saved' : 'added'}${still || ''}` })
   }
 
@@ -77,7 +77,7 @@ export function Component() {
                   {s.role && <p className="text-caption break-words text-text-secondary">{s.role}</p>}
                   {weekLines(s, data.salon).map((line) => <p key={line} className="text-caption text-text-secondary">{line}</p>)}
                   {leaveChip(s, date) && <Chip>{leaveChip(s, date)}</Chip>}
-                  {!s.isActive && <Chip>Not active: cannot be booked</Chip>}
+                  {!s.isActive && <Chip>Not working here</Chip>}
                 </li>
               ))}
             </ul>

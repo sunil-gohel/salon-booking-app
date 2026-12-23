@@ -21,8 +21,8 @@ const SERVICES = [{ id: 'cut', name: 'Haircut', isActive: true }, { id: 'ker', n
 const SALON = { openingHours: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, open: '10:00', close: '20:00', closed: day === 2 })), closedDates: [] }
 const SAVE = 'PATCH /owner/staff/ravi', GAPS = 'GET /owner/salon'
 const salon = (setupGaps = []) => ok({ salon: SALON, setupGaps })
-const OUT = [{ id: 'priya', customer: 'Priya Shah', date: '2026-12-14', time: '18:00', end: '19:00' }, { id: 'meera', customer: 'Meera K.', date: '2026-12-16', time: '18:15', end: '19:00' }]
-const outside = (bookings = OUT) => refuse(409, 'BOOKINGS_OUTSIDE_HOURS', 'outside', { bookings })
+const OUT = [{ id: 'priya', customer: 'Priya Shah', date: '2026-12-14', time: '18:00', end: '19:00', reason: 'hours' }, { id: 'meera', customer: 'Meera K.', date: '2026-12-16', time: '18:15', end: '19:00', reason: 'hours' }]
+const outside = (bookings = OUT) => refuse(409, 'BOOKINGS_NEED_ATTENTION', 'attention', { bookings })
 
 const pass = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const press = (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })) })
@@ -51,7 +51,7 @@ describe('O8 list', () => {
     await openStaff()
     const [ravi, neha] = screen.getAllByRole('heading', { level: 2 }).map((h) => h.closest('li').textContent)
     expect(ravi).toBe('RaviEditHair & beardMon · 12 pm – 7 pm · Break 3–4 pmWed · 12 pm – 7 pmOn leave Wed 16')
-    expect(neha).toBe('NehaEditNo working daysNot active: cannot be booked')
+    expect(neha).toBe('NehaEditNo working daysNot working here')
   })
 
   it('empty; loading fails → Retry', async () => {
@@ -67,7 +67,7 @@ describe('edit', () => {
     expect(document.activeElement.textContent).toBe('Edit Ravi')
     await press('Save changes')
     const { name, role, serviceIds, weeklyHours, breaks, leaves } = RAVI
-    expect(sent.mock.calls).toEqual([[{ name, role, serviceIds, weeklyHours, breaks, leaves }]])
+    expect(sent.mock.calls).toEqual([[{ name, role, serviceIds, isActive: true, weeklyHours, breaks, leaves }]])
     expect(toast()).toBe('Ravi saved')
     await pass(10)
     expect(document.activeElement.getAttribute('aria-label')).toBe('Edit Ravi')
@@ -85,8 +85,9 @@ describe('edit', () => {
 
   it('a day on or off; what was set comes back', async () => {
     const { sent } = await editRavi()
-    expect(screen.getAllByRole('switch').map((s) => s.textContent)).toEqual(['', '', '', '', '', '', ''])
-    expect(screen.getAllByRole('switch').map((s) => s.closest('li').textContent)).toEqual(['Mon12:00 pm – 7:00 pm', 'TueDay off · Salon closed', 'Wed12:00 pm – 7:00 pm', 'ThuDay off', 'FriDay off', 'SatDay off', 'SunDay off'])
+    const week = within(screen.getByRole('region', { name: 'Weekly hours' })).getAllByRole('switch')
+    expect(week.map((s) => s.textContent)).toEqual(['', '', '', '', '', '', ''])
+    expect(week.map((s) => s.closest('li').textContent)).toEqual(['Mon12:00 pm – 7:00 pm', 'TueDay off · Salon closed', 'Wed12:00 pm – 7:00 pm', 'ThuDay off', 'FriDay off', 'SatDay off', 'SunDay off'])
     expect(times('Monday')).toEqual([undefined, undefined]) // the switch opens nothing, the day does
     await press(/^Thursday/)
     expect(screen.getByRole('switch', { name: 'Thursday, working' }).getAttribute('aria-checked')).toBe('true')
@@ -200,10 +201,10 @@ describe('bookings outside the new hours', () => {
     await press('Open 2 bookings')
     expect(document.activeElement.textContent).toBe('Priya Shah · Mon 14 Dec, 6:00 pm')
     expect(screen.getByRole('button', { name: 'Meera K. · Wed 16 Dec, 6:15 pm' })).toBeTruthy()
-    expect(sent.mock.calls[0][0].acceptOutside).toBeUndefined()
+    expect(sent.mock.calls[0][0].acceptBookings).toBeUndefined()
     await press('Save changes')
-    expect(sent.mock.calls[1][0].acceptOutside).toEqual(['priya', 'meera'])
-    expect(toast()).toBe('Ravi saved · 2 bookings are still outside the hours')
+    expect(sent.mock.calls[1][0].acceptBookings).toEqual(['priya', 'meera'])
+    expect(toast()).toBe('Ravi saved · 2 bookings are still to move or cancel')
   })
 
   it('a double tap on Save accepts nothing', async () => {
@@ -219,7 +220,7 @@ describe('bookings outside the new hours', () => {
     type('Monday to', '17:00')
     expect(screen.queryByText(TITLE)).toBeNull()
     await press('Save changes')
-    expect(sent.mock.calls[1][0].acceptOutside).toBeUndefined()
+    expect(sent.mock.calls[1][0].acceptBookings).toBeUndefined()
   })
 
   it('open one, cancel it there: it leaves the list, the form is still as it was', async () => {
@@ -252,5 +253,95 @@ describe('bookings outside the new hours', () => {
     await editRavi({ [SAVE]: offline })
     await press('Save changes')
     expect(screen.getByRole('alert').textContent).toContain('Could not save Ravi')
+  })
+})
+
+describe('"Works here"', () => {
+  const worksHere = () => screen.getByRole('switch', { name: /^Works here/ })
+  const warnings = (reason) => OUT.map((b) => ({ ...b, reason }))
+  const title = () => document.activeElement.textContent
+
+  it('whoever has left is at the end of the list, and can be switched on again', async () => {
+    const sent = vi.fn(ok({ staff: { ...NEHA, isActive: true } }))
+    await openStaff({ 'PATCH /owner/staff/neha': sent }, [NEHA, RAVI])
+    const names = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(names()).toEqual(['Ravi', 'Neha'])
+    await press('Edit Neha')
+    expect(worksHere().getAttribute('aria-checked')).toBe('false')
+    await act(async () => { fireEvent.click(worksHere()) })
+    await press('Save changes')
+    expect(sent.mock.calls[0][0].isActive).toBe(true)
+    expect(names()).toEqual(['Neha', 'Ravi'])
+    expect(screen.queryByText('Not working here')).toBeNull()
+  })
+
+  it('on by default; a new stylist has no such switch', async () => {
+    await editRavi()
+    expect(worksHere().getAttribute('aria-checked')).toBe('true')
+    await press('Cancel')
+    await press('Add')
+    expect(screen.queryByRole('switch', { name: /^Works here/ })).toBeNull()
+  })
+
+  it('off with visits to come: the warning first, then saved with exactly these', async () => {
+    const sent = vi.fn(ok({ staff: { ...RAVI, isActive: false } }))
+    let first = true
+    await editRavi({ [SAVE]: (body) => { if (first) { first = false; return outside(warnings('left'))() } return sent(body) } })
+    await act(async () => { fireEvent.click(worksHere()) })
+    await press('Save changes')
+    expect(title()).toBe('2 bookings are still with Ravi')
+    expect(screen.getByRole('button', { name: 'Open 2 bookings' })).toBeTruthy()
+    await pass(600)
+    await press('Save changes')
+    expect(sent.mock.calls[0][0]).toMatchObject({ isActive: false, acceptBookings: ['priya', 'meera'] })
+    expect(toast()).toContain('Ravi saved · 2 bookings are still to move or cancel')
+    expect(screen.getAllByText('Not working here')).toHaveLength(2) // Neha too
+  })
+
+  it.each([
+    ['skill', '2 bookings need a service Ravi no longer does'],
+    ['hours', '2 bookings fall outside the new hours'],
+  ])('the title says why: %s', async (reason, text) => {
+    await editRavi({ [SAVE]: outside(warnings(reason)) })
+    await press('Save changes')
+    expect(title()).toBe(text)
+  })
+  it('more than one reason; only one booking', async () => {
+    await editRavi({ [SAVE]: [outside([{ ...OUT[0], reason: 'skill' }, OUT[1]]), outside(warnings('skill').slice(1))] })
+    await press('Save changes')
+    expect(title()).toBe('2 bookings do not fit Ravi any more')
+    await pass(600)
+    await press('Save changes')
+    expect(title()).toBe('1 booking needs a service Ravi no longer does')
+  })
+
+  it.each([
+    ['a skill', () => fireEvent.click(screen.getByRole('checkbox', { name: 'Haircut' }))],
+    ['the switch', () => fireEvent.click(screen.getByRole('switch', { name: /^Works here/ }))],
+  ])('changing %s after the warning: the next save asks again', async (_, act1) => {
+    const sent = vi.fn(outside())
+    await editRavi({ [SAVE]: sent })
+    await press('Save changes')
+    await pass(600)
+    await act(async () => { act1() })
+    expect(screen.queryByText(/fall outside/)).toBeNull()
+    await press('Save changes')
+    expect(sent.mock.calls[1][0].acceptBookings).toBeUndefined()
+  })
+
+  it('someone who leaves: a visit moved to another time of theirs still needs someone else', async () => {
+    const b = card('priya', 'Priya Shah', '18:00', '19:00')
+    const moved = detail({ ...b, time: '17:00' }, { staffId: 'ravi', staffName: 'Ravi' })
+    await editRavi({
+      [SAVE]: outside(warnings('left')), 'GET /owner/bookings/priya': [ok(detail(b, { staffId: 'ravi' })), ok(moved)],
+      'PATCH /owner/bookings/priya/status': ok(moved),
+    })
+    await press('Save changes')
+    await press('Open 2 bookings')
+    await press('Priya Shah · Mon 14 Dec, 6:00 pm')
+    const drawer = await screen.findByRole('dialog', { name: 'Priya Shah' })
+    await act(async () => { fireEvent.click(await within(drawer).findByRole('button', { name: 'Check in' })) })
+    await act(async () => { drawer.close() })
+    expect(await screen.findByRole('button', { name: 'Priya Shah · Mon 14 Dec, 5:00 pm' })).toBeTruthy()
   })
 })
