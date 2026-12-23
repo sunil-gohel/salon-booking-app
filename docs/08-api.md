@@ -172,7 +172,7 @@ Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
 | 32 | `POST /jobs/send-reminders` | hourly, 8 am – 10 pm | The one 24 h reminder |
 | 32 | `POST /jobs/daily-summary` | 8:10 am | Owner summary email |
 | 32 | `POST /jobs/retry-refunds` | every 30 min, 8 am – 10 pm | Try refunds again that Razorpay refused |
-| 32 | `POST /jobs/reset-demo` | 0:15 am | Demo mode only (else 404): the demo salon as new (§3.11) |
+| 32 | `POST /jobs/reset-demo` | 0:15 and 0:20 am | Demo mode only (else 404): the demo salon as new (§3.11) |
 
 Each job is **idempotent**: running it twice does nothing extra (e.g. reminders only where `reminderSentAt` is empty), because cron services sometimes retry.
 

@@ -21,11 +21,12 @@ try {
   process.exit(1)
 }
 
+// Before the first request: a visitor who wakes the server after midnight must not see the demo salon
+// while it is rebuilt (it is not live then, so the page would say "Salon not found").
+// A demo that fails is no reason to keep the other salons closed.
+if (isDemoMode()) await readyDemo().then(() => console.log('Demo salon is ready'), (err) => console.error(`Demo salon: ${err.message}`))
+
 // One http server for both: Express answers /api and /jobs, Socket.io answers /socket.io.
 const server = createServer(createApp())
 attachSocket(server)
-server.listen(PORT, () => {
-  console.log(`API running on http://localhost:${PORT}`)
-  // Render's free server starts again after every sleep: a good moment to look after the demo salon.
-  if (isDemoMode()) readyDemo().then(() => console.log('Demo salon is ready'), (err) => console.error(`Demo salon: ${err.message}`))
-})
+server.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`))

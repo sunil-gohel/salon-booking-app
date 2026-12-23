@@ -121,7 +121,7 @@ Five jobs, method **POST**, straight to Render (not through Vercel), header `X-J
 | `https://salonbook-api-1req.onrender.com/jobs/send-reminders` | every hour, 8:05 am to 9:05 pm | `5 8-21 * * *` |
 | `https://salonbook-api-1req.onrender.com/jobs/daily-summary` | 8:10 am | `10 8 * * *` |
 | `https://salonbook-api-1req.onrender.com/jobs/retry-refunds` | every 30 minutes, 8:00 am to 9:30 pm | `*/30 8-21 * * *` |
-| `https://salonbook-api-1req.onrender.com/jobs/reset-demo` | 0:15 am | `15 0 * * *` |
+| `https://salonbook-api-1req.onrender.com/jobs/reset-demo` | 0:15 and 0:20 am | `15,20 0 * * *` |
 
 **Why not at night:** all free services of a Render workspace share 750 hours a month, and three others live in the same one. A service that is awake day and night needs 744. With this schedule the jobs keep the API awake for about 14.5 hours a day, some 450 a month. Visitors at night come on top, and so does every dashboard left open: its live connection counts as traffic and keeps the server awake. When the hours are used up, Render stops **all** free services until the next month.
 
@@ -129,9 +129,9 @@ What happens between 10 pm and 8 am without the jobs (checked in the code):
 - **Holds:** a time is free again after exactly 10 minutes, without the job. Free times and new bookings only look at `expiresAt` of the blocks (`availabilityData.js`, `claimBlocks`), and MongoDB deletes old blocks by itself. The job only changes the status to `expired`. A payment that arrives late works too, it does not wait for the job.
 - **Reminders:** none is lost. A visit is due during the 24 hours before it, and every such window contains a whole day of runs. A visit after 9:05 pm gets its reminder the next morning, so later than 24 hours before.
 - **Refunds** that were refused are tried again from 8 am.
-- **Demo salon:** if the server sleeps at 0:15, the call wakes it up, and the demo is made new at every start of the server if it is from yesterday. Every demo login checks it as well.
+- **Demo salon:** if the server sleeps at 0:15, the call wakes it up, and the demo is made new at every start of the server if it is from yesterday, before the first request is answered. Every demo login checks it as well.
 
-cron-job.org gives up after 30 seconds, waking up takes about a minute. So the first call at 8:00 and the one at 0:15 can show up as failed although they did their work: they woke the server. After more than 25 failures **in a row** a job is switched off. That can happen to `reset-demo`; the demo is then made new by the first start after midnight, at 8:00 at the latest.
+cron-job.org gives up after 30 seconds, waking up takes about a minute. So the first call at 8:00 and the one at 0:15 can show up as failed although they did their work: they woke the server. After more than 25 failures **in a row** a job is switched off, that is why `reset-demo` runs a second time at 0:20, when the server is awake.
 
 ## 7. After the deploy
 - [ ] `https://APP.vercel.app/api/health` → `{"ok":true,"db":true}`

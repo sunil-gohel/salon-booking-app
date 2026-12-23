@@ -104,7 +104,7 @@ Each booking or hold claims 15-minute blocks for one stylist (`staffId + blockSt
 
 ### 4.6 Scheduled jobs on a sleeping free server
 Render's free web service sleeps after 15 minutes without traffic and needs about a minute to wake up, so an in-process cron is not reliable.
-- cron-job.org calls protected endpoints (secret header): `/jobs/release-holds` (every 5 min), `/jobs/send-reminders` (hourly), `/jobs/retry-refunds` (every 30 min), all three from 8 am to 10 pm IST, `/jobs/daily-summary` (8:10 am), `/jobs/reset-demo` (0:15 am). Details: [docs/09 §6](09-deploy.md).
+- cron-job.org calls protected endpoints (secret header): `/jobs/release-holds` (every 5 min), `/jobs/send-reminders` (hourly), `/jobs/retry-refunds` (every 30 min), all three from 8 am to 10 pm IST, `/jobs/daily-summary` (8:10 am), `/jobs/reset-demo` (0:15 and 0:20 am). Details: [docs/09 §6](09-deploy.md).
 - These calls also keep the API awake during salon hours, so customers rarely hit the ~1 min cold start. At night it sleeps: the 750 free instance hours per month are shared with other services.
 - The client shows a friendly "Waking up the salon…" skeleton if the first request is slow.
 
