@@ -1,7 +1,7 @@
 // O6 · Bookings: plan ahead, and find one booking. Notes: docs/figma-notes-o6.md.
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useOutletContext, useSearchParams } from 'react-router'
+import { useLocation, useOutletContext, useSearchParams } from 'react-router'
 import { Banner } from '../components/Banner.jsx'
 import { BookingCard, bookingCardId } from '../components/BookingCard.jsx'
 import { BookingDrawer } from '../components/BookingDrawer.jsx'
@@ -22,7 +22,7 @@ import { movedToast } from '../lib/today.js'
 import { Bone } from './WithSalon.jsx'
 
 const DEBOUNCE_MS = 300
-const DATES = [['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'This week'], ['custom', 'Pick dates']]
+const DATES = [['', 'Upcoming'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'This week'], ['custom', 'Pick dates']]
 const FILTERS = ['q', 'date', 'staff', 'status']
 const plural = (n) => `${n} booking${n === 1 ? '' : 's'}`
 
@@ -83,35 +83,53 @@ const Empty = ({ title, text, children }) => (
   </div>
 )
 
-/** The filters live in the address bar: refresh, "back" and a bookmark keep them. */
+const isPhone = (q) => q.replace(/\D/g, '').length >= 4
+
+/**
+ * The filters live in the address bar: refresh, "back" and a bookmark keep them.
+ * Not so a search for a phone number: it would stay in the history of a shared computer. It lives only in this page.
+ */
 function useFilters() {
   const [params, setParams] = useSearchParams()
-  const q = params.get('q') ?? ''
-  const [text, setText] = useState(q) // what is in the field; the address follows after the debounce
+  const { key, state } = useLocation()
+  const inUrl = params.get('q') ?? ''
+  const [phone, setPhone] = useState('')
+  const [text, setText] = useState(inUrl) // what is in the field; the search follows after the debounce
   const latest = useRef(params)
-  const written = useRef(q)
   const timer = useRef(null)
   useEffect(() => { latest.current = params })
   useEffect(() => () => clearTimeout(timer.current), []) // or it would lead back here from the next page
-  // Changed from outside, e.g. "Bookings" in the menu. Our own change must not overwrite what is being typed.
-  useEffect(() => {
-    if (written.current === q) return
-    written.current = q
-    clearTimeout(timer.current)
-    setText(q)
-  }, [q])
 
   function apply(patch) {
     clearTimeout(timer.current)
     const next = new URLSearchParams(latest.current)
+    if ('q' in patch) {
+      const hide = isPhone(patch.q)
+      // From a number to a name: the number goes when the name is in the address, or there would be a search for all between.
+      if (hide || !patch.q) setPhone(hide ? patch.q : '')
+      if (hide) patch = { ...patch, q: '' }
+    }
     for (const [name, value] of Object.entries(patch)) if (value) next.set(name, value); else next.delete(name)
-    written.current = next.get('q') ?? ''
     if (next.toString() === latest.current.toString()) return
     latest.current = next
-    setParams(next, { replace: true, preventScrollReset: true })
+    setParams(next, { replace: true, preventScrollReset: true, state: { own: true } })
   }
+
+  // Opened, or changed from outside, e.g. "Bookings" in the menu. Our own change must not overwrite what is being typed.
+  useEffect(() => {
+    if (state?.own) return
+    clearTimeout(timer.current)
+    setText(inUrl)
+    setPhone('')
+    if (isPhone(inUrl)) apply({ q: inUrl })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  useEffect(() => { if (inUrl && !isPhone(inUrl)) setPhone('') }, [inUrl])
+
+  const all = new URLSearchParams(params)
+  if (!inUrl && phone) all.set('q', phone)
   return {
-    params, text,
+    params: all, text,
     set: (patch) => apply({ q: text.trim(), ...patch }), // with a search that is still waiting
     search(value) {
       setText(value)
@@ -144,7 +162,7 @@ export function Component() {
 
   const bookings = list?.bookings ?? []
   const filtered = FILTERS.some((name) => params.get(name))
-  const dates = params.get('date')
+  const dates = DATES.some(([value]) => value === params.get('date')) ? params.get('date') : ''
   const [from, to] = [params.get('from') ?? '', params.get('to') ?? '']
   const staffId = params.get('staff') ?? ''
   const status = LIST_STATUSES.includes(params.get('status')) ? params.get('status') : ''
@@ -209,7 +227,7 @@ export function Component() {
   const days = (
     <>
       <RadioGroup label="Date" className="flex flex-wrap gap-2">
-        {DATES.map(([value, name]) => <FilterRadio key={value} name="date" label={name} selected={dates === value} onSelect={() => set({ date: value, from: value === 'custom' ? today : '', to: '' })} onClear={() => set({ date: '', from: '', to: '' })} />)}
+        {DATES.map(([value, name]) => <FilterRadio key={value} name="date" label={name} selected={dates === value} onSelect={() => set({ date: value, from: value === 'custom' ? today : '', to: '' })} />)}
       </RadioGroup>
       {dates === 'custom' && (
         <div className="grid grid-cols-1 gap-3 tablet:grid-cols-2">

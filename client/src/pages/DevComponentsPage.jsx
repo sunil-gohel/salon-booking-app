@@ -151,7 +151,7 @@ export function Component() {
           <FilterChip label="Selected, pressed" selected data-preview="pressed" onToggle={() => {}} />
           <FilterChip label="Hair spa" tag="Not shown online" onToggle={() => {}} />
           <FilterChip label="Head massage" data-preview="focus" onToggle={() => {}} />
-          <FilterRadio name="dev-date" label="Radio: Today" selected onSelect={() => {}} onClear={() => {}} />
+          <FilterRadio name="dev-date" label="Radio: Today" selected onSelect={() => {}} />
         </div>
       </Section>
       <Section title="Toggle">

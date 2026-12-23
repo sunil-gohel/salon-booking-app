@@ -194,7 +194,7 @@ describe('edit', () => {
     const { sent } = await editRavi()
     expect(screen.getByText('Wed 16 Dec · Wedding')).toBeTruthy()
     expect(screen.queryByText(/1 Dec/)).toBeNull() // over
-    await press('Add a leave day')
+    await press('Edit leave days')
     expect(sheetName()).toBe('Leave days')
     type('Add a day', '2026-12-13')
     await press('Add this day')

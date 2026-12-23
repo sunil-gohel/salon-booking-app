@@ -30,12 +30,11 @@ export function FilterChip({ label, tag, selected = false, onToggle, ...rest }) 
 /**
  * The same look where only one can be on (the dates of O6): a radio, inside a RadioGroup.
  * @param {string} name  the same for the whole group
- * @param {() => void} onClear  a tap on the chosen one takes it off again
  */
-export function FilterRadio({ name, label, selected = false, onSelect, onClear }) {
+export function FilterRadio({ name, label, selected = false, onSelect }) {
   return (
     <label className={`${CHIP} child-focused:outline-width-strong child-focused:outline-offset-2 ${LOOK[selected ? 'yes' : 'no']}`}>
-      <input type="radio" name={name} className="sr-only" checked={selected} onChange={onSelect} onClick={() => { if (selected) onClear() }} />
+      <input type="radio" name={name} className="sr-only" checked={selected} onChange={onSelect} />
       {selected && <Check aria-hidden="true" className="size-icon-sm shrink-0 text-brand-primary" />}
       <span>{label}</span>
     </label>

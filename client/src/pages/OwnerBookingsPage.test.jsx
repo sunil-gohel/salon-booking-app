@@ -113,14 +113,14 @@ describe('search', () => {
 
   it('Enter does not wait; another filter takes the waiting search along', async () => {
     const { f, router } = await openBookings()
-    await type('Search', '98250')
+    await type('Search', 'priya')
     await act(async () => { fireEvent.submit(screen.getByRole('search')) })
-    expect(url(router)).toBe('?q=98250')
+    expect(url(router)).toBe('?q=priya')
     await type('Search', 'meera')
     await type('Status', 'waiting')
     expect(url(router)).toBe('?q=meera&status=waiting')
     await pass(400)
-    expect(asked(f)).toEqual(['', 'q=98250', 'q=meera&status=waiting'])
+    expect(asked(f)).toEqual(['', 'q=priya', 'q=meera&status=waiting'])
   })
 
   it('leaving the page while it waits: stays left; "Bookings" in the menu starts afresh', async () => {
@@ -132,6 +132,33 @@ describe('search', () => {
     await act(async () => { await router.navigate('/owner/share') })
     await pass(500)
     expect(router.state.location.pathname + url(router)).toBe('/owner/share')
+  })
+
+  it('four digits or more look like a phone number: searched, but not in the address', async () => {
+    const { f, router } = await openBookings('?q=meera')
+    await type('Search', '98 25'); await pass(350)
+    expect(url(router)).toBe('')
+    await chip('Today')
+    expect(url(router)).toBe('?date=today')
+    await type('Search', 'priya'); await pass(350)
+    expect(url(router)).toBe('?date=today&q=priya')
+    await type('Search', '123'); await pass(350)
+    expect(url(router)).toBe('?date=today&q=123')
+    const today = 'from=2026-12-14&to=2026-12-14'
+    expect(asked(f)).toEqual(['q=meera', 'q=98+25', `q=98+25&${today}`, `q=priya&${today}`, `q=123&${today}`])
+  })
+
+  it('a phone number: Clear filters and "Bookings" in the menu drop it; an old bookmark loses it', async () => {
+    const { f, router } = await openBookings('?q=9825012345', {}, list([]))
+    expect([url(router), screen.getByLabelText('Search').value]).toEqual(['', '9825012345'])
+    expect(asked(f)).toEqual(['q=9825012345'])
+    expect(screen.getByText(/^Nothing for "9825012345"/)).toBeTruthy()
+    await press('Clear filters')
+    expect(asked(f)).toEqual(['q=9825012345', ''])
+    await type('Search', '9825'); await pass(350)
+    await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'Bookings' })) })
+    expect(screen.getByLabelText('Search').value).toBe('')
+    expect(asked(f).at(-1)).toBe('')
   })
 
   it('an old answer that arrives late does not win', async () => {
@@ -153,7 +180,7 @@ describe('filters', () => {
     ['Today', 'today', 'from=2026-12-14&to=2026-12-14'],
     ['Tomorrow', 'tomorrow', 'from=2026-12-15&to=2026-12-15'],
     ['This week', 'week', 'from=2026-12-14&to=2026-12-20'],
-  ])('%s: in the address as a word; a second tap takes it off; the focus stays', async (name, word, query) => {
+  ])('%s: in the address as a word; a second tap changes nothing; the focus stays; back to Upcoming', async (name, word, query) => {
     const { f, router } = await openBookings()
     screen.getByRole('radio', { name }).focus()
     await chip(name)
@@ -161,8 +188,15 @@ describe('filters', () => {
     expect(screen.getByRole('radio', { name }).checked).toBe(true)
     expect(document.activeElement).toBe(screen.getByRole('radio', { name }))
     await chip(name)
+    expect(url(router)).toBe(`?date=${word}`)
+    await chip('Upcoming')
     expect(url(router)).toBe('')
     expect(asked(f)).toEqual(['', query, ''])
+  })
+
+  it('Upcoming is the first and the default; an unknown word means it too', async () => {
+    await openBookings('?date=someday')
+    expect(screen.getAllByRole('radio').map((r) => [r.closest('label').textContent, r.checked])).toEqual([['Upcoming', true], ['Today', false], ['Tomorrow', false], ['This week', false], ['Pick dates', false]])
   })
 
   it('"This week" on a Sunday began six days ago', async () => {

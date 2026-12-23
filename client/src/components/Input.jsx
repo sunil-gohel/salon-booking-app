@@ -18,6 +18,7 @@ const FOCUS_RING = 'relative field-focused:after:pointer-events-none field-focus
  * All other props (type, value, onChange, autoComplete, inputMode, ref …) go to the <input>.
  * @param {string} label  always visible; a placeholder is only an example
  * @param {boolean} [hideLabel]  only where a heading right above says the same, e.g. "Monday from"
+ * The value is 16 px on a phone: below that, Safari on an iPhone zooms in when the field gets the focus.
  * @param {'input'|'select'} [as]  use Select.jsx for a select
  * @param {string} [prefix]  fixed text before the value, e.g. "+91"
  * @param {React.ReactNode} [trailing]  a control at the end of the field, e.g. "Show" for a password
@@ -41,7 +42,7 @@ export function Input({ as: Field = 'input', label, hideLabel = false, helperTex
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={note ? noteId : undefined}
-          className={`h-full w-full min-w-0 scroll-mt-10 bg-transparent text-text-primary outline-none placeholder:text-text-secondary placeholder:opacity-100 disabled:text-text-disabled ${isSelect ? '-mr-8 cursor-pointer appearance-none pr-8 text-body-default' : 'text-body-large'}`}
+          className={`h-full w-full min-w-0 scroll-mt-10 bg-transparent text-text-primary outline-none placeholder:text-text-secondary placeholder:opacity-100 disabled:text-text-disabled ${isSelect ? '-mr-8 cursor-pointer appearance-none pr-8 text-body-large desktop:text-body-default' : 'text-body-large'}`}
           {...rest}
         />
         {isSelect && <ChevronDown aria-hidden="true" className={`pointer-events-none size-icon-md shrink-0 ${disabled ? muted : 'text-text-primary'}`} />}

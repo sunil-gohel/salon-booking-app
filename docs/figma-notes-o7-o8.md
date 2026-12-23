@@ -35,7 +35,7 @@ O8 details: 1. A tap on a day opens Day hours; times are Selects in 15-minute st
 ## Different from Figma, or not in it: please check
 - Not drawn: the reasons for leave, break, a day off and "Works here" off; "Your changes are not saved"; errors; the titles of the Banner.
 - A second break: the frame has one. A stylist who has two from before keeps both, and each can be changed or removed; adding a second is not possible any more.
-- "Add a leave day" is also the way to remove one: the chips in the edit sheet have no × in the frame.
+- The button is called "Edit leave days", not "Add a leave day", because the sheet removes days too (decided 2026-12-23).
 - "Old bookings keep the name" instead of "his name": the app does not know anyone's pronouns.
 - Settled: cards use `border/strong`, the rows of O7 have no border.
 - Save stays at the bottom of the screen with a line above it. The O8 sheet also has "Cancel", like O7.

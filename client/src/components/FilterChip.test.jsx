@@ -30,20 +30,19 @@ it('the tag is part of the name, with a pause before it', () => {
   expect(screen.getByRole('checkbox', { name: 'Hair spa, Not shown online' })).toBeTruthy()
 })
 
-it('FilterRadio: looks the same, but is a radio; a tap on the chosen one takes it off', () => {
-  const onSelect = vi.fn(), onClear = vi.fn()
+it('FilterRadio: looks the same, but is a radio; a tap on the chosen one changes nothing', () => {
+  const onSelect = vi.fn()
   render(
     <RadioGroup label="Date">
-      {['Today', 'Tomorrow'].map((name) => <FilterRadio key={name} name="date" label={name} selected={name === 'Today'} onSelect={() => onSelect(name)} onClear={onClear} />)}
+      {['Today', 'Tomorrow'].map((name) => <FilterRadio key={name} name="date" label={name} selected={name === 'Today'} onSelect={() => onSelect(name)} />)}
     </RadioGroup>,
   )
   const [today, tomorrow] = screen.getAllByRole('radio')
   expect([today.checked, tomorrow.checked]).toEqual([true, false])
   expect(today.closest('label').querySelector('svg')).toBeTruthy()
   fireEvent.click(tomorrow)
-  expect([onSelect.mock.calls, onClear.mock.calls]).toEqual([[['Tomorrow']], []])
   fireEvent.click(today)
-  expect([onSelect.mock.calls.length, onClear.mock.calls.length]).toEqual([1, 1])
+  expect(onSelect.mock.calls).toEqual([['Tomorrow']])
   today.focus()
   fireEvent.keyDown(today, { key: 'ArrowRight' })
   expect(document.activeElement).toBe(tomorrow)

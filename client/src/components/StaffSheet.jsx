@@ -203,7 +203,7 @@ export function StaffSheet({ person, services, salon, today, onSaved, onClose, o
               {upcoming.map((l) => <li key={l.date} className="max-w-full rounded-full bg-status-warning-subtle px-2 py-1 text-caption break-words">{[formatDate(l.date), l.reason].filter(Boolean).join(' · ')}</li>)}
             </ul>
           )}
-          <Button variant="ghost" onClick={(e) => openPart('leave', e.currentTarget)}>Add a leave day</Button>
+          <Button variant="ghost" onClick={(e) => openPart('leave', e.currentTarget)}>Edit leave days</Button>
         </Part>
         {person && (
           <Toggle
