@@ -1,5 +1,6 @@
 // The emails as { subject, html, text }. Pure functions: data in, strings out.
 // One list of lines feeds both versions, so HTML and plain text always say the same.
+import { cancellationHoursOf } from '../lib/cancelRule.js'
 import { toClock, utcToZoned } from '../lib/time.js'
 import { serviceLabel } from './bookingViews.js'
 
@@ -51,8 +52,8 @@ const money = ({ totalPaise, payment }) => [
   ...(payment.paidPaise > 0 ? [`Paid: ${rupees(payment.paidPaise)}`] : []),
   ...(payment.dueAtSalonPaise > 0 ? [`To pay at the salon: ${rupees(payment.dueAtSalonPaise)}`] : []),
 ]
-const cancelRule = (salon) => {
-  const h = salon.settings.cancellationHours
+const cancelRule = ({ booking, salon }) => {
+  const h = cancellationHoursOf(booking, salon)
   return h > 0 ? `You can cancel free of charge until ${h} ${h === 1 ? 'hour' : 'hours'} before your visit.` : 'You can cancel free of charge until your visit starts.'
 }
 
@@ -60,7 +61,7 @@ export const confirmed = (d) => render(`Booked: ${d.salon.name}, ${when(d.bookin
   `Hi ${d.booking.customer.name}, your visit is booked.`,
   { list: [...visit(d), ...money(d.booking)] },
   { list: place(d.salon) },
-  cancelRule(d.salon),
+  cancelRule(d),
   { button: 'Manage your booking', href: d.manageLink },
 ])
 
@@ -68,7 +69,7 @@ export const reminder = (d) => render(`Reminder: ${d.salon.name}, ${when(d.booki
   `Hi ${d.booking.customer.name}, see you soon at ${d.salon.name}.`,
   { list: [...visit(d), ...money(d.booking)] },
   { list: place(d.salon) },
-  cancelRule(d.salon),
+  cancelRule(d),
   { button: 'Confirm or cancel your visit', href: d.manageLink },
 ])
 
@@ -85,7 +86,7 @@ export const moved = (d) => {
       ...stylist.map((line) => (d.oldStaffName ? `${line} (before: ${d.oldStaffName})` : line)),
       ...money(d.booking),
     ] },
-    `Does this not suit you? Call the salon, or cancel with the link below. ${cancelRule(d.salon)}`,
+    `Does this not suit you? Call the salon, or cancel with the link below. ${cancelRule(d)}`,
     { list: place(d.salon) },
     { button: 'Manage your booking', href: d.manageLink },
   ])

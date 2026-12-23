@@ -41,6 +41,7 @@ const bookingSchema = new mongoose.Schema(
       paidPaise: { ...paise, default: 0 },
       dueAtSalonPaise: { ...paise, default: 0 },
     },
+    cancellationHours: { type: Number, min: 0 }, // the salon's rule when it was booked: a later change does not touch it
     status: { type: String, enum: BOOKING_STATUSES, required: true },
     holdExpiresAt: Date, // only while status = "held"
     manageTokenVersion: { type: Number, default: 0 }, // bump = old manage links stop working

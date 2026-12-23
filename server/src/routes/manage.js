@@ -4,6 +4,7 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import { Booking, Salon, Staff, TimeBlock } from '../models/index.js'
 import { ApiError, badRequest, notFound } from '../lib/errors.js'
+import { cancelCutoff, cancellationHoursOf } from '../lib/cancelRule.js'
 import { linkWorks, manageTokenFor, readManageToken } from '../lib/manageToken.js'
 import { addDays, utcToZoned } from '../lib/time.js'
 import { SlotTakenError, claimBlocks, confirmedBlockExpiry, publicBooking } from '../services/bookings.js'
@@ -13,8 +14,6 @@ import { loadStaff, loadTaken, slotTakenError } from '../services/availabilityDa
 import { emailCancelled, emailConfirmed } from '../services/bookingEmails.js'
 import { bookingConfirmed, bookingUpdated } from '../services/events.js'
 import { dayAvailability } from '../slots/availability.js'
-
-const HOUR_MS = 3600 * 1000
 
 // Bad signature, old version (link replaced), too old, unknown booking: all the same 404,
 // so a stranger learns nothing about which bookings exist.
@@ -26,7 +25,6 @@ async function loadManaged(req) {
   return { booking, salon }
 }
 
-export const cancelCutoff = (booking, salon) => new Date(booking.start.getTime() - salon.settings.cancellationHours * HOUR_MS)
 const holdRunning = (b, now) => b.status === 'held' && b.holdExpiresAt > now
 
 // What the customer may do right now. The client only shows buttons from this
@@ -50,7 +48,7 @@ async function view(booking, salon, now) {
   ])
   return {
     booking: publicBooking(booking, staff?.name),
-    salon: { name: salon.name, slug: salon.slug, phone: salon.phone, address: salon.address, timezone: salon.timezone, cancellationHours: salon.settings.cancellationHours },
+    salon: { name: salon.name, slug: salon.slug, phone: salon.phone, address: salon.address, timezone: salon.timezone, cancellationHours: cancellationHoursOf(booking, salon) },
     can: canDo(booking, salon, now, late),
     cancelCutoff: cancelCutoff(booking, salon),
     confirmedByCustomer: booking.history.some((h) => h.status === 'confirmed_by_customer'),
@@ -121,7 +119,7 @@ export function manageRouter() {
     const { booking, salon } = await loadManaged(req)
     if (booking.status !== 'booked') throw invalidStatus('Only a booked visit can be cancelled')
     if (now >= cancelCutoff(booking, salon)) {
-      throw new ApiError(409, 'CUTOFF_PASSED', `Cancelling is possible until ${salon.settings.cancellationHours} h before. Please call the salon.`)
+      throw new ApiError(409, 'CUTOFF_PASSED', `Cancelling is possible until ${cancellationHoursOf(booking, salon)} h before. Please call the salon.`)
     }
     const updated = await Booking.findOneAndUpdate(
       { _id: booking._id, status: 'booked' },

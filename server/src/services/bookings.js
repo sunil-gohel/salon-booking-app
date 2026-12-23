@@ -69,6 +69,7 @@ export async function createBooking({
     end,
     totalPaise,
     payment: { mode: paymentMode, paidPaise: 0, dueAtSalonPaise: totalPaise },
+    cancellationHours: salon.settings.cancellationHours,
     status,
     holdExpiresAt,
     idempotencyKey,

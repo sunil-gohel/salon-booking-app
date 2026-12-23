@@ -3,7 +3,7 @@
 // req.owner.salonId from that token. A salonId sent by the client is never used.
 import { Router } from 'express'
 import mongoose from 'mongoose'
-import { Service, Staff } from '../models/index.js'
+import { Booking, Service, Staff } from '../models/index.js'
 import { ApiError, badRequest } from '../lib/errors.js'
 import { requireOwner } from '../lib/auth.js'
 import { ownDoc, ownSalon } from '../lib/ownerScope.js'
@@ -12,7 +12,7 @@ import {
   cleanDates, cleanOpeningHours, cleanPhotos, cleanService, cleanStaff, isObject, mergeSettings,
 } from '../lib/ownerInput.js'
 import { setupGaps } from '../services/setup.js'
-import { bookingsNeedingAttention } from '../services/staffConflicts.js'
+import { bookingsNeedingAttention, bookingsOutsideSalon, mustBeAccepted } from '../services/staffConflicts.js'
 
 const invalid = (bad) => badRequest('Please check the highlighted fields', bad)
 const bodyOf = (req) => (isObject(req.body) ? req.body : {})
@@ -68,6 +68,7 @@ export function ownerRouter() {
 
   // 20. Update details, hours, closed dates, settings. slug and isLive are ignored:
   // the slug is in shared links and printed QR posters; isLive changes only via go-live.
+  // Visits outside new opening hours or on a closed date: 409 and acceptBookings, as for a stylist (25).
   router.patch('/salon', async (req, res) => {
     const body = bodyOf(req)
     const salon = await ownSalon(req)
@@ -99,8 +100,17 @@ export function ownerRouter() {
     if (body.closedDates !== undefined) changes.closedDates = cleanDates(body.closedDates, bad)
     if (body.photos !== undefined) changes.photos = cleanPhotos(body.photos, bad)
     if (body.settings !== undefined) changes.settings = mergeSettings(salon.toObject().settings, body.settings, bad)
+    const accepted = body.acceptBookings ?? []
+    if (!Array.isArray(accepted)) bad.push('acceptBookings')
 
     if (bad.length) throw invalid(bad)
+    const before = salon.toObject()
+    if (changes.openingHours || changes.closedDates) mustBeAccepted(await bookingsOutsideSalon(before, { ...before, ...changes }), accepted)
+    const { cancellationHours } = before.settings
+    if (changes.settings && changes.settings.cancellationHours !== cancellationHours) {
+      // A new rule is for new bookings. Those from before the field existed get the old one now.
+      await Booking.updateMany({ salonId: salon._id, cancellationHours: { $exists: false } }, { $set: { cancellationHours } })
+    }
     salon.set(changes)
     await salon.save()
     res.json({ salon: salonView(salon), bookingLink: bookingLink(salon.slug) })
@@ -181,10 +191,7 @@ export function ownerRouter() {
     if (bad.length) throw invalid(bad)
 
     const bookings = await bookingsNeedingAttention(await ownSalon(req), staff.toObject(), { ...staff.toObject(), ...fields })
-    if (bookings.some((b) => !accepted.includes(b.id))) {
-      const n = bookings.length
-      throw new ApiError(409, 'BOOKINGS_NEED_ATTENTION', `${n} ${n === 1 ? 'booking needs' : 'bookings need'} your attention first`, { bookings })
-    }
+    mustBeAccepted(bookings, accepted)
     staff.set(fields)
     await staff.save()
     res.json({ staff: staffView(staff) })

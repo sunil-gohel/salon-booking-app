@@ -60,7 +60,7 @@ No `customers` collection in MVP: customers book as guests. "3rd visit" in O4 is
 | timezone | String, default `"Asia/Kolkata"` | Slot engine works in local time |
 | openingHours | `[{ day: 0–6, open: "10:00", close: "21:00", closed: Boolean }]` | "Open now · Closes 9 pm", slot engine |
 | closedDates | `[String "YYYY-MM-DD"]` | Holidays → DateChip "Closed" |
-| settings.cancellationHours | Number, default 2 | Cancellation rule shown in C7 / C10 |
+| settings.cancellationHours | Number, default 2 | Cancellation rule for new bookings (C7); each booking keeps its own (§3.5) |
 | settings.bookingWindowDays | Number, default 14 | How far ahead the date strip goes |
 | settings.advance | `{ enabled: Boolean, amountPaise: Number }` | C7 option "Pay ₹200 advance" |
 | settings.payAtSalonAllowed | Boolean | C7 option "Pay at salon" |
@@ -108,6 +108,7 @@ Why `serviceIds` lives on staff, not on services: the owner edits skills per per
 | totalPaise | Number | SummaryCard total |
 | payment | `{ mode: "advance" \| "full" \| "at_salon", paidPaise, dueAtSalonPaise }` | "₹200 paid · ₹1,419 to collect" (BookingCard) |
 | status | see §4 | StatusPill, owner actions |
+| cancellationHours | Number | **Snapshot** of the salon's rule at booking time: a new rule in O9 is only for new bookings. Missing on bookings made before 2026-12-23, see docs/08 |
 | holdExpiresAt | Date | Only while `status = "held"` (10 min) |
 | manageTokenVersion | Number, default 0 | Bump to invalidate old "Manage booking" links |
 | reminderSentAt | Date | Exactly one reminder (24 h before) |
