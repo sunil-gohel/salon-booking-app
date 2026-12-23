@@ -124,6 +124,7 @@ describe('search', () => {
   })
 
   it('leaving the page while it waits: stays left; "Bookings" in the menu starts afresh', async () => {
+    setWide(true)
     const { router } = await openBookings('?q=meera')
     expect(screen.getByLabelText('Search').value).toBe('meera')
     await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'Bookings' })) })
@@ -149,6 +150,7 @@ describe('search', () => {
   })
 
   it('a phone number: Clear filters and "Bookings" in the menu drop it; an old bookmark loses it', async () => {
+    setWide(true)
     const { f, router } = await openBookings('?q=9825012345', {}, list([]))
     expect([url(router), screen.getByLabelText('Search').value]).toEqual(['', '9825012345'])
     expect(asked(f)).toEqual(['q=9825012345'])

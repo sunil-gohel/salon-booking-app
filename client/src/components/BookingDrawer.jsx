@@ -141,8 +141,8 @@ export function BookingDrawer({ id, version, today, onChanged, onMoved, onClose,
               )}
               <div className="flex flex-col gap-2 rounded-md border border-border-strong p-4">
                 <p className="text-body-strong">{[b.date === today ? 'Today' : formatDate(b.date), `${formatClock(b.time)} – ${formatClock(b.end)}`, b.staffName].filter(Boolean).join(' · ')}</p>
-                <ul className="text-caption text-text-secondary">
-                  {b.items.map((i, n) => <li key={n}>{i.name} <span aria-hidden="true">{formatPaise(i.pricePaise)}</span><span className="sr-only">{speakPaise(i.pricePaise)}</span></li>)}
+                <ul className="flex flex-col gap-2 text-caption text-text-secondary">
+                  {b.items.map((i, n) => <li key={n} className="flex justify-between gap-2"><span className="min-w-0 break-words">{i.name}</span><span aria-hidden="true">{formatPaise(i.pricePaise)}</span><span className="sr-only">{speakPaise(i.pricePaise)}</span></li>)}
                 </ul>
                 {b.status !== 'expired' && b.status !== 'cancelled' && <p className="text-caption">{paymentLine(b)}</p>}
               </div>

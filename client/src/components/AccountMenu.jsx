@@ -1,11 +1,13 @@
-// Log out, on every owner page: in the sidebar (Account), on a phone behind the menu button (AccountMenu).
+// Log out, on every owner page: in the sidebar (Account), on a phone behind the menu button (AccountMenu),
+// together with the other pages. Figma: Overlays, "O3 · Menu (sheet)".
 import { Menu } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { api } from '../lib/api.js'
 import { Banner } from './Banner.jsx'
 import { Button, ButtonLink } from './Button.jsx'
 import { IconButton } from './IconButton.jsx'
+import { OWNER_PAGES } from './ownerPages.js'
 import { Sheet } from './Sheet.jsx'
 
 function LogOut({ buttonClass = '', noteClass = '' }) {
@@ -48,29 +50,35 @@ export const Account = ({ email }) => (
   </section>
 )
 
+const ROW = 'w-full justify-start'
+
 /** @param {() => void} [onOpen]  @param {() => void} [onClose]  e.g. to hold back toasts meanwhile */
 export function AccountMenu({ salonName, email, onOpen, onClose }) {
   const headingId = useId()
   const button = useRef(null)
   const dialog = useRef(null)
   const [open, setOpen] = useState(false)
+  const here = useLocation().pathname.replace(/\/$/, '')
   return (
     <>
       <IconButton ref={button} className="-mr-2" icon={Menu} label="Account menu" aria-haspopup="dialog" onClick={() => { setOpen(true); onOpen?.() }} />
       {open && (
         <Sheet ref={dialog} labelledBy={headingId} onClose={() => { setOpen(false); button.current?.focus(); onClose?.() }}>
-          <div className="flex flex-col items-start gap-3">
-            <div className="max-w-full min-w-0">
+          <div className="flex flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-1">
               <h2 id={headingId} className="text-heading-h2 break-words">{salonName}</h2>
               <p className="text-caption break-words text-text-secondary">{email}</p>
             </div>
-            <ButtonLink variant="ghost" to="/owner/services">Services</ButtonLink>
-            <ButtonLink variant="ghost" to="/owner/staff">Staff</ButtonLink>
-            <ButtonLink variant="ghost" to="/owner/settings">Salon settings</ButtonLink>
-            <ButtonLink variant="ghost" to="/owner/share">Share booking link</ButtonLink>
+            <nav aria-label="Salon">
+              <ul className="flex flex-col gap-4">
+                {OWNER_PAGES.filter(([to]) => to !== here).map(([to, name, icon]) => (
+                  <li key={to}><ButtonLink variant="ghost" icon={icon} to={to} state={{ fromMenu: true }} className={ROW}>{name}</ButtonLink></li>
+                ))}
+              </ul>
+            </nav>
             {/* A line between them, so that nobody logs out by mistake. */}
-            <hr className="w-full border-t border-border-default" />
-            <LogOut />
+            <hr className="border-t border-border-default" />
+            <LogOut buttonClass={ROW} />
             {/* Esc and a tap outside close it. This one is for screen readers on a phone; it shows when it has the focus. */}
             <div className="sr-only child-focused:not-sr-only"><Button variant="secondary" onClick={() => dialog.current.close()}>Close</Button></div>
           </div>

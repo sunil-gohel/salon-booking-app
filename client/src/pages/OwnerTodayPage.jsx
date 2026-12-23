@@ -12,7 +12,7 @@ import { StatCard } from '../components/StatCard.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { WalkInSheet } from '../components/WalkInSheet.jsx'
 import { formatClock, formatDate, formatLongDate, formatPaise } from '../lib/format.js'
-import { useSalonClock } from '../lib/owner.js'
+import { useFocusAfterMenu, useSalonClock } from '../lib/owner.js'
 import { allBookings, groupBookings, movedToast, useToday } from '../lib/today.js'
 import { Bone } from './WithSalon.jsx'
 
@@ -23,7 +23,7 @@ function LiveStatus({ live, failed }) {
   if (live === null && !failed) return null // still connecting for the first time
   const ok = live && !failed
   return (
-    <span className={`inline-flex shrink-0 items-center gap-2 text-caption ${ok ? 'text-status-success' : 'text-status-warning'}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 text-caption ${ok ? 'text-status-success' : 'text-status-warning'}`}>
       <span aria-hidden="true" className={`rounded-full p-1 ${ok ? 'bg-status-success' : 'bg-status-warning'}`} />
       {ok ? 'Connected' : 'Reconnecting…'}
     </span>
@@ -110,6 +110,7 @@ export function Component() {
   const [openId, setOpenId] = useState(null)
   const [said, setSaid] = useState('')
   const heading = useRef(null)
+  useFocusAfterMenu(heading)
   const [walkIn, setWalkIn] = useState(false)
   const opener = useRef(null)
   const own = useRef({ ids: new Set(), toast: null }) // added or moved here: gets its own toast, not "New booking"
@@ -209,8 +210,8 @@ export function Component() {
       <header className={wide ? 'flex flex-wrap items-center justify-between gap-4' : 'flex flex-col gap-3 border-b border-border-default bg-bg-surface p-4'}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 ref={heading} tabIndex={-1} className="rounded-sm text-heading-h1 outline-border-focus focused:outline-width-strong focused:outline-offset-2">{`Today · ${wide ? formatLongDate(day) : formatDate(day)}`}</h1>
-            <p className="flex flex-wrap items-center gap-x-3 text-caption text-text-secondary"><span>{subtitle.join(' · ')}</span><LiveStatus live={live} failed={Boolean(error)} /></p>
+            <h1 ref={heading} tabIndex={-1} className={`rounded-sm ${wide ? 'text-heading-h1' : 'text-heading-h2'} outline-border-focus focused:outline-width-strong focused:outline-offset-2`}>{`Today · ${wide ? formatLongDate(day) : formatDate(day)}`}</h1>
+            <p className="flex flex-wrap items-center gap-x-2 text-caption text-text-secondary"><span>{subtitle.join(' · ')}</span><LiveStatus live={live} failed={Boolean(error)} /></p>
           </div>
           {!wide && <AccountMenu salonName={salon.name} email={email} onOpen={onSheetOpen} onClose={onSheetClosed} />}
         </div>

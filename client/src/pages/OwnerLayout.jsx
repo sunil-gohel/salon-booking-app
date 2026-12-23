@@ -1,31 +1,22 @@
-// The frame of every owner page: only for logged-in owners, with the menu.
-// On a phone the menu is under the page and log out is in the AccountMenu of Today.
-import { Calendar, House, Scissors, Settings, Share2, Users } from 'lucide-react'
+// The frame of every owner page: only for logged-in owners. From 768 with the sidebar; on a phone each page
+// has the same list behind the menu button of its header (AccountMenu).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { Account } from '../components/AccountMenu.jsx'
 import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
 import { NavItem } from '../components/NavItem.jsx'
+import { OWNER_PAGES } from '../components/ownerPages.js'
 import { api } from '../lib/api.js'
 import { loginUrl, useWide } from '../lib/owner.js'
 import { SLOW_AFTER } from '../lib/salon.js'
 import { Bone } from './WithSalon.jsx'
 
-const PAGES = [
-  ['/owner', 'Today', House],
-  ['/owner/bookings', 'Bookings', Calendar],
-  ['/owner/services', 'Services', Scissors],
-  ['/owner/staff', 'Staff', Users],
-  ['/owner/share', 'Share link', Share2],
-  ['/owner/settings', 'Settings', Settings],
-]
-
 function Menu() {
   return (
     <nav aria-label="Salon">
       <ul className="flex flex-col gap-1">
-        {PAGES.map(([to, name, icon]) => <li key={to}><NavItem to={to} end={to === '/owner'} icon={icon}>{name}</NavItem></li>)}
+        {OWNER_PAGES.map(([to, name, icon]) => <li key={to}><NavItem to={to} end={to === '/owner'} icon={icon}>{name}</NavItem></li>)}
       </ul>
     </nav>
   )
@@ -90,8 +81,8 @@ export function Component() {
           <Account email={me.owner.email} />
         </div>
       )}
-      <div key="page" className="min-w-0 flex-1"><Outlet context={context} /></div>
-      {!wide && <div key="menu-below" className="border-t border-border-default bg-bg-surface p-4 pb-16"><Menu /></div>}
+      {/* On a phone room for a Toast below the last row. */}
+      <div key="page" className={`min-w-0 flex-1 ${wide ? '' : 'pb-16'}`}><Outlet context={context} /></div>
     </div>
   )
 }

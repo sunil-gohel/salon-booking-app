@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useLocation } from 'react-router'
 import { nowIn } from './format.js'
 
 /** Where to go after the login. Only our own owner pages: `next` comes from the address bar. */
@@ -10,7 +11,7 @@ export const loginUrl = ({ pathname, search }) => {
   return from === '/owner' ? '/owner/login' : `/owner/login?next=${encodeURIComponent(from)}`
 }
 
-// From "tablet" on: sidebar and a column per stylist. Below: one list, the menu under it.
+// From "tablet" on: sidebar and a column per stylist. Below: one list, the menu behind a button.
 const minWidth = (query) => {
   const watch = (cb) => {
     const list = window.matchMedia?.(query)
@@ -22,6 +23,12 @@ const minWidth = (query) => {
 export const useWide = minWidth('(min-width: 768px)')
 /** From "desktop" on: room for a table (O6). */
 export const useDesktop = minWidth('(min-width: 1440px)')
+
+/** The menu sheet that led here is gone, and the focus with it. On the heading, a screen reader says the new page. */
+export function useFocusAfterMenu(heading) {
+  const { key, state } = useLocation()
+  useEffect(() => { if (state?.fromMenu) heading.current?.focus({ preventScroll: true }) }, [heading, key, state])
+}
 
 const TICK_MS = 15_000
 /** The salon's clock, running. @returns {{ date: string, clock: string }} "2026-12-14", "10:40" */

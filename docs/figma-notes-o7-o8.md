@@ -30,7 +30,7 @@ O8 details: 1. A tap on a day opens Day hours; times are Selects in 15-minute st
 ## Both
 - Closing with unsaved changes asks once; cancelling again throws them away. While saving, the sheet stays.
 - The setup warning of Today is on both pages and is read again after every save.
-- 1440: sidebar. Phone: arrow back to Today, the links under the page, and Services and Staff in the account menu.
+- 1440: sidebar. Phone: arrow back to Today and the account menu with all pages.
 
 ## Different from Figma, or not in it: please check
 - Not drawn: the reasons for leave, break, a day off and "Works here" off; "Your changes are not saved"; errors; the titles of the Banner.

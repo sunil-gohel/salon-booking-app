@@ -1,6 +1,24 @@
-# Figma notes — O4 Booking drawer: move and cancel
+# Figma notes — O4 Booking drawer
 
-Drawer: page 04 Wireframes, node `12:635`, described in `docs/figma-notes-o1-o3.md`. Both sheets are on 05 UI since 2026-12-23, section "UI · Owner · O4 sheets + O7 Services + O8 Staff (360)" `118:3720`: Move `118:3722`, Cancel `118:3819`, notes `118:4221`.
+## The drawer (`BookingDrawer.jsx`), 05 UI, section "UI · Owner · O4 Booking drawer (360)" `140:10875`
+Name (H2) + Close · phone, "3rd visit" and "Call" · box with day, time, stylist, services with prices, money · StatusPill · actions, gap 8.
+
+| Status | Buttons, first one primary |
+|---|---|
+| Booked | Check in, Start, Move to…, (No-show), Cancel booking |
+| Waiting | Start, Move to…, Cancel booking |
+| In chair | Complete |
+| Completed, No-show | none; "₹1,619 collected", "₹200 advance kept" |
+| Cancelled | none; "Cancelled by you · Stylist unwell", Info "Refund of ₹200 is on its way" |
+| Refund failed | Warning "Refund of ₹200 did not go through" / "Tried 5 times. …", "Try refund again" |
+
+- Which buttons there are comes only from `allowedActions` of the API; the drawer knows only their order and words. "No-show" comes once the visit should have started.
+- After a tap the drawer stays open, shows the new status, and the focus is on it.
+- No line about money when the booking is cancelled: the refund says it.
+
+# Move and cancel
+
+Both sheets are on 05 UI since 2026-12-23, section "UI · Owner · O4 sheets + O7 Services + O8 Staff (360)" `118:3720`: Move `118:3722`, Cancel `118:3819`, notes `118:4221`.
 
 ## Move booking (`MoveSheet.jsx`)
 Handle · "Move booking" · "Priya Shah · Haircut + Hair spa · 1h 45m. Now: Mon 14 Dec, 10:30 am with Shreya." · Stylist (OptionCards; "Current stylist"; "Doesn't do Hair spa" is disabled) · Day and Time with the date strip and chips of C5 (`TimePicker.jsx`) · sticky button · "Keep current time" · who tells the customer: "We email Priya the new time.", or "No email on file. Call Priya after the move: 98250 12345" with a `tel:` link.

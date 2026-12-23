@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changesSince, paymentLine } from '../lib/today.js'
-import { ANJALI, answerOwner, card, detail, done, loggedOut, meData, MEERA, NOW, openOwner, PRIYA, RAHUL, setWide, socket, todayData } from '../test/owner.jsx'
+import { ANJALI, answerOwner, card, detail, done, loggedOut, meData, MEERA, NOW, openOwner, PRIYA, RAHUL, salonData, setWide, socket, todayData } from '../test/owner.jsx'
 import { offline, ok, refuse } from '../test/salon.jsx'
 
 vi.mock('socket.io-client', () => import('../test/owner.jsx'))
@@ -66,14 +66,30 @@ describe('account menu on a phone', () => {
     await openToday()
     expect(screen.queryByRole('button', { name: /^Log out/ })).toBeNull() // not under the list any more
     await press('Account menu')
-    expect(names('link')).toEqual(['Services', 'Staff', 'Salon settings', 'Share booking link'])
-    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/owner/services', '/owner/staff', '/owner/settings', '/owner/share'])
+    expect(names('link')).toEqual(['Bookings', 'Services', 'Staff', 'Share link', 'Settings'])
+    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/owner/bookings', '/owner/services', '/owner/staff', '/owner/share', '/owner/settings'])
     expect(names('button')).toEqual(['Log out', 'Log out everywhere', 'Close'])
     expect(screen.getByRole('dialog').textContent).toContain('“Log out everywhere” signs out every phone and laptop right away.')
     await press('Close')
     await pass(10)
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement.getAttribute('aria-label')).toBe('Account menu')
+  })
+
+  it.each([
+    ['/owner/bookings', 'Bookings'], ['/owner/services', 'Services'], ['/owner/staff', 'Staff'], ['/owner/share', 'Share your booking link'], ['/owner/settings', 'Salon settings'],
+  ])('%s has the same menu, with the way to every other page, and the focus goes along', async (path, title) => {
+    answerOwner({ 'GET /owner/salon': ok(salonData()), 'GET /owner/services': ok({ services: [] }), 'GET /owner/staff': ok({ staff: [] }), 'GET /owner/bookings?from=2026-12-14&to=2026-12-14&page=1': ok({ bookings: [], total: 0, pages: 0 }) })
+    const router = await openOwner(path)
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(title)
+    expect(screen.queryByRole('navigation', { name: 'Salon' })).toBeNull() // not below the page any more
+    await press('Account menu')
+    const all = ['/owner', '/owner/bookings', '/owner/services', '/owner/staff', '/owner/share', '/owner/settings']
+    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(all.filter((p) => p !== path))
+    await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'Today' })) })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/owner'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(document.activeElement.textContent).toBe('Today · Mon 14 Dec'))
   })
 
   it.each([['Log out', 'POST /auth/logout'], ['Log out everywhere', 'POST /auth/logout?all=true']])('%s', async (name, request) => {
@@ -145,8 +161,9 @@ describe('live', () => {
   it('socket down: "Reconnecting…" and a look every 30 s, until it is back', async () => {
     const { fetch } = await openToday()
     await socket.emit('connect')
+    expect(screen.getByText('Connected').className).toContain('text-status-success')
     await socket.emit('disconnect')
-    expect(screen.getByText('Reconnecting…')).toBeTruthy()
+    expect(screen.getByText('Reconnecting…').className).toContain('text-status-warning')
     const before = fetch.count(TODAY)
     await pass(61_000)
     expect(fetch.count(TODAY)).toBeGreaterThanOrEqual(before + 2)
@@ -325,7 +342,7 @@ describe('O4 drawer', () => {
     await press(/Priya Shah/)
     const text = (await screen.findByRole('dialog', { name: 'Priya Shah' })).textContent
     expect(modal).toHaveBeenCalled()
-    for (const part of ['98250 12345 · 3rd visit', 'Today · 10:30 am – 12:15 pm · Shreya', 'Hair spa ₹900', '₹200 paid · ₹1,419 to collect']) expect(text).toContain(part)
+    for (const part of ['98250 12345 · 3rd visit', 'Today · 10:30 am – 12:15 pm · Shreya', 'Hair spa₹900', '₹200 paid · ₹1,419 to collect']) expect(text).toContain(part)
     expect(screen.getByRole('link', { name: 'Call Priya Shah' }).getAttribute('href')).toBe('tel:+919825012345')
     modal.mockRestore()
   })
