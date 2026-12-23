@@ -8,7 +8,8 @@ const two = (n) => String(n).padStart(2, '0')
 /** Every quarter of an hour from 6 am to 11:45 pm: the slots start on these marks too. */
 export const TIMES = Array.from({ length: 72 }, (_, i) => `${two(6 + Math.floor(i / 4))}:${two((i % 4) * 15)}`)
 
-const openOn = (salon, day) => salon.openingHours.find((h) => h.day === day && !h.closed)
+/** The salon's hours that day, or nothing. */
+export const openOn = (salon, day) => salon.openingHours.find((h) => h.day === day && !h.closed)
 export const salonOpen = (salon, day) => Boolean(openOn(salon, day))
 
 const plain = (breaks) => breaks.map(({ start, end }) => ({ start, end }))
@@ -40,6 +41,8 @@ export const hoursOf = (week) => ({
 
 /** The breaks the form edits: those of the first working day. */
 export const breaksOf = (week) => plain(working(week)[0]?.breaks ?? [])
+/** @returns {string|false} */
+export const rangeError = ({ start, end }) => start >= end && 'Must be later than the start'
 /** One edit sets the breaks of every day; days off too, for when they are switched on. */
 export const withBreaks = (week, breaks) => week.map((d) => ({ ...d, breaks: plain(breaks) }))
 
@@ -47,14 +50,6 @@ export const withBreaks = (week, breaks) => week.map((d) => ({ ...d, breaks: pla
 export function copyFirst(week) {
   const { start, end, breaks } = working(week)[0]
   return week.map((d) => (d.on ? { ...d, start, end, breaks: plain(breaks) } : d))
-}
-
-/** All mistakes: { "1": "…", "break.0": "…" } = Monday, the first break. */
-export function weekErrors(week) {
-  const errors = {}
-  for (const { day, start, end } of working(week)) if (start >= end) errors[day] = 'Must be later than the start'
-  breaksOf(week).forEach((b, i) => { if (b.start >= b.end) errors[`break.${i}`] = 'Must be later than the start' })
-  return errors
 }
 
 /** The first usual break that fits into the day and is not there yet. */

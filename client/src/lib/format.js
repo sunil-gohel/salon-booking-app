@@ -35,6 +35,11 @@ export function formatClock(time) {
 }
 
 // ("10:30", "13:15") → "10:30 – 1:15": on a booking card the day makes am / pm clear
+/** "8:15 – 9:00 pm", "11:30 am – 12:15 pm" */
+export function formatClockSpan(start, end) {
+  const [a, b] = [formatClock(start), formatClock(end)]
+  return `${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a} – ${b}`
+}
 export const formatClockRange = (start, end) => [start, end].map((t) => formatClock(t).slice(0, -3)).join(' – ')
 
 // "+919825012345" → "98250 12345"; any other number as it is

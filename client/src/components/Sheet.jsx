@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react'
  */
 export function Sheet({ ref, labelledBy, onClose, onCancel, children }) {
   useEffect(() => { ref.current.showModal() }, [ref])
+  // scroll-padding: what gets the focus must not end up behind a sticky Save (FormSheet).
   // The content fills the dialog, so only the dark part has the dialog itself as target.
   // The finger must also go down there: selecting text and letting go outside must not close it.
   const downOutside = useRef(false)
@@ -25,7 +26,7 @@ export function Sheet({ ref, labelledBy, onClose, onCancel, children }) {
       onClose={onClose}
       onPointerDown={(e) => { downOutside.current = outside(e) }}
       onClick={onClick}
-      className="mx-auto mt-auto mb-0 w-full max-w-customer rounded-t-lg bg-bg-surface text-text-primary backdrop:bg-overlay-scrim"
+      className="mx-auto mt-auto mb-0 w-full max-w-customer [scroll-padding-bottom:6rem] rounded-t-lg bg-bg-surface text-text-primary backdrop:bg-overlay-scrim"
     >
       <div className="flex flex-col gap-4 p-4">
         <div aria-hidden="true" className="h-1 w-10 self-center rounded-full bg-border-default" />

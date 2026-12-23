@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breakLines, copyFirst, hoursOf, leaveChip, nextBreak, TIMES, weekErrors, weekLines, weekOf, withBreaks } from './hours.js'
+import { breakLines, copyFirst, hoursOf, leaveChip, nextBreak, TIMES, weekLines, weekOf, withBreaks } from './hours.js'
 
 const salon = { openingHours: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, open: '10:00', close: '20:00', closed: day === 2 })), closedDates: ['2026-12-25'] }
 const ravi = { weeklyHours: [{ day: 1, start: '12:00', end: '19:00' }], breaks: [{ day: 1, start: '15:00', end: '16:00' }], leaves: [] }
@@ -28,13 +28,6 @@ describe('the week in the form', () => {
   it('one break for every day; only the part within the hours is sent', () => {
     const week = withBreaks(weekOf(salon, { ...ravi, weeklyHours: [1, 3, 4].map((n) => ({ day: n, start: ['', '10:00', '', '13:30', '16:00'][n], end: '19:00' })) }), [{ start: '13:00', end: '14:00' }])
     expect(hoursOf(week).breaks).toEqual([{ day: 1, start: '13:00', end: '14:00' }, { day: 3, start: '13:30', end: '14:00' }])
-  })
-
-  it('every mistake at once; a day off has none', () => {
-    const week = withBreaks(weekOf(salon, ravi), [{ start: '15:00', end: '16:00' }, { start: '16:00', end: '16:00' }])
-    Object.assign(day(week, 3), { on: true, start: '18:00', end: '10:00' })
-    Object.assign(day(week, 4), { start: '18:00', end: '10:00' })
-    expect(weekErrors(week)).toEqual({ 'break.1': 'Must be later than the start', 3: 'Must be later than the start' })
   })
 
   it('a new break is a usual one that fits and is not there yet', () => {

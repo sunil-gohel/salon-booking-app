@@ -2,17 +2,18 @@
 import { useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { paiseToRupees, rupeesToPaise } from '../lib/format.js'
-import { FilterChip } from './FilterChip.jsx'
 import { FormSheet } from './FormSheet.jsx'
 import { Input } from './Input.jsx'
+import { Select } from './Select.jsx'
 import { Toggle } from './Toggle.jsx'
 
 const DURATIONS = Array.from({ length: 32 }, (_, i) => (i + 1) * 15) // 15 min to 8 h
+const NEW = '+' // the option "New category…"
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 const ERRORS = {
   name: 'Enter a name, e.g. Haircut',
-  category: 'Use at most 40 letters',
+  category: 'Enter a category, at most 40 letters',
   durationMin: 'Choose how long it takes',
   pricePaise: 'Enter a price in ₹, e.g. 500',
 }
@@ -32,6 +33,7 @@ export function ServiceSheet({ service, categories, onSaved, onClose, onLoggedOu
     isActive: service?.isActive ?? true,
   }))
   const [form, setForm] = useState(first)
+  const [typing, setTyping] = useState(!categories.length) // a new category
   const [wrong, setWrong] = useState([])
   const [failure, setFailure] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -58,7 +60,7 @@ export function ServiceSheet({ service, categories, onSaved, onClose, onLoggedOu
       isActive: form.isActive,
     }
     setFailure(null)
-    const missing = [!body.name && 'name', !form.durationMin && 'durationMin', pricePaise === null && 'pricePaise'].filter(Boolean)
+    const missing = [!body.name && 'name', typing && categories.length > 0 && !category && 'category', !form.durationMin && 'durationMin', pricePaise === null && 'pricePaise'].filter(Boolean)
     if (missing.length) return mark(missing)
     sending.current = true
     setBusy(true)
@@ -83,18 +85,21 @@ export function ServiceSheet({ service, categories, onSaved, onClose, onLoggedOu
       busy={busy} failure={failure} saveLabel="Save service" onSave={save} onClose={onClose}
     >
       <Input label="Service name" autoComplete="off" maxLength={80} value={form.name} onChange={(e) => change('name', e.target.value)} {...field('name')} />
-      <div className="flex flex-col gap-3">
-        <Input label="Category" helperText={categories.length ? 'Pick one or type a new category' : 'E.g. Hair, Skin or Nails'} autoComplete="off" maxLength={40} value={form.category} onChange={(e) => change('category', e.target.value)} {...field('category')} />
-        {categories.length > 0 && (
-          <div role="group" aria-label="Your categories" className="flex flex-wrap gap-2">
-            {categories.map((c) => <FilterChip key={c} label={c} selected={same(c, form.category)} onToggle={() => change('category', same(c, form.category) ? '' : c)} />)}
-          </div>
-        )}
-      </div>
-      <Input as="select" label="Duration" helperText="15-minute steps; this blocks the stylist's time" value={form.durationMin} onChange={(e) => change('durationMin', e.target.value)} {...field('durationMin')}>
+      {categories.length > 0 && (
+        <Select
+          label="Category" value={typing ? NEW : form.category} {...(!typing && field('category'))}
+          onChange={(e) => { setTyping(e.target.value === NEW); change('category', e.target.value === NEW ? '' : e.target.value) }}
+        >
+          <option value="">No category</option>
+          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value={NEW}>New category…</option>
+        </Select>
+      )}
+      {typing && <Input label={categories.length ? 'New category' : 'Category'} autoFocus={categories.length > 0} helperText="E.g. Hair, Skin or Nails" autoComplete="off" maxLength={40} value={form.category} onChange={(e) => change('category', e.target.value)} {...field('category')} />}
+      <Select label="Duration" helperText="15-minute steps; this blocks the stylist's time" value={form.durationMin} onChange={(e) => change('durationMin', e.target.value)} {...field('durationMin')}>
         <option value="" disabled>Choose</option>
         {durations.map((min) => <option key={min} value={min}>{`${min} min`}</option>)}
-      </Input>
+      </Select>
       <Input label="Price" prefix="₹" inputMode="decimal" autoComplete="off" value={form.price} onChange={(e) => change('price', e.target.value)} {...field('pricePaise')} />
       <Toggle label="Show online" description="Customers can book it from your link" checked={form.isActive} onToggle={() => change('isActive', !form.isActive)} />
     </FormSheet>

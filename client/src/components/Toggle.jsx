@@ -28,13 +28,12 @@ export function Toggle({ label, description, checked = false, disabled = false, 
  * The same row with two targets (O7, the days of O8): the words open something, only the switch switches.
  * @param {string} switchLabel  the name of the switch, e.g. "Haircut, shown online"
  * @param {string} openLabel  the name of the words, e.g. "Edit Haircut, 45 minutes"; must contain the label
- * @param {boolean} [expanded]  if it opens fields right below
  */
-export function ToggleRow({ label, description, checked, switchLabel, openLabel, expanded, onOpen, onToggle }) {
+export function ToggleRow({ label, description, checked, switchLabel, openLabel, onOpen, onToggle }) {
   return (
     <div className="flex min-h-control items-center gap-3">
       <button
-        type="button" aria-label={openLabel} aria-expanded={expanded} onClick={onOpen}
+        type="button" aria-label={openLabel} onClick={onOpen}
         className="flex min-h-touch min-w-0 flex-1 cursor-pointer items-center rounded-sm text-left outline-border-focus hovered:text-text-brand focused:outline-width-strong focused:outline-offset-2"
       >
         <Words label={label} description={description} />

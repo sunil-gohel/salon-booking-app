@@ -13,7 +13,20 @@ import { useSalonClock } from '../lib/owner.js'
 import { useOwnerData, withSaved } from '../lib/ownerData.js'
 import { Bone } from './WithSalon.jsx'
 
-const Chip = ({ children }) => <p className="rounded-full bg-status-warning-subtle px-2 py-1 text-caption">{children}</p>
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-3'
+
+function StaffCard({ person: s, heading: Heading = 'h2', onEdit, children }) {
+  return (
+    <li className="flex flex-col gap-1 rounded-md border border-border-strong bg-bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <Heading className="min-w-0 text-body-strong break-words">{s.name}</Heading>
+        <Button variant="ghost" id={`edit-${s.id}`} aria-label={`Edit ${s.name}`} onClick={onEdit}>Edit</Button>
+      </div>
+      {s.role && <p className="text-caption break-words text-text-secondary">{s.role}</p>}
+      {children}
+    </li>
+  )
+}
 
 export function Component() {
   const { salon: { timezone }, wide, onLoggedOut } = useOutletContext()
@@ -24,13 +37,15 @@ export function Component() {
   const [saves, setSaves] = useState(0) // the setup warning looks again after each
   const opener = useRef(null)
   const addButton = useRef(null)
-  const staff = data?.staff.toSorted((a, b) => b.isActive - a.isActive) // whoever has left comes last
+  const staff = data?.staff
+  const left = staff?.filter((s) => !s.isActive) ?? []
 
   const open = (e, next) => { opener.current = e.currentTarget; toast.close(); setSheet(next) }
   function closeSheet() {
     setSheet(null)
-    // The button of the empty state is gone after the first stylist.
-    setTimeout(() => (opener.current?.isConnected ? opener : addButton).current?.focus())
+    // "Works here" moves the card to the other list, with a new button. The one of the empty state is gone after the first stylist.
+    const again = () => document.getElementById(`edit-${sheet.person?.id}`) ?? addButton.current
+    setTimeout(() => (opener.current?.isConnected ? opener.current : again())?.focus())
   }
   function saved(person, left) {
     setData((d) => ({ ...d, staff: withSaved(d.staff, person) }))
@@ -67,20 +82,26 @@ export function Component() {
         )}
         {staff?.length > 0 && (
           <>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-3">
-              {staff.map((s) => (
-                <li key={s.id} className="flex flex-col gap-1 rounded-md border border-border-strong bg-bg-surface p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="min-w-0 text-body-strong break-words">{s.name}</h2>
-                    <Button variant="ghost" aria-label={`Edit ${s.name}`} onClick={(e) => open(e, { person: s })}>Edit</Button>
-                  </div>
-                  {s.role && <p className="text-caption break-words text-text-secondary">{s.role}</p>}
+            <ul className={GRID}>
+              {staff.filter((s) => s.isActive).map((s) => (
+                <StaffCard key={s.id} person={s} onEdit={(e) => open(e, { person: s })}>
                   {weekLines(s, data.salon).map((line) => <p key={line} className="text-caption text-text-secondary">{line}</p>)}
-                  {leaveChip(s, date) && <Chip>{leaveChip(s, date)}</Chip>}
-                  {!s.isActive && <Chip>Not working here</Chip>}
-                </li>
+                  {leaveChip(s, date) && <p className="rounded-full bg-status-warning-subtle px-2 py-1 text-caption">{leaveChip(s, date)}</p>}
+                </StaffCard>
               ))}
             </ul>
+            {left.length > 0 && (
+              <section aria-labelledby="left" className="flex flex-col gap-3">
+                <h2 id="left" className="text-body-strong">Not working here</h2>
+                <ul className={GRID}>
+                  {left.map((s) => (
+                    <StaffCard key={s.id} person={s} heading="h3" onEdit={(e) => open(e, { person: s })}>
+                      <p className="text-caption text-text-secondary">Hidden from customers · old bookings keep the name</p>
+                    </StaffCard>
+                  ))}
+                </ul>
+              </section>
+            )}
             <p className="text-caption text-text-secondary">Hours, breaks and leave decide which times customers can book.</p>
           </>
         )}
