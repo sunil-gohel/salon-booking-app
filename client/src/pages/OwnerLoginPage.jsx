@@ -108,7 +108,7 @@ export function Component() {
     const email = values.email.trim()
     try {
       await api.post(signup ? '/auth/signup' : '/auth/login', signup ? { name: name.trim(), salonName: salonName.trim(), email, password } : { email, password })
-      navigate(next, { replace: true })
+      navigate(signup ? '/owner/setup' : next, { replace: true })
     } catch (err) {
       sending.current = false
       setBusy(false)

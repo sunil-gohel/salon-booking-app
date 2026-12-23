@@ -1,10 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, matchRoutes, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SOON } from './pages/OwnerSoonPage.jsx'
 import { routes } from './routes.jsx'
 import { ToastProvider } from './components/Toast.jsx'
-import { answerOwner, loggedOut } from './test/owner.jsx'
+import { answerOwner, loggedOut, salonData } from './test/owner.jsx'
 import { answer, manageData, ok } from './test/salon.jsx'
 
 vi.mock('socket.io-client', () => import('./test/owner.jsx'))
@@ -12,7 +11,7 @@ vi.mock('socket.io-client', () => import('./test/owner.jsx'))
 afterEach(() => vi.unstubAllGlobals())
 
 const open = async (path) => {
-  if (path.startsWith('/owner')) answerOwner(/login|signup/.test(path) ? { 'GET /auth/me': loggedOut } : { 'GET /owner/services': ok({ services: [] }), 'GET /owner/staff': ok({ staff: [] }) })
+  if (path.startsWith('/owner')) answerOwner(/login|signup/.test(path) ? { 'GET /auth/me': loggedOut } : { 'GET /owner/services': ok({ services: [] }), 'GET /owner/staff': ok({ staff: [] }), 'GET /owner/salon': ok(salonData()) })
   else answer(path.startsWith('/m/') ? ok(manageData()) : ok())
   render(<ToastProvider><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></ToastProvider>)
   return (await screen.findByRole('heading', { level: 1 })).textContent
@@ -27,7 +26,9 @@ describe('routes', () => {
     ['/owner/signup', 'Get your salon online'],
     ['/owner/services', 'Services'],
     ['/owner/staff', 'Staff'],
-    ...Object.entries(SOON).map(([path, [title]]) => [`/owner/${path}`, title]),
+    ['/owner/settings', 'Salon settings'],
+    ['/owner/share', 'Share your booking link'],
+    ['/owner/setup', 'Set up your salon'],
     ['/', 'SalonBook'],
     ['/nothing/here', 'Page not found'],
   ])('%s → %s', async (path, heading) => {

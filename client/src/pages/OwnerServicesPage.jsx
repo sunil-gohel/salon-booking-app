@@ -2,8 +2,8 @@
 import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router'
-import { Banner } from '../components/Banner.jsx'
 import { Button } from '../components/Button.jsx'
+import { EmptyBox, LoadState } from '../components/OwnerParts.jsx'
 import { OwnerPageHeader } from '../components/OwnerPageHeader.jsx'
 import { ServiceSheet } from '../components/ServiceSheet.jsx'
 import { SetupWarning } from '../components/SetupWarning.jsx'
@@ -12,7 +12,6 @@ import { ToggleRow } from '../components/Toggle.jsx'
 import { api } from '../lib/api.js'
 import { formatPaise, speakDuration, speakPaise } from '../lib/format.js'
 import { useOwnerData, withSaved } from '../lib/ownerData.js'
-import { Bone } from './WithSalon.jsx'
 
 /** [["Hair", […]], …] in the order of the salon; without a category at the end. */
 function byCategory(services) {
@@ -72,24 +71,11 @@ export function Component() {
       </OwnerPageHeader>
       <div className={`flex flex-col gap-6 ${wide ? '' : 'p-4'}`}>
         <SetupWarning version={saves} onLoggedOut={onLoggedOut} />
-        {!data && error && (
-          <>
-            <Banner variant="error" title="Could not load your services" message={error.message} />
-            <Button variant="secondary" className="self-start" onClick={retry}>Retry</Button>
-          </>
-        )}
-        {!data && !error && (
-          <>
-            <p role="status" className="sr-only">Loading…</p>
-            <div aria-hidden="true" className="flex flex-col gap-3"><Bone className="h-16" /><Bone className="h-16" /><Bone className="h-16" /></div>
-          </>
-        )}
+        <LoadState data={data} error={error} what="your services" onRetry={retry} />
         {services?.length === 0 && (
-          <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border-strong px-4 py-8 text-center">
-            <h2 className="text-body-strong">No services yet</h2>
-            <p className="text-text-secondary">Customers choose from this list and see the price before they book.</p>
+          <EmptyBox title="No services yet" text="Customers choose from this list and see the price before they book.">
             <Button icon={Plus} onClick={(e) => open(e, {})}>Add your first service</Button>
-          </div>
+          </EmptyBox>
         )}
         {services?.length > 0 && (
           <>

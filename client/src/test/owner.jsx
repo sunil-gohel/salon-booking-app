@@ -1,6 +1,6 @@
 // A fake API and a fake socket for the owner pages. In the test file:
 //   vi.mock('socket.io-client', () => import('../test/owner.jsx'))
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
 import { ToastProvider } from '../components/Toast.jsx'
@@ -12,6 +12,15 @@ export const NOW = '2026-12-14T05:10:00.000Z' // 10:40 am in India, Mon 14 Dec
 export const meData = (salon = {}) => ({
   owner: { id: 'o1', name: 'Meera Patel', email: 'meera@example.com' },
   salon: { id: 's1', name: 'Glow Studio', slug: 'glow-studio', isLive: true, timezone: 'Asia/Kolkata', area: 'Satellite', city: 'Ahmedabad', ...salon },
+})
+/** GET /owner/salon: Glow Studio, Mon–Sun 10–20, Tue closed. @param {object} [salon]  other values  @param {string[]} [setupGaps] */
+export const salonData = ({ settings, ...salon } = {}, setupGaps = []) => ({
+  salon: {
+    id: 's1', name: 'Glow Studio', slug: 'glow-studio', phone: '+919825012345', timezone: 'Asia/Kolkata', address: { line: '12 CG Road', area: 'Satellite', city: 'Ahmedabad' },
+    openingHours: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, open: '10:00', close: '20:00', closed: day === 2 })), closedDates: [], isLive: true, photos: [], ...salon,
+    settings: { cancellationHours: 2, bookingWindowDays: 14, advance: { enabled: true, amountPaise: 20000 }, payAtSalonAllowed: true, dailySummaryEmail: true, ...settings },
+  },
+  bookingLink: 'http://localhost:5180/s/glow-studio', setupGaps,
 })
 export const card = (id, customer, time, end, status = 'booked', over = {}) => ({
   id, customer, time, end, status, serviceLabel: 'Haircut + 1', source: 'online', paidPaise: 20000, dueAtSalonPaise: 141900, ...(status === 'waiting' && { waitingSince: '10:28' }), ...over,
@@ -75,3 +84,14 @@ export async function openOwner(path = '/owner') {
   await act(async () => { render(<ToastProvider><RouterProvider router={router} /></ToastProvider>) })
   return router
 }
+
+/** The sheet on top, or the page. jsdom does not make the rest inert, so the tests look only there. */
+export const top = () => within([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body)
+export const tap = (name, role = 'button') => act(async () => { fireEvent.click(top().getByRole(role, { name })) })
+export const pass = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+export const sheetName = () => document.getElementById([...document.querySelectorAll('dialog[open]')].at(-1)?.getAttribute('aria-labelledby'))?.textContent
+export const toastText = () => [...document.querySelectorAll('.shadow-toast p')].map((t) => t.textContent).join()
+export const type = (label, value) => fireEvent.change(top().getByLabelText(label), { target: { value } })
+export const fieldErrors = () => [...document.querySelectorAll('[aria-invalid]')].map((f) => document.getElementById(f.getAttribute('aria-describedby')).textContent)
+/** Fake clock at NOW; the timers go on by themselves. */
+export const fakeClock = () => vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'], now: new Date(NOW), shouldAdvanceTime: true })

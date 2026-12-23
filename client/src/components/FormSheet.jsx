@@ -41,3 +41,14 @@ export function FormSheet({ ref, title, dirty, busy, failure, saveLabel = 'Save'
     </Sheet>
   )
 }
+
+/** A part of the form with its own title. @param {string} id  of the title */
+export const Part = ({ id, title, text, children }) => (
+  <section aria-labelledby={id} className="flex flex-col gap-3">
+    <div className="flex flex-col gap-1">
+      <h3 id={id} className="text-body-strong break-words">{title}</h3>
+      {text && <p className="text-caption text-text-secondary">{text}</p>}
+    </div>
+    {children}
+  </section>
+)

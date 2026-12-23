@@ -109,11 +109,11 @@ describe('O1 Sign up', () => {
     expect(fetch.count('POST /auth/signup')).toBe(0)
   })
 
-  it('success → /owner', async () => {
+  it('success → the setup of the salon', async () => {
     const { fetch, router } = await openLogin({ 'POST /auth/signup': ok(meData()), 'GET /auth/me': [loggedOut, ok(meData())] }, '/owner/signup')
     fill()
     await press('Create account · free')
-    await waitFor(() => expect(path(router)).toBe('/owner'))
+    await waitFor(() => expect(path(router)).toBe('/owner/setup'))
     expect(JSON.parse(fetch.mock.calls.find(([u]) => u.endsWith('/signup'))[1].body)).toEqual({ name: 'Meera Patel', salonName: 'Glow Studio', email: 'meera@example.com', password: 'secret-123' })
   })
 

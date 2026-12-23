@@ -13,6 +13,8 @@ import { ServiceCard } from '../components/ServiceCard.jsx'
 import { FilterChip, FilterRadio } from '../components/FilterChip.jsx'
 import { StatCard } from '../components/StatCard.jsx'
 import { StatusPill } from '../components/StatusPill.jsx'
+import { SettingRow } from '../components/SettingRow.jsx'
+import { ShareLink } from '../components/ShareLink.jsx'
 import { Stepper } from '../components/Stepper.jsx'
 import { StickyFooter } from '../components/StickyFooter.jsx'
 import { SummaryCard } from '../components/SummaryCard.jsx'
@@ -123,6 +125,18 @@ export function Component() {
 
       <Section title="Stepper">
         <div className="grid gap-6 tablet:grid-cols-2">{[1, 2, 3, 4].map((n) => <Stepper key={n} current={n} />)}</div>
+      </Section>
+
+      <Section title="Stepper (O2), SettingRow">
+        <div className="flex max-w-customer flex-col gap-4">
+          <Stepper current={2} steps={['Salon', 'Services', 'Staff & hours', 'Share link']} label="Setup progress" />
+          <SettingRow label="Opening hours" lines={['Mon–Sat 10 am – 9 pm', 'Sun closed']} onOpen={() => {}} />
+          <SettingRow label="Slot hold during payment" lines={['10 minutes (fixed)']} />
+        </div>
+      </Section>
+
+      <Section title="ShareLink">
+        <div className="max-w-customer"><ShareLink salonName="Glow Unisex Salon" link="https://example.com/s/glow-unisex-salon" /></div>
       </Section>
 
       <Section title="SummaryCard">

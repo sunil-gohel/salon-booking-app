@@ -33,6 +33,13 @@ export function weekOf(salon, staff) {
   return week.map((d) => (d.on ? d : { ...d, breaks: breaksOf(week) }))
 }
 
+/** O9: the salon's own week in the same form. A new salon starts with 10 to 8 on every day. */
+export const salonWeek = (salon) => WEEK.map((day) => {
+  const h = salon.openingHours.find((x) => x.day === day)
+  return { day, on: h ? !h.closed : !salon.openingHours.length, start: h?.open ?? '10:00', end: h?.close ?? '20:00', breaks: [] }
+})
+export const openingHoursOf = (week) => week.map(({ day, on, start, end }) => ({ day, open: start, close: end, closed: !on }))
+
 /** @returns {{ weeklyHours: object[], breaks: object[] }} for the API */
 export const hoursOf = (week) => ({
   weeklyHours: working(week).map(({ day, start, end }) => ({ day, start, end })),
@@ -89,6 +96,21 @@ export function weekLines(staff, salon) {
   const days = working(weekOf(salon, staff)).filter((d) => salonOpen(salon, d.day))
   if (!days.length) return ['No working days']
   return grouped(days, (d) => [`${short(d.start)} – ${short(d.end)}`, d.breaks.length && `Break ${d.breaks.map(shortRange).join(', ')}`].filter(Boolean).join(' · ')).map((g) => g.join(' · '))
+}
+
+/** O9: "Mon–Sat 10 am – 9 pm", "Sun closed". Never set: nothing. */
+export function openingLines(salon) {
+  if (!salon.openingHours.length) return []
+  const week = salonWeek(salon)
+  const off = week.filter((d) => !d.on).map((d) => d.day)
+  if (off.length === week.length) return ['Closed on every day']
+  return [...grouped(working(week), (d) => `${short(d.start)} – ${short(d.end)}`).map((g) => g.join(' ')), ...(off.length ? [`${dayNames(off)} closed`] : [])]
+}
+
+/** O9: "Closed Fri 25 Dec +2 more", or nothing. */
+export function closedLine(salon, today) {
+  const [next, ...more] = salon.closedDates.filter((d) => d >= today).sort()
+  return next && `Closed ${formatDate(next)}${more.length ? ` +${more.length} more` : ''}`
 }
 
 /** The form: "3–4 pm on working days", or by day where they differ. */

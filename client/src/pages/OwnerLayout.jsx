@@ -73,6 +73,10 @@ export function Component() {
       </main>
     )
   }
+  // The name in the sidebar follows a change in the settings.
+  const onSalonSaved = ({ name, isLive, address }) => setMe((m) => ({ ...m, salon: { ...m.salon, name, isLive, area: address?.area, city: address?.city } }))
+  const context = { salon: me.salon, email: me.owner.email, wide, onLoggedOut, onSalonSaved }
+  if (/^\/owner\/setup\/?$/.test(location.pathname)) return <Outlet context={context} /> // O2: one thing at a time, no menu
   const place = [me.salon.area, me.salon.city].filter(Boolean).join(', ')
   return (
     <div className={wide ? 'flex min-h-dvh' : 'flex flex-col'}>
@@ -86,7 +90,7 @@ export function Component() {
           <Account email={me.owner.email} />
         </div>
       )}
-      <div key="page" className="min-w-0 flex-1"><Outlet context={{ salon: me.salon, email: me.owner.email, wide, onLoggedOut }} /></div>
+      <div key="page" className="min-w-0 flex-1"><Outlet context={context} /></div>
       {!wide && <div key="menu-below" className="border-t border-border-default bg-bg-surface p-4 pb-16"><Menu /></div>}
     </div>
   )

@@ -16,8 +16,9 @@ export const routes = [
       page('services', () => import('./pages/OwnerServicesPage.jsx')), // O7
       page('staff', () => import('./pages/OwnerStaffPage.jsx')), // O8
       page('bookings', () => import('./pages/OwnerBookingsPage.jsx')), // O6
-      ...['settings', 'share']
-        .map((path) => page(path, () => import('./pages/OwnerSoonPage.jsx'))), // O9, O10
+      page('settings', () => import('./pages/OwnerSettingsPage.jsx')), // O9
+      page('share', () => import('./pages/OwnerSharePage.jsx')), // O10
+      page('setup', () => import('./pages/OwnerSetupPage.jsx')), // O2
     ],
   },
   // Vite replaces DEV with false in the build, so this page and its import are dropped there.

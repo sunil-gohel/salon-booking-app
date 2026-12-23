@@ -31,20 +31,29 @@ export function SetupWarning({ version, onLoggedOut }) {
   useEffect(() => {
     let current = true
     async function look() {
-      const { setupGaps: gaps } = await api.get('/owner/salon')
+      const { setupGaps: gaps, salon } = await api.get('/owner/salon')
       const staff = gaps.includes('staff') ? (await api.get('/owner/staff')).staff : undefined // to name the stylist
-      if (current) setSetup(gapsToShow(gaps, staff))
+      if (current) setSetup({ live: salon?.isLive !== false, gaps: gapsToShow(gaps, staff) })
     }
     // Only a hint: if it cannot be read, the day itself is what counts.
     look().catch((err) => { if (current && err.code === 'UNAUTHENTICATED') onLoggedOut() })
     return () => { current = false }
   }, [version, onLoggedOut])
-  if (!setup?.length) return null
-  const why = joinWords(setup.map(([reason]) => reason), 'and')
+  if (!setup || (setup.live && !setup.gaps.length)) return null
+  const why = joinWords(setup.gaps.map(([reason]) => reason), 'and')
+  const Why = why && `${why[0].toUpperCase()}${why.slice(1)}`
+  if (!setup.live) {
+    return (
+      <div className="flex flex-col gap-1">
+        <Banner variant="warning" title="Your salon is not live yet" message={why ? `${Why}. Customers can book once this is done and you go live.` : 'Everything is ready. Go live, then customers can book.'} />
+        <ButtonLink variant="ghost" to="/owner/setup" className="self-start">Finish setup</ButtonLink>
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-1">
-      <Banner variant="warning" title="Customers can't book right now" message={`${why[0].toUpperCase()}${why.slice(1)}, so your booking link shows no times.`} />
-      {setup.filter(([, , to]) => to !== pathname).map(([, action, to]) => <ButtonLink key={to} variant="ghost" to={to} className="self-start">{action}</ButtonLink>)}
+      <Banner variant="warning" title="Customers can't book right now" message={`${Why}, so your booking link shows no times.`} />
+      {setup.gaps.filter(([, , to]) => to !== pathname).map(([, action, to]) => <ButtonLink key={to} variant="ghost" to={to} className="self-start">{action}</ButtonLink>)}
     </div>
   )
 }

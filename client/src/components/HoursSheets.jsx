@@ -1,4 +1,4 @@
-// O8 · Day hours, Daily break and Leave days: sheets on top of "Edit stylist". Notes: docs/figma-notes-o7-o8.md.
+// O8 · Day hours, Daily break and Leave days: sheets on top of "Edit stylist"; O9 uses two of them for the salon. Notes: docs/figma-notes-o7-o8.md.
 // "Done" only hands the change back to that sheet. Its "Save changes" is the one thing that writes to the server.
 import { Calendar, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -42,33 +42,45 @@ function PartSheet({ title, text, onDone, onClose, cancel = true, extra, childre
 }
 
 /** Starts and Ends in 15-minute steps, never typed. An odd time from before stays in the list. */
-function Range({ value, error, onChange }) {
+function Range({ value, error, labels = ['Starts', 'Ends'], onChange }) {
   const list = (key, label) => (
     <Select label={label} error={key === 'end' && error} value={value[key]} onChange={(e) => onChange({ ...value, [key]: e.target.value })}>
       {(TIMES.includes(value[key]) ? TIMES : [value[key], ...TIMES].sort()).map((t) => <option key={t} value={t}>{formatClock(t)}</option>)}
     </Select>
   )
-  return <div className="grid grid-cols-2 items-start gap-3">{list('start', 'Starts')}{list('end', 'Ends')}</div>
+  return <div className="grid grid-cols-2 items-start gap-3">{list('start', labels[0])}{list('end', labels[1])}</div>
 }
 
 const says = (name, text) => (name ? `${name} · ${text}` : text)
 
-/** @param {object} day  one entry of weekOf()  @param {string} saveLabel  the button that really saves */
+/** Which of these sheets is open: a weekday (0–6), 'break' or 'leave'. The focus goes back to the button. */
+export function usePart(onClosed) {
+  const opener = useRef(null)
+  const [part, setPart] = useState(null)
+  return {
+    part,
+    openPart: (next, button) => { opener.current = button; setPart(next) },
+    closePart() { onClosed(); setPart(null); setTimeout(() => opener.current.focus()) },
+  }
+}
+
+/** @param {object} [salon]  without: the day is one of the salon itself  @param {object} day  one entry of weekOf()  @param {string} saveLabel  the button that really saves */
 export function DaySheet({ day, name, salon, saveLabel, onDone, onClose }) {
   const [draft, setDraft] = useState(day)
   const [checked, setChecked] = useState(false)
   const weekday = DAY_NAMES[day.day]
-  const open = openOn(salon, day.day)
+  const own = !salon
+  const open = salon && openOn(salon, day.day)
   const error = draft.on && rangeError(draft)
   return (
     <PartSheet
       title={`${weekday} hours`} onClose={onClose}
-      text={says(name, open ? `The salon is open ${formatClock(open.open)} – ${formatClock(open.close)} on ${weekday}s.` : `The salon is closed on ${weekday}s.`)}
+      text={own ? 'Customers can book within these hours.' : says(name, open ? `The salon is open ${formatClock(open.open)} – ${formatClock(open.close)} on ${weekday}s.` : `The salon is closed on ${weekday}s.`)}
       onDone={() => { setChecked(true); if (!error) onDone(draft); return !error }}
     >
-      <Toggle label={`Working on ${weekday}`} checked={draft.on} onToggle={() => setDraft({ ...draft, on: !draft.on })} />
-      {draft.on && <Range value={draft} error={checked && error} onChange={setDraft} />}
-      <p className="text-caption text-text-secondary">{`15-minute steps. Nothing is saved until you tap "${saveLabel}" on the stylist.`}</p>
+      <Toggle label={`${own ? 'Open' : 'Working'} on ${weekday}`} checked={draft.on} onToggle={() => setDraft({ ...draft, on: !draft.on })} />
+      {draft.on && <Range value={draft} error={checked && error} labels={own ? ['Opens', 'Closes'] : undefined} onChange={setDraft} />}
+      <p className="text-caption text-text-secondary">{`15-minute steps. Nothing is saved until you tap "${saveLabel}"${own ? '' : ' on the stylist'}.`}</p>
     </PartSheet>
   )
 }
@@ -97,7 +109,7 @@ export function BreakSheet({ week, name, onDone, onClose }) {
 }
 
 /** There is no Cancel, so every change counts at once, in the sheet below. A date still in the field counts with "Done". */
-export function LeaveSheet({ leaves, name, today, onChange, onClose }) {
+export function LeaveSheet({ leaves, name, today, title = 'Leave days', text = says(name, `Customers cannot book ${name || 'this stylist'} on these days.`), onChange, onClose }) {
   const field = useRef(null)
   const [date, setDate] = useState('')
   const [error, setError] = useState(null)
@@ -113,7 +125,7 @@ export function LeaveSheet({ leaves, name, today, onChange, onClose }) {
     return true
   }
   return (
-    <PartSheet title="Leave days" text={says(name, `Customers cannot book ${name || 'this stylist'} on these days.`)} cancel={false} onClose={onClose} onDone={() => !date || add()}>
+    <PartSheet title={title} text={text} cancel={false} onClose={onClose} onDone={() => !date || add()}>
       {upcoming.length > 0 && (
         <ul className="flex flex-col">
           {upcoming.map((l) => (
