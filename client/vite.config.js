@@ -5,8 +5,10 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig(({ mode }) => {
   const api = loadEnv(mode, import.meta.dirname, 'VITE_').VITE_API_PROXY || 'http://localhost:4100'
+  // Vercel sets this one by itself while it builds.
+  const site = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5180'
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('__SITE_URL__', site) }],
     server: {
       port: 5180, // own ports (5180, 4100), so other projects can run at the same time
       strictPort: true, // the API builds its links from CLIENT_URL=http://localhost:5180

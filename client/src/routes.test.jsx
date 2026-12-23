@@ -31,7 +31,7 @@ describe('routes', () => {
     ['/owner/settings', 'Settings'],
     ['/owner/share', 'Share your link'],
     ['/owner/setup', 'Set up your salon'],
-    ['/', 'SalonBook'],
+    ['/', 'Online booking for small salons'],
     ['/nothing/here', 'Page not found'],
   ])('%s → %s', async (path, heading) => {
     expect(await open(path)).toBe(heading)

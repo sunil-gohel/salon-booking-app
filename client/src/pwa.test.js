@@ -15,7 +15,7 @@ it('manifest: icons exist in the size they claim, colors are the design tokens',
   expect([m.theme_color, m.background_color]).toEqual([colors['brand-primary'], colors['bg-canvas']])
   expect([m.name, m.short_name]).toEqual(['SalonBook', 'SalonBook'])
   const html = await readFile(new URL('index.html', root), 'utf8')
-  expect(html).toContain('<title>SalonBook</title>')
+  expect(html).toContain('<title>SalonBook · ')
   expect(html).toContain(`name="theme-color" content="${m.theme_color}"`)
 })
 
