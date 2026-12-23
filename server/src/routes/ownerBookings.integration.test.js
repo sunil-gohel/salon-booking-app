@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
 import { NO_LIMITS, createOwners, ownerHeaders, resetDb } from '../test/harness.js'
-import { Booking, Staff, TimeBlock } from '../models/index.js'
+import { Booking, Payment, Staff, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { manageTokenFor } from '../lib/manageToken.js'
 import { zonedToUtc } from '../lib/time.js'
@@ -182,6 +182,30 @@ describe('GET /owner/bookings', () => {
     expect((await owner().get('/owner/bookings?q=98111')).body.bookings.map((b) => b.customer.name)).toEqual(['Aman Verma'])
     expect((await owner().get(`/owner/bookings?staffId=${demo.staff.ravi._id}`)).body.total).toBe(1)
     expect((await owner().get('/owner/bookings?status=waiting')).body.bookings.map((b) => b.customer.name)).toEqual(['Aman Verma'])
+  })
+
+  it('every row names its services; a cancelled one says what happened to the money', async () => {
+    const paid = await book({ services: [demo.services.haircut, demo.services.colour], time: '11:00', paidPaise: 10000 })
+    const free = await book({ time: '15:00' })
+    for (const id of [paid, free]) await owner().post(`/owner/bookings/${id}/cancel`)
+    await Payment.create({ salonId: demo.salon._id, bookingId: paid, amountPaise: 10000, status: 'refunded', refundStatus: 'processed', razorpayOrderId: 'order_list' })
+    const { bookings } = (await owner().get('/owner/bookings')).body
+    expect(bookings.map((b) => [b.services, b.refund])).toEqual([[['Haircut', 'Hair colour'], { status: 'processed' }], [['Haircut'], undefined]])
+  })
+
+  it('a phone number as people write it: with spaces, +91 or a 0 in front', async () => {
+    await book({ time: '11:00', customer: { name: 'Priya Shah', phone: '+919876543210' } })
+    for (const q of ['98765 43210', '+91 98765-43210', '098765 43210']) expect((await owner().get(`/owner/bookings?q=${encodeURIComponent(q)}`)).body.total, q).toBe(1)
+    expect((await owner().get('/owner/bookings?q=0')).body.total).toBe(1) // "0" is still a digit of it
+  })
+
+  it('nothing found: says whether the salon has any booking at all; held ones and other salons do not count', async () => {
+    const empty = async (query = '') => { const { total, hasAny } = (await owner().get(`/owner/bookings${query}`)).body; return [total, hasAny] }
+    await book({ time: '15:00', paymentMode: 'full' }) // held
+    expect(await empty()).toEqual([0, false])
+    await book({ time: '11:00', date: SATURDAY })
+    expect(await empty()).toEqual([0, true])
+    expect(await empty(`?from=${SATURDAY}`)).toEqual([1, true])
   })
 
   it('a search with regex characters does not crash and matches literally', async () => {

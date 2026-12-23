@@ -12,7 +12,7 @@ import {
   cleanDates, cleanOpeningHours, cleanPhotos, cleanService, cleanStaff, isObject, mergeSettings,
 } from '../lib/ownerInput.js'
 import { setupGaps } from '../services/setup.js'
-import { bookingsLeftOutside } from '../services/staffConflicts.js'
+import { bookingsNeedingAttention } from '../services/staffConflicts.js'
 
 const invalid = (bad) => badRequest('Please check the highlighted fields', bad)
 const bodyOf = (req) => (isObject(req.body) ? req.body : {})
@@ -167,22 +167,23 @@ export function ownerRouter() {
     res.status(201).json({ staff: staffView(staff) })
   })
 
-  // 25. Edit skills, hours, breaks, leaves, active. If booked visits would fall outside: 409 with the
-  // list, nothing saved. The owner sees them and sends the same again with their ids in acceptOutside.
+  // 25. Edit skills, hours, breaks, leaves, active. If booked visits would be left outside the hours, without the
+  // skill or with someone who has left: 409 with the list, nothing saved. The owner sees them and sends the same
+  // again with their ids in acceptBookings.
   router.patch('/staff/:id', async (req, res) => {
     const staff = await ownDoc(Staff, req, 'Stylist')
     const body = bodyOf(req)
     const bad = []
     const fields = cleanStaff(body, bad, { create: false })
     if (body.serviceIds !== undefined) fields.serviceIds = await checkServiceIds(body.serviceIds, req.owner.salonId, bad)
-    const accepted = body.acceptOutside ?? []
-    if (!Array.isArray(accepted)) bad.push('acceptOutside')
+    const accepted = body.acceptBookings ?? []
+    if (!Array.isArray(accepted)) bad.push('acceptBookings')
     if (bad.length) throw invalid(bad)
 
-    const outside = await bookingsLeftOutside(await ownSalon(req), staff.toObject(), { ...staff.toObject(), ...fields })
-    if (outside.some((b) => !accepted.includes(b.id))) {
-      const n = outside.length
-      throw new ApiError(409, 'BOOKINGS_OUTSIDE_HOURS', `${n} ${n === 1 ? 'booking falls' : 'bookings fall'} outside the new hours`, { bookings: outside })
+    const bookings = await bookingsNeedingAttention(await ownSalon(req), staff.toObject(), { ...staff.toObject(), ...fields })
+    if (bookings.some((b) => !accepted.includes(b.id))) {
+      const n = bookings.length
+      throw new ApiError(409, 'BOOKINGS_NEED_ATTENTION', `${n} ${n === 1 ? 'booking needs' : 'bookings need'} your attention first`, { bookings })
     }
     staff.set(fields)
     await staff.save()

@@ -24,10 +24,10 @@ describe('PATCH /owner/staff/:id with bookings outside the new hours', () => {
     await book('15:00')
     const r = await patch({ role: 'Changed', weeklyHours: hours('10:00', '18:00') })
     expect(r.status).toBe(409)
-    expect(r.body.error).toMatchObject({ code: 'BOOKINGS_OUTSIDE_HOURS', message: '2 bookings fall outside the new hours' })
+    expect(r.body.error).toMatchObject({ code: 'BOOKINGS_NEED_ATTENTION', message: '2 bookings need your attention first' })
     expect(r.body.error.details.bookings).toEqual([
-      { id: early, customer: 'Priya Shah', date: MONDAY, time: '17:30', end: '18:15' },
-      { id: late, customer: 'Meera K.', date: WEDNESDAY, time: '18:00', end: '18:45' },
+      { id: early, customer: 'Priya Shah', date: MONDAY, time: '17:30', end: '18:15', reason: 'hours' },
+      { id: late, customer: 'Meera K.', date: WEDNESDAY, time: '18:00', end: '18:45', reason: 'hours' },
     ])
     expect(await saved()).toMatchObject({ role: 'Senior stylist' })
     expect((await saved()).weeklyHours[0].end).toBe('19:00')
@@ -37,7 +37,7 @@ describe('PATCH /owner/staff/:id with bookings outside the new hours', () => {
     const id = await book('18:00')
     const before = await Booking.findById(id).lean()
     const weeklyHours = hours('10:00', '18:00')
-    const r = await patch({ weeklyHours, acceptOutside: [id] })
+    const r = await patch({ weeklyHours, acceptBookings: [id] })
     expect(r.status).toBe(200)
     expect(r.body.staff.weeklyHours).toEqual(weeklyHours)
     expect(await Booking.findById(id).lean()).toEqual(before)
@@ -46,7 +46,7 @@ describe('PATCH /owner/staff/:id with bookings outside the new hours', () => {
   it('a booking that came in after the warning is not accepted unseen: all are listed again', async () => {
     const seen = await book('18:00')
     const unseen = await book('18:00', { date: WEDNESDAY })
-    const r = await patch({ weeklyHours: hours('10:00', '18:00'), acceptOutside: [seen] })
+    const r = await patch({ weeklyHours: hours('10:00', '18:00'), acceptBookings: [seen] })
     expect(outside(r)).toEqual([seen, unseen])
   })
 
@@ -65,7 +65,7 @@ describe('PATCH /owner/staff/:id with bookings outside the new hours', () => {
 
   it('only what this change causes: one already outside does not come up again', async () => {
     const id = await book('18:00')
-    await patch({ weeklyHours: hours('10:00', '18:00'), acceptOutside: [id] })
+    await patch({ weeklyHours: hours('10:00', '18:00'), acceptBookings: [id] })
     expect((await patch({ role: 'Colourist' })).status).toBe(200)
     expect((await patch({ weeklyHours: hours('10:00', '17:00') })).status).toBe(200)
   })
@@ -80,10 +80,67 @@ describe('PATCH /owner/staff/:id with bookings outside the new hours', () => {
     expect(outside(await patch({ leaves: [{ date: MONDAY }] }))).toEqual([waiting])
   })
 
-  it('bad input first, and acceptOutside must be a list of ids', async () => {
+  it('bad input first, and acceptBookings must be a list of ids', async () => {
     await book('18:00')
     expect((await patch({ name: '', weeklyHours: hours('10:00', '18:00') })).body.error.details.fields).toEqual(['name'])
-    expect((await patch({ weeklyHours: hours('10:00', '18:00'), acceptOutside: true })).body.error.details.fields).toEqual(['acceptOutside'])
+    expect((await patch({ weeklyHours: hours('10:00', '18:00'), acceptBookings: true })).body.error.details.fields).toEqual(['acceptBookings'])
+  })
+})
+
+describe('PATCH /owner/staff/:id with "Works here" off or a skill less', () => {
+  const reasons = (r) => r.body.error?.details.bookings.map((b) => [b.customer, b.reason])
+  const without = (service) => t.demo.staff.shreya.serviceIds.map(String).filter((id) => id !== String(service._id))
+
+  it('leaving: every visit to come, also one that is outside the hours already; saved once accepted', async () => {
+    const late = await book('18:00', { name: 'Late L.' })
+    const early = await book('11:00', { name: 'Early E.' })
+    await patch({ weeklyHours: hours('10:00', '18:00'), acceptBookings: [late] })
+    const r = await patch({ isActive: false })
+    expect(r.status).toBe(409)
+    expect(reasons(r)).toEqual([['Early E.', 'left'], ['Late L.', 'left']])
+    expect((await saved()).isActive).toBe(true)
+    expect((await patch({ isActive: false, acceptBookings: [early, late] })).body.staff.isActive).toBe(false)
+    expect(await Booking.countDocuments({ status: 'booked', staffId: t.demo.staff.shreya._id })).toBe(2)
+  })
+
+  it('no visits to come: no warning; and whoever has left is not asked about again', async () => {
+    const id = await book('11:00')
+    await patch({ isActive: false, acceptBookings: [id] })
+    expect((await patch({ weeklyHours: [], serviceIds: [] })).status).toBe(200)
+    expect((await patch({ isActive: true })).status).toBe(200)
+  })
+
+  it('a skill that a visit needs is taken away: only that visit, and only once', async () => {
+    const id = await book('15:00')
+    const { colour, haircut } = t.demo.services
+    expect((await patch({ serviceIds: without(colour) })).status).toBe(200)
+    const r = await patch({ serviceIds: without(haircut) })
+    expect(reasons(r)).toEqual([['Priya Shah', 'skill']])
+    expect((await patch({ serviceIds: without(haircut), acceptBookings: [id] })).status).toBe(200)
+    expect((await patch({ role: 'Colourist' })).status).toBe(200)
+  })
+
+  it('hours and skill in one save: each visit once', async () => {
+    await book('18:00')
+    expect(reasons(await patch({ serviceIds: without(t.demo.services.haircut), weeklyHours: hours('10:00', '17:00') }))).toEqual([['Priya Shah', 'skill']])
+  })
+
+  it('not offered anywhere any more, but the name stays on old bookings', async () => {
+    const id = await book('11:00')
+    const shreya = String(t.demo.staff.shreya._id), cut = t.demo.services.haircut._id
+    await patch({ isActive: false, acceptBookings: [id] })
+    const get = async (path, headers) => JSON.stringify((await call(`${t.base}${path}`, { headers })).body)
+    const mine = ownerHeaders(t.demo.salon)
+    const paths = [`/salons/glow-studio`, `/salons/glow-studio/availability?serviceIds=${cut}&date=${WEDNESDAY}`, `/salons/glow-studio/availability/next?serviceIds=${cut}`]
+    for (const path of paths) {
+      const text = await get(path)
+      expect(text, path).not.toMatch(/"error"|Shreya/)
+      expect(text, path).not.toContain(shreya)
+    }
+    expect((await call(`${t.base}/salons/glow-studio/availability?serviceIds=${cut}&date=${WEDNESDAY}&staffId=${shreya}`)).status).toBe(400)
+    expect(await get(`/owner/free-now?serviceIds=${cut}`, mine)).not.toMatch(/"error"|Shreya/)
+    expect(await get(`/owner/bookings/${id}`, mine)).toContain('"staffName":"Shreya"')
+    expect(await get('/owner/today', mine)).toContain('Shreya')
   })
 })
 

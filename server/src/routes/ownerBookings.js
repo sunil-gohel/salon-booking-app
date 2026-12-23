@@ -169,7 +169,7 @@ export function registerBookingRoutes(router) {
     res.json({ date, stats, staff: columns, refunds })
   })
 
-  // 27. O6 bookings list: search + filters, paged, oldest first
+  // 27. O6 bookings list: search + filters, paged, oldest first. `hasAny`: does the salon have a booking at all?
   router.get('/bookings', async (req, res) => {
     const salon = await ownSalon(req)
     const tz = salon.timezone
@@ -199,7 +199,8 @@ export function registerBookingRoutes(router) {
     if (q) {
       // Escape regex characters, so "a+b(" is searched literally and cannot crash the query.
       const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const digits = q.replace(/[\s-]/g, '') // phones are stored without spaces
+      // Phones are stored as +919876543210: no spaces, and no 0 in front, as in many call lists.
+      const digits = q.replace(/[\s-]/g, '').replace(/^0+(?=\d)/, '')
       filter.$or = [
         { 'customer.name': { $regex: escape(q), $options: 'i' } },
         ...(digits ? [{ 'customer.phone': { $regex: escape(digits) } }] : []),
@@ -212,7 +213,15 @@ export function registerBookingRoutes(router) {
       Staff.find({ salonId: salon._id }, { name: 1 }).lean(),
     ])
     const names = new Map(staff.map((s) => [String(s._id), s.name]))
-    res.json({ bookings: rows.map((b) => listView(b, tz, names)), total, page })
+    const refunds = await Payment.find({ bookingId: { $in: rows.map((b) => b._id) }, refundStatus: { $exists: true } }, { bookingId: 1, refundStatus: 1 }).lean()
+    const refundStatus = new Map(refunds.map((p) => [String(p.bookingId), p.refundStatus]))
+    const row = (b) => ({
+      ...listView(b, tz, names),
+      services: b.items.map((i) => i.name),
+      ...(refundStatus.has(String(b._id)) && { refund: { status: refundStatus.get(String(b._id)) } }),
+    })
+    const hasAny = total > 0 || Boolean(await Booking.exists({ salonId: salon._id, status: { $in: LIST_STATUSES } }))
+    res.json({ bookings: rows.map(row), total, page, hasAny })
   })
 
   // 28. O4 drawer: one booking + visit count + allowed actions
