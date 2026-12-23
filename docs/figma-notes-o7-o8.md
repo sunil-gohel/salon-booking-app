@@ -20,7 +20,8 @@ Read on 2026-12-23. Page 05 UI, section "UI · Owner · O4 sheets + O7 Services 
 - "Copy … to all working days" names the first working day. Days off stay off.
 - One break for all working days. Breaks that differ from day to day (possible through the API) are listed by day and kept until the owner edits the break. Only the part within a day's hours is saved.
 - A date that was chosen but not added with "Add leave" is saved too. Past leave stays stored and is not shown.
-- **Bookings outside the new hours**: "Save changes" first answers with the Banner and "Open 2 bookings", which lists them; each opens the booking drawer on top. "Save changes" again keeps them as they are. It does nothing for the first half second, so a double tap accepts nothing. Any other change of hours or leave checks again.
+- **Works here**: a switch at the end of the edit sheet, on by default, not there for a new stylist. Off: nobody can book them any more (C4, free times, walk-ins, "Move to…"); the name stays on old bookings. In the list they come last, with "Not working here"; the same switch brings them back.
+- **Bookings that do not fit any more** (hours, leave, a skill taken away, "Works here" off): "Save changes" first answers with the Banner and "Open 2 bookings", which lists them; each opens the booking drawer on top. "Save changes" again keeps them as they are. It does nothing for the first half second, so a double tap accepts nothing. Any other change except name and role checks again. The title says why: "2 bookings fall outside the new hours", "… need a service Ravi no longer does", "… are still with Ravi", or for a mix "… do not fit Ravi any more".
 
 ## Both
 - Closing with unsaved changes asks once; cancelling again throws them away. While saving, the sheet stays.
@@ -29,12 +30,10 @@ Read on 2026-12-23. Page 05 UI, section "UI · Owner · O4 sheets + O7 Services 
 
 ## Different from Figma, or not in it: please check
 - How to change a day's hours is not drawn. Code: tap on the day, with the line "Tap a day to change its hours."
-- Not drawn: editing the break, choosing and removing a leave day, the list behind "Open 2 bookings", "Your changes are not saved", errors, "Not active: cannot be booked".
+- Not drawn: editing the break, choosing and removing a leave day, the list behind "Open 2 bookings", "Your changes are not saved", errors, "Works here", "Not working here", the three other titles of the warning.
 - O7: the rows have no border in the frame, but note 8 says that rows use `border/strong`. The code follows the frame.
 - Save stays at the bottom of the screen with a line above it. The O8 sheet also has "Cancel", like O7.
 - The category chips are not in the frame; its helper text says "Pick one".
 
 ## Open
-- A stylist who leaves the salon: the API can switch them off (`isActive`), the sheet has no switch for it yet.
-- Taking away a skill does not warn about booked visits that need it.
 - "Move to…" from the warning still offers times by the saved hours, not by the new ones. Save checks again, so nothing slips through.

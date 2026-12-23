@@ -34,7 +34,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 409 | `CUTOFF_PASSED` | Customer cancel after `cancellationHours` | C10 past-cutoff state |
 | 409 | `INVALID_STATUS` | Action not allowed from current status (e.g. complete a cancelled booking) | Toast |
 | 409 | `NO_SHOW_TOO_EARLY` | Owner marks a no-show before the booking's start time | O4 hides the No-show button until then |
-| 409 | `BOOKINGS_OUTSIDE_HOURS` | A stylist's new hours, breaks or leave would leave booked visits outside; `details.bookings` = `[{ id, customer, date, time, end }]`. Nothing was saved | O8 shows them in a Banner; "Save anyway" sends the same again with `acceptOutside` |
+| 409 | `BOOKINGS_NEED_ATTENTION` | A change to a stylist would leave booked visits behind; `details.bookings` = `[{ id, customer, date, time, end, reason }]`, `reason` = `left`, `skill` or `hours`. Nothing was saved | O8 shows them in a Banner; "Save changes" again sends the same with `acceptBookings` |
 | 409 | `SETUP_INCOMPLETE` | Go-live while setup is unfinished; `details.missing` ⊆ `["openingHours", "services", "staff"]` | O2 checklist marks the missing steps |
 | 410 | `HOLD_EXPIRED` | Acting on a hold whose 10 min are over | C8 · Hold expired |
 | 423 | `ACCOUNT_LOCKED` | 5 failed logins → `details.retryAt` and the salon's `details.timezone` | O1 "Try again at 7:42 pm" |
@@ -118,7 +118,7 @@ There is deliberately **no** "verify payment" endpoint called by the browser: th
 | 22 | `GET /api/owner/services` · `POST /api/owner/services` | O2, O7 | List (incl. hidden) · add |
 | 23 | `PATCH /api/owner/services/:id` | O7 | Edit, reorder, toggle `isActive` (no hard delete) |
 | 24 | `GET /api/owner/staff` · `POST /api/owner/staff` | O2, O8 | List · add |
-| 25 | `PATCH /api/owner/staff/:id` | O8 | Edit skills, hours, breaks, leaves, `isActive`; warns first about bookings that would fall outside |
+| 25 | `PATCH /api/owner/staff/:id` | O8 | Edit skills, hours, breaks, leaves, `isActive`; warns first about bookings that would not fit any more |
 
 Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
 - `bookingLink` = `CLIENT_URL` (trailing `/` removed) + `/s/:slug`.
@@ -129,7 +129,7 @@ Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
 - New services and stylists get `sortOrder = max + 1` (end of the list). No hard delete: `isActive: false`.
 - Staff `serviceIds` must be services of the same salon; `weeklyHours` one entry per day with `start < end`; `breaks` may repeat a day; `leaves[].date` is `YYYY-MM-DD`.
 - All times of stylists and of the salon are on the quarter of an hour (`10:10` → 400), because slots and time blocks start there.
-- **Bookings outside new hours** (`PATCH /owner/staff/:id`, `services/staffConflicts.js`): counted are `booked` and `waiting` visits that are not over, are inside the hours now and would not be after the change (also with `isActive: false`). If there are any: 409 `BOOKINGS_OUTSIDE_HOURS` and nothing is saved. The owner accepts them with `acceptOutside: ["<bookingId>", …]`; a booking that is not on that list brings the 409 back, so one that came in meanwhile is never accepted unseen. Bookings are never moved or cancelled by this. Held ones (being paid right now) are not listed: the owner cannot open them.
+- **Bookings that need attention** (`PATCH /owner/staff/:id`, `services/staffConflicts.js`): counted are `booked` and `waiting` visits that are not over and get a problem through the change: `left` (`isActive: false`: every visit to come), `skill` (a service of the visit is not in `serviceIds` any more) or `hours` (outside the new hours, in a break or on leave). One reason per visit, in this order. A problem that was there before does not come up again. If there are any: 409 `BOOKINGS_NEED_ATTENTION` and nothing is saved. The owner accepts them with `acceptBookings: ["<bookingId>", …]`; a booking that is not on that list brings the 409 back, so one that came in meanwhile is never accepted unseen. Bookings are never moved or cancelled by this. Held ones (being paid right now) are not listed: the owner cannot open them.
 - Another salon's service/stylist id, or an id that is not an ObjectId, → 404 (never 403). A `salonId` in any body is ignored.
 - Validation errors list every bad field path at once in `details.fields`, e.g. `["weeklyHours.2", "closedDates.0"]`.
 
@@ -363,7 +363,7 @@ Actions (all 404 for a bad, old or forged link):
 - `refunds` = the same refunds one by one, oldest first, so O3 can open the booking. A `waiting` card also has `waitingSince` ("10:28", salon time).
 - Also the 30-second polling fallback when the socket is down.
 
-`GET /api/owner/bookings` (O6): `q` (name or phone, case-insensitive, regex characters escaped), `from`, `to` (salon-local dates; default from today), `staffId`, `status` (incl. `cancelled`), `page`, `limit` (default 20, max 50). Sorted by `start` ascending → `{ bookings, total, page }`.
+`GET /api/owner/bookings` (O6): `q` (name or phone, case-insensitive, regex characters escaped), `from`, `to` (salon-local dates; default from today), `staffId`, `status` (incl. `cancelled`), `page`, `limit` (default 20, max 50). Sorted by `start` ascending → `{ bookings, total, page, hasAny }`. A phone number is found with spaces, `+91` or a `0` in front. Each row also has `services` (all names) and, if a refund was started, `refund: { status }`. `hasAny`: whether the salon has any booking at all, for the right empty state.
 
 `GET /api/owner/bookings/:id` (O4) adds `visitCount` (completed bookings with this phone in this salon; `null` for a walk-in without phone) and `allowedActions` (e.g. `["waiting", "in_chair", "move", "cancel"]`), and `refund: { status, amountPaise, tries }` if one was started. An `expired` booking opens only if it has a refund (late payment); it has no actions.
 
