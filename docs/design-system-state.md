@@ -104,8 +104,10 @@ _Last updated: 2026-12-22_
 
 - Step 9f ✅ (2026-12-23) Figma sync O9, O10 and O2 (05 UI): closed dates with their own row and sheet, O9 at most 720 wide, opening hours in step 1 of the setup, the main button of "Almost there" does what is missing, O3 says "Connected". No new component or token. Open differences: `docs/figma-notes-o2-o9-o10.md`.
 
+- Step 10a ✅ (2026-12-23) "Forgot password": link on O1, `/owner/forgot-password`, `/owner/reset-password`, endpoints 18a and 18b, one-time link by email. Built from the parts of the login page, no new token or component look. Notes: `docs/figma-notes-o1-o3.md`. Next: its UI design in Figma, then the deploy.
+
 ## Backlog
-- [ ] **"Forgot password": needed before the deploy.** Email with a reset link (Resend): an endpoint, a one-time token that expires, a page for the new password, the link on O1. Until then an owner who forgets the password cannot get back in.
+- [x] "Forgot password" (step 10a, 2026-12-23). Still open: its UI design in Figma, and a real email through Resend.
 
 ## Gaps found while building the components (Figma has no token or no answer; nothing invented as a color)
 - [x] Sizes and border widths are Figma variables now (`size/*`, `border-width/*`) and in `client/tailwind.config.js`: `size-icon-md`, `size-touch`, `h-control`, `min-w-button-min-width` (96, was 88), `border-width-strong`. A test keeps the raw numbers out of components.

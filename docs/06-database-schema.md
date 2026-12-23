@@ -49,6 +49,7 @@ No `customers` collection in MVP: customers book as guests. "3rd visit" in O4 is
 | salonId | ObjectId → salons | One owner = one salon in MVP |
 | tokenVersion | Number, default 0 | Bump to log out all devices (every access, refresh and socket token carries it) |
 | failedLogins, lockedUntil | Number, Date | "After 5 tries, wait 10 minutes" (O1) |
+| resetTokenHash, resetExpiresAt | String, Date | "Forgot password": SHA-256 of the token in the email (never the token) and its end after 30 minutes. Both are removed when it is used. Sparse index on the hash |
 
 ### 3.2 `salons`
 | Field | Type | Why |

@@ -24,6 +24,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | HTTP | `code` | When | Screen reaction |
 |---|---|---|---|
 | 400 | `VALIDATION_ERROR` | Missing/invalid field; `details.fields` lists them | Input error state |
+| 400 | `RESET_LINK_INVALID` | "Forgot password" link that is wrong, too old, used, or replaced by a newer one: always the same answer | One message with "Send a new link" |
 | 400 | `INVALID_SIGNATURE` | Razorpay webhook whose signature does not match the raw body | — (Razorpay retries) |
 | 401 | `UNAUTHENTICATED` | No/expired access cookie | Client calls `/auth/refresh` once, else → O1 |
 | 401 | `INVALID_CREDENTIALS` | Wrong email or password (one generic message) | O1 error |
@@ -38,7 +39,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 409 | `SETUP_INCOMPLETE` | Go-live while setup is unfinished; `details.missing` ⊆ `["openingHours", "services", "staff"]` | O2 checklist marks the missing steps |
 | 410 | `HOLD_EXPIRED` | Acting on a hold whose 10 min are over | C8 · Hold expired |
 | 423 | `ACCOUNT_LOCKED` | 5 failed logins → `details.retryAt` and the salon's `details.timezone` | O1 "Try again at 7:42 pm" |
-| 429 | `RATE_LIMITED` | Too many requests from one IP | Toast "Try again in a minute" |
+| 429 | `RATE_LIMITED` | Too many requests from one IP, or too many reset links for one email | Toast "Try again in a minute" |
 | 500 | `INTERNAL` | Bug; logged on the server, no stack trace sent | Generic error |
 | 503 | `STILL_WORKING` | The same booking request is still being carried out | C7 "try again in a moment" (same key) |
 | 502 | `PAYMENT_UNAVAILABLE` | Razorpay order could not be created; nothing was kept | C7 "Try again or pay at salon" |
@@ -51,12 +52,22 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | Razorpay | `X-Razorpay-Signature` HMAC of the raw body with `RAZORPAY_WEBHOOK_SECRET` | Rejected (400) if the signature does not match. |
 | Scheduler | `X-Jobs-Secret: <JOBS_SECRET>` header | Constant-time compare; 403 otherwise. |
 
+**Forgot password (18a, 18b):**
+- **Same answer, same time.** The work starts after the answer, so neither the text nor the time says if an email has an account.
+- **Token:** 32 random bytes, only in the email. `owners` keeps its SHA-256 hash and an end time (30 min). One field per owner, so a new link replaces the old one.
+- **Used once:** checking the hash, setting the password and removing the hash is one `findOneAndUpdate`, so of two requests at once only one gets through.
+- **Link:** `CLIENT_URL/owner/reset-password#token=…`. Never built from the `Host` header, which anyone can set. The part after `#` is not sent to any server; the page also removes it from the address at once and keeps it in memory only, so after a reload a new link is needed.
+- **After it:** `tokenVersion` goes up (access, refresh and socket tokens are dead), open sockets are closed, the 10-minute lock ends.
+- **Logs:** the `log` transport prints the subject only. Just with `NODE_ENV=development`, set by `npm run dev`, it prints the link, to try it out locally.
+
 **Owner scoping:** every `/api/owner/*` query filters by `req.owner.salonId` from the token, never by a salonId sent by the client. Asking for another salon's booking returns 404 (not 403), so IDs cannot be probed.
 
-### 1.3 Rate limits (in-memory, per IP, no extra service)
+### 1.3 Rate limits (in-memory, per IP unless it says so, no extra service)
 | Route | Limit |
 |---|---|
 | `POST /api/auth/login`, `/signup` | 10 / 10 min, one shared counter for both (plus the per-account lock in `owners`) |
+| `POST /api/auth/forgot-password` | 10 / 10 min per IP **and** 3 / 10 min per email, whether the account exists or not |
+| `POST /api/auth/reset-password` | 10 / 10 min |
 | `POST /api/bookings` | 10 / 10 min |
 | `POST /api/payments/demo/complete` | 30 / 10 min |
 | `GET /api/manage/:token` | 120 / 10 min (C8/C9 polls it) |
@@ -69,7 +80,7 @@ A request counts in one counter only. The Razorpay webhook and `/jobs/*` are nev
 
 An in-memory counter resets when Render restarts; good enough for a single free instance.
 
-## 2. Endpoint list (38 endpoints in 32 rows; closely related ones share a row)
+## 2. Endpoint list (40 endpoints in 34 rows; closely related ones share a row)
 
 ### 2.1 Public — customer booking (no login)
 | # | Method & path | Screen | Purpose |
@@ -108,6 +119,8 @@ There is deliberately **no** "verify payment" endpoint called by the browser: th
 | 16 | `POST /api/auth/logout` | O3 menu | Clear cookies; `?all=true` bumps `tokenVersion` (log out everywhere): the next request of every other device is a 401, open sockets of this owner are closed |
 | 17 | `GET /api/auth/me` | owner pages start | Owner + salon summary (with `timezone`, `area`, `city`), or 401 |
 | 18 | `GET /api/auth/socket-token` | O3 | 60-second token to open the Socket.io connection |
+| 18a | `POST /api/auth/forgot-password` | O1 Forgot password | `{ email }` → always 200 `{ message }`, before the account is looked up; the link goes out in the background |
+| 18b | `POST /api/auth/reset-password` | O1 New password | `{ token, password }` → 204. One-time token from the email; logs out every device, logs nobody in |
 
 ### 2.5 Owner — salon setup (login required)
 | # | Method & path | Screen | Purpose |
@@ -412,7 +425,7 @@ At most one of each per booking, "Moved" once per move (idempotency key `moved/<
 1. ✅ Step 1–2: Express skeleton, slot engine, models, unique-index test.
 2. ✅ Public read: endpoints 1–4 (salon + availability) with seed data.
 3. ✅ `POST /api/bookings` + manage token + endpoint 6 (pay at salon first, no Razorpay yet). Online modes create a `held` booking with `razorpay: null` until step 5.
-4. Owner auth (13–18) ✅, then owner setup (19–25) ✅, then daily work (26–31) ✅.
+4. Owner auth (13–18b) ✅, then owner setup (19–25) ✅, then daily work (26–31) ✅.
 5. Razorpay order + webhook (12) + hold flows (7, 10, 11) + jobs (32) ✅ (5a: jobs + manage actions without Razorpay; 5b: Razorpay with a fake client in tests, real test keys still to add).
 6. Rate limits, Socket.io events, emails, jobs for reminders, daily summary and refund retries ✅ (real Resend key still to add).
 

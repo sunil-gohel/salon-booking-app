@@ -17,10 +17,22 @@ Designer's notes: the error never says which field is wrong but says what to do 
 In code (`client/src/pages/OwnerLoginPage.jsx`), different on purpose:
 - The product name is "SalonBook", as in the `Logo` component.
 - **No mobile number** (decided 2026-12-23: name, salon name, email, password). It can be added in O9.
-- **No "Forgot password?"**: there is no endpoint for it yet, and a link that does nothing is worse than none.
+- "Forgot password?" is a ghost button below "Log in" (since step 10a), and takes the email along that is typed already.
 - The limit is always on the page, not only in the error. A locked account: "Too many tries. Try again at 7:42 pm", on the salon's clock, rounded up to the next minute.
 - The wrong password has no red border: the generic error blames no field.
 - Two addresses, `/owner/login` and `/owner/signup`. `?next=` brings the owner back to the page they wanted; only `/owner…` paths are accepted.
+
+## Forgot password (step 10a, no Figma yet: please design)
+Built from the parts of the login page (`AuthParts.jsx`, `ForgotPasswordPage.jsx`, `ResetPasswordPage.jsx`). API: `docs/08-api.md` #18a, #18b.
+| State | Text |
+|---|---|
+| `/owner/forgot-password` | "Forgot your password?", Email, "Send link", "Back to log in" |
+| Sent, or no such account | Banner success "If this email has an account, we sent a link." The form stays, the button says "Send again" |
+| Could not send (no network, too many) | Banner error "Could not send the link" and why |
+| `/owner/reset-password` | "Choose a new password", "New password" with Show, "Save new password"; says before that every device is logged out |
+| Link too old, used, wrong, or page reloaded | One message: "This link does not work any more", "Send a new link", "Back to log in"; no form |
+| Saved | Login page with Banner success "Password changed" |
+| Email | "Choose a new SalonBook password": who asked, button, 30 minutes and once, "Was it not you? …" |
 
 ## O3 · Today (page 05 UI, nodes `33:2465` 360, `33:2574` 1440, states `105:738`)
 | Part | 360 | 1440 |
