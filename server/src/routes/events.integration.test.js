@@ -5,7 +5,7 @@ import { signRefresh } from '../lib/auth.js'
 import { Booking } from '../models/index.js'
 import { releaseExpiredHolds } from '../services/holds.js'
 import { fakeRazorpay, signedWebhook } from '../test/fakeRazorpay.js'
-import { MONDAY, TEST_ENV, at, call, ownerHeaders, setNow, useTestApp } from '../test/harness.js'
+import { MONDAY, TEST_ENV, at, call, listen, ownerHeaders, setNow, useTestApp } from '../test/harness.js'
 
 // Live updates for the owner dashboard (docs/08 §4): real Socket.io server and client.
 const razorpay = fakeRazorpay()
@@ -91,7 +91,7 @@ describe('socket connection', () => {
     const { createServer } = await import('node:http')
     const { attachSocket } = await import('../socket.js')
     vi.stubEnv('CLIENT_URL', '')
-    const http = createServer().listen(0)
+    const http = await listen(createServer())
     const bare = attachSocket(http, { register: false })
     try {
       const r = await fetch(`http://127.0.0.1:${http.address().port}/socket.io/?EIO=4&transport=polling`, { headers: { origin: 'https://evil.example' } })

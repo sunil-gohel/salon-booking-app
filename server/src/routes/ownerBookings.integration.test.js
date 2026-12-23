@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
-import { NO_LIMITS, createOwners, ownerHeaders, resetDb } from '../test/harness.js'
+import { NO_LIMITS, createOwners, listen, ownerHeaders, resetDb } from '../test/harness.js'
 import { Booking, Payment, Staff, TimeBlock } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { manageTokenFor } from '../lib/manageToken.js'
@@ -29,7 +29,7 @@ beforeAll(async () => {
   process.env.BOOKING_LINK_SECRET = 'link-secret'
   mongod = await MongoMemoryServer.create()
   await mongoose.connect(mongod.getUri())
-  server = createApp({ limits: NO_LIMITS }).listen(0)
+  server = await listen(createApp({ limits: NO_LIMITS }))
   base = `http://127.0.0.1:${server.address().port}/api`
 }, 120_000)
 

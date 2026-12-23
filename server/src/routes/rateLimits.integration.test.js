@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
-import { call, setNow, useTestApp } from '../test/harness.js'
+import { call, listen, setNow, useTestApp } from '../test/harness.js'
 
 // Rate limits per IP (docs/08 §1.3), with the real numbers. Counters live as long as the
 // app, so every test uses its own visitor IP (the app trusts one proxy's X-Forwarded-For).
@@ -69,7 +69,7 @@ describe('rate limits', () => {
 
   it('no limit on the Razorpay webhook and /jobs, even with every limit at 1', async () => {
     const one = { max: 1, windowMs: 60_000 }
-    const strict = createApp({ limits: { booking: one, manage: one, manageRead: one, general: one } }).listen(0)
+    const strict = await listen(createApp({ limits: { booking: one, manage: one, manageRead: one, general: one } }))
     try {
       const url = `http://127.0.0.1:${strict.address().port}`
       expect(await statuses(5, () => call(`${url}/api/payments/razorpay/webhook`, { method: 'POST', body: {} }))).toEqual(Array(5).fill(400))

@@ -1,6 +1,7 @@
 // Shared setup for integration tests: in-memory MongoDB + the real app on a random port.
 // Only Date is faked (vi.useFakeTimers({ toFake: ['Date'] })), so fetch and the
 // MongoDB driver keep real timers while "now" is fixed.
+import { once } from 'node:events'
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
@@ -11,6 +12,16 @@ import { Owner } from '../models/index.js'
 import { seedDemoSalon } from '../seed/demoSalon.js'
 import { emailsSettled, outbox } from '../services/email.js'
 import { zonedToUtc } from '../lib/time.js'
+
+/**
+ * Starts an app or http server on a free port, on 127.0.0.1 only. With listen(0) alone it listens on every address, and then
+ * another program (a mongod of another test file) can still get the same port on 127.0.0.1 and would answer instead.
+ */
+export async function listen(app) {
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return server
+}
 
 export const IST = 'Asia/Kolkata'
 export const MONDAY = '2026-12-21' // Glow Studio open; Shreya 10–19 (break 13–14), Ravi 12–20
@@ -61,7 +72,7 @@ export function useTestApp(appOptions = () => ({})) {
     Object.assign(process.env, TEST_ENV)
     mongod = await MongoMemoryServer.create()
     await mongoose.connect(mongod.getUri())
-    server = createApp({ limits: NO_LIMITS, ...appOptions() }).listen(0)
+    server = await listen(createApp({ limits: NO_LIMITS, ...appOptions() }))
     ctx.io = attachSocket(server)
     ctx.origin = `http://127.0.0.1:${server.address().port}`
     ctx.base = `${ctx.origin}/api`

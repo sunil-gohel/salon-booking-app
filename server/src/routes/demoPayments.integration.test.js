@@ -4,7 +4,7 @@ import { createApp } from '../app.js'
 import { Booking, Payment, TimeBlock } from '../models/index.js'
 import { releaseExpiredHolds } from '../services/holds.js'
 import { outbox } from '../services/email.js'
-import { at, call, setNow, useTestApp } from '../test/harness.js'
+import { at, call, listen, setNow, useTestApp } from '../test/harness.js'
 
 const t = useTestApp() // nothing injected: PAYMENT_PROVIDER is not set, so demo
 const post = (path, body) => call(t.base + path, { method: 'POST', body })
@@ -19,10 +19,9 @@ const cancel = (b) => post(`/manage/${b.manageToken}/cancel`, {})
 /** Starts another app with these settings; `send` posts to it. */
 async function withEnv(env, run) {
   for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v)
-  const server = createApp().listen(0)
+  const server = await listen(createApp())
   try {
-    await new Promise((r) => server.once('listening', r))
-    await run((path, body) => call(`http://localhost:${server.address().port}/api${path}`, body ? { method: 'POST', body } : {}))
+    await run((path, body) => call(`http://127.0.0.1:${server.address().port}/api${path}`, body ? { method: 'POST', body } : {}))
   } finally {
     vi.unstubAllEnvs()
     server.close()

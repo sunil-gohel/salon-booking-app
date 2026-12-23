@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../app.js'
-import { NO_LIMITS, resetDb } from '../test/harness.js'
+import { NO_LIMITS, listen, resetDb } from '../test/harness.js'
 import { Salon, Service, Staff } from '../models/index.js'
 
 // Owner salon setup, endpoints 19–25 (docs/08 §2.5), through the real app + in-memory MongoDB.
@@ -14,7 +14,7 @@ beforeAll(async () => {
   process.env.CLIENT_URL = 'http://localhost:5180/' // trailing slash on purpose
   mongod = await MongoMemoryServer.create()
   await mongoose.connect(mongod.getUri())
-  server = createApp({ limits: NO_LIMITS, authLimit: { max: 1000, windowMs: 60_000 } }).listen(0)
+  server = await listen(createApp({ limits: NO_LIMITS, authLimit: { max: 1000, windowMs: 60_000 } }))
   base = `http://127.0.0.1:${server.address().port}/api`
 }, 120_000)
 
