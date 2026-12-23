@@ -6,10 +6,11 @@ import { Button } from '../components/Button.jsx'
 import { DateChip } from '../components/DateChip.jsx'
 import { IconButton } from '../components/IconButton.jsx'
 import { Input } from '../components/Input.jsx'
+import { Select } from '../components/Select.jsx'
 import { NavItem } from '../components/NavItem.jsx'
 import { OptionCard } from '../components/OptionCard.jsx'
 import { ServiceCard } from '../components/ServiceCard.jsx'
-import { FilterChip } from '../components/FilterChip.jsx'
+import { FilterChip, FilterRadio } from '../components/FilterChip.jsx'
 import { StatCard } from '../components/StatCard.jsx'
 import { StatusPill } from '../components/StatusPill.jsx'
 import { Stepper } from '../components/Stepper.jsx'
@@ -76,7 +77,7 @@ export function Component() {
               <Input label="Phone number" helperText="We'll send booking updates here" icon={Phone} type="tel" autoComplete="off" placeholder="98765 43210" {...props} />
             </Cell>
           ))}
-          <Cell name="Select"><Input as="select" label="Duration" defaultValue="45"><option>30</option><option>45</option></Input></Cell>
+          <Cell name="Select"><Select label="Duration" defaultValue="45"><option>30</option><option>45</option></Select></Cell>
         </div>
       </Section>
 
@@ -150,6 +151,7 @@ export function Component() {
           <FilterChip label="Selected, pressed" selected data-preview="pressed" onToggle={() => {}} />
           <FilterChip label="Hair spa" tag="Not shown online" onToggle={() => {}} />
           <FilterChip label="Head massage" data-preview="focus" onToggle={() => {}} />
+          <FilterRadio name="dev-date" label="Radio: Today" selected onSelect={() => {}} onClear={() => {}} />
         </div>
       </Section>
       <Section title="Toggle">

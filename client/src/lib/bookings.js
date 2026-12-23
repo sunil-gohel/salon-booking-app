@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 import { formatDate, formatDayWord, formatPaise } from './format.js'
 import { paymentLine } from './today.js'
+import { statusWord } from '../components/StatusPill.jsx'
 
 export const PAGE = 20 // the API's page size
 export const LIST_STATUSES = ['booked', 'waiting', 'in_chair', 'completed', 'no_show', 'cancelled']
@@ -49,18 +50,35 @@ export function byDay(bookings) {
   return [...days]
 }
 
-const REFUND = { processed: 'Refunded', needs_attention: 'Refund needs you' }
 /** What happened to the money, also for cancelled bookings. */
 export function moneyLine(b) {
   if (b.status !== 'cancelled') return paymentLine(b)
-  if (b.refund) return REFUND[b.refund.status] ?? 'Refund on its way'
+  if (b.refund) {
+    const amount = formatPaise(b.refund.amountPaise)
+    if (b.refund.status === 'processed') return `${amount} refunded`
+    return `Refund of ${amount} ${b.refund.status === 'needs_attention' ? 'needs you' : 'on its way'}`
+  }
   return b.paidPaise ? `${formatPaise(b.paidPaise)} kept` : 'Nothing paid'
+}
+
+/** The table is about what is paid: "₹200 of ₹1,619". */
+export function paidOf(b) {
+  if (!['booked', 'waiting', 'in_chair'].includes(b.status)) return moneyLine(b)
+  const total = formatPaise(b.paidPaise + b.dueAtSalonPaise)
+  return b.dueAtSalonPaise ? `${formatPaise(b.paidPaise)} of ${total}` : `${total} · paid in full`
+}
+
+const DAYS = { today: ' today', tomorrow: ' tomorrow', week: ' this week', custom: ' on these days' }
+/** What was looked for: 'Nothing for "Kavita" with Ravi today. Try another day, or clear the filters.' */
+export function nothingFound({ q, staffName, status, date }) {
+  const what = [status && ` ${statusWord(status).toLowerCase()}`, q && ` for "${q}"`, staffName && ` with ${staffName}`, DAYS[date] ?? ' from today on'].filter(Boolean).join('')
+  return `Nothing${what}. ${date in DAYS ? 'Try another day' : 'Pick dates to see earlier ones'}, or clear the filters.`
 }
 
 const unique = (bookings) => [...new Map(bookings.map((b) => [b.id, b])).values()]
 
 /**
- * The list for one query, page by page. While another query loads, the last list stays (`loading`).
+ * The list for one query, page by page. `loading`: the list belongs to the query before.
  * @returns {{ list: { bookings: object[], total: number, hasAny: boolean } | null, loading: boolean, error, moreError, busyMore: boolean, more, reload }}
  */
 export function useBookings(query, onLoggedOut) {

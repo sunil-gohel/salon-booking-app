@@ -16,17 +16,17 @@ const row = (id, name, time, over = {}) => {
   const { customer, ...b } = card(id, name, time, '23:00', over.status)
   return { ...b, customer: { name: customer, phone: '+919825012345' }, date: '2026-12-14', staffId: 'ravi', staffName: 'Ravi', services: ['Haircut'], ...over }
 }
-const PRIYA = row('priya', 'Priya Shah', '10:30', { services: ['Haircut', 'Hair spa'] })
-const MEERA = row('meera', 'Meera K.', '13:00', { date: '2026-12-16', paidPaise: 0, dueAtSalonPaise: 90000 })
+const PRIYA = row('priya', 'Priya Shah', '10:30', { end: '12:15', services: ['Haircut', 'Hair spa'] })
+const MEERA = row('meera', 'Meera K.', '13:00', { date: '2026-12-16', end: '13:45', paidPaise: 0, dueAtSalonPaise: 90000 })
 const list = (bookings, over = {}) => ok({ bookings, total: bookings.length, page: 1, hasAny: true, ...over })
 const many = (from, n) => Array.from({ length: n }, (_, i) => row(`b${from + i}`, `Guest ${from + i}`, '11:00'))
 
 const pass = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const press = (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })) })
-const chip = (name) => act(async () => { fireEvent.click(screen.getByRole('checkbox', { name })) })
+const chip = (name) => act(async () => { fireEvent.click(screen.getByRole('radio', { name })) })
 const type = (label, value) => act(async () => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) })
 const status = () => document.querySelector('main [role=status]').textContent
-const names = () => [...document.querySelectorAll('[id^=row-]')].map((b) => b.id.slice(4))
+const names = () => [...document.querySelectorAll('[id^=booking-]')].map((b) => b.id.slice(8))
 const url = (router) => router.state.location.search
 const toast = () => [...document.querySelectorAll('.shadow-toast')].map((t) => t.textContent).join()
 /** Every query the list was asked with, without the page number of a first page. */
@@ -43,7 +43,7 @@ async function openBookings(search = '', answers = {}, rest = list([PRIYA, MEERA
   })
   const router = await openOwner(`/owner/bookings${search}`)
   await screen.findByRole('heading', { level: 1, name: 'Bookings' })
-  await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Loading bookings…')).toBeNull())
   return { f, router }
 }
 
@@ -53,18 +53,18 @@ describe('O6 list', () => {
     expect(asked(f)).toEqual([''])
     expect(status()).toBe('2 bookings')
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Today · Mon 14 Dec', 'Wed 16 Dec'])
-    const [priya, meera] = names().map((id) => document.getElementById(`row-${id}`))
-    expect(priya.textContent).toBe('10:30 amPriya ShahStatus: BookedHaircut, Hair spa · Ravi · ₹200 paid · ₹1,419 to collect')
+    const [priya, meera] = names().map((id) => document.getElementById(`booking-${id}`))
+    expect(priya.textContent).toBe('10:30 – 12:15 · RaviStatus: BookedPriya ShahHaircut + Hair spa₹200 paid · ₹1,419 to collect')
     expect(meera.textContent).toContain('Pay at salon · ₹900')
-    expect(priya.getAttribute('aria-label')).toBe('Today · Mon 14 Dec, 10:30 am, Priya Shah, Haircut, Hair spa, with Ravi, Booked, ₹200 paid · ₹1,419 to collect')
+    expect(priya.getAttribute('aria-label')).toBe('Priya Shah, 10:30 am to 12:15 pm with Ravi, Booked')
   })
 
   it('cancelled: what happened to the money; another year is named', async () => {
     const c = (id, over) => row(id, id, '11:00', { status: 'cancelled', ...over })
     await openBookings('', {}, list([
-      c('a', { refund: { status: 'processed' } }), c('b', { refund: { status: 'failed' } }), c('c', { refund: { status: 'needs_attention' } }), c('d'), c('e', { paidPaise: 0, date: '2027-01-02' }),
+      c('a', { refund: { status: 'processed', amountPaise: 15000 } }), c('b', { refund: { status: 'failed', amountPaise: 15000 } }), c('c', { refund: { status: 'needs_attention', amountPaise: 15000 } }), c('d'), c('e', { paidPaise: 0, date: '2027-01-02' }),
     ]))
-    expect(names().map((id) => document.getElementById(`row-${id}`).textContent.split(' · ').at(-1))).toEqual(['Refunded', 'Refund on its way', 'Refund needs you', '₹200 kept', 'Nothing paid'])
+    expect(names().map((id) => document.getElementById(`booking-${id}`).lastChild.textContent)).toEqual(['₹150 refunded', 'Refund of ₹150 on its way', 'Refund of ₹150 needs you', '₹200 kept', 'Nothing paid'])
     expect(screen.getByRole('heading', { name: 'Sat 2 Jan 2027' })).toBeTruthy()
   })
 
@@ -72,8 +72,13 @@ describe('O6 list', () => {
     setWide(true)
     await openBookings('', {}, undefined, { 'GET /owner/bookings/meera': ok(detail(card('meera', 'Meera K.', '13:00', '13:45'))) })
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Date & time', 'Customer', 'Services', 'Stylist', 'Status', 'Paid'])
-    expect(within(screen.getAllByRole('row')[2]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Wed 16 Dec, 1:00 pm', 'Meera K.', 'Haircut', 'Ravi', 'Status: Booked', 'Pay at salon · ₹900'])
-    await act(async () => { fireEvent.click(screen.getByText('Wed 16 Dec, 1:00 pm')) })
+    const rows = screen.getAllByRole('row').slice(1).map((r) => [...r.children].map((c) => c.textContent))
+    expect(rows).toEqual([
+      ['Today · Mon 14 Dec'], ['10:30 am – 12:15 pm', 'Priya Shah', 'Haircut + Hair spa', 'Ravi', 'Status: Booked', '₹200 of ₹1,619'],
+      ['Wed 16 Dec'], ['1:00 pm – 1:45 pm', 'Meera K.', 'Haircut', 'Ravi', 'Status: Booked', '₹0 of ₹900'],
+    ])
+    expect(screen.getByRole('button', { name: 'Meera K.' }).tagName).toBe('BUTTON')
+    await act(async () => { fireEvent.click(screen.getByText('1:00 pm – 1:45 pm')) })
     expect(await screen.findByRole('dialog', { name: 'Meera K.' })).toBeTruthy()
   })
 
@@ -86,7 +91,7 @@ describe('O6 list', () => {
   it('does not load → Retry', async () => {
     await openBookings('', {}, [offline, list([PRIYA])])
     expect(screen.getByRole('alert').textContent).toContain('Could not load your bookings')
-    await press('Retry')
+    await press('Try again')
     expect(names()).toEqual(['priya'])
   })
 })
@@ -133,8 +138,9 @@ describe('search', () => {
     let late
     await openBookings('', { 'q=pri&page=1': () => new Promise((r) => { late = () => r(list([MEERA])()) }), 'q=priya&page=1': list([PRIYA]) })
     await type('Search', 'pri'); await pass(350)
-    expect(status()).toBe('Loading…')
-    expect(names()).toEqual(['priya', 'meera']) // the last list stays meanwhile
+    expect(status()).toBe('Loading bookings…')
+    expect(names()).toEqual([]) // skeletons; the filters stay
+    expect(screen.getByLabelText('Search').value).toBe('pri')
     await type('Search', 'priya'); await pass(350)
     await act(async () => { late(); await late })
     expect(names()).toEqual(['priya'])
@@ -149,11 +155,11 @@ describe('filters', () => {
     ['This week', 'week', 'from=2026-12-14&to=2026-12-20'],
   ])('%s: in the address as a word; a second tap takes it off; the focus stays', async (name, word, query) => {
     const { f, router } = await openBookings()
-    screen.getByRole('checkbox', { name }).focus()
+    screen.getByRole('radio', { name }).focus()
     await chip(name)
     expect(url(router)).toBe(`?date=${word}`)
-    expect(screen.getByRole('checkbox', { name }).getAttribute('aria-checked')).toBe('true')
-    expect(document.activeElement.textContent).toBe(name)
+    expect(screen.getByRole('radio', { name }).checked).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name }))
     await chip(name)
     expect(url(router)).toBe('')
     expect(asked(f)).toEqual(['', query, ''])
@@ -207,10 +213,20 @@ describe('nothing there', () => {
     expect(names()).toEqual(['priya'])
   })
 
+  it.each([
+    ['?q=Kavita&date=today&staff=ravi', 'Nothing for "Kavita" with Ravi today. Try another day, or clear the filters.'],
+    ['?date=week&status=in_chair', 'Nothing in chair this week. Try another day, or clear the filters.'],
+    ['?q=Kavita', 'Nothing for "Kavita" from today on. Pick dates to see earlier ones, or clear the filters.'],
+  ])('says what was looked for: %s', async (search, text) => {
+    await openBookings(search, {}, none)
+    expect(await screen.findByText(text)).toBeTruthy()
+  })
+
   it('no booking at all, also with a filter → the booking link', async () => {
     await openBookings('?status=waiting', {}, list([], { hasAny: false }))
     expect(screen.getByRole('heading', { name: 'No bookings yet' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Share your booking link' }).getAttribute('href')).toBe('/owner/share')
+    expect([screen.queryByRole('search'), screen.queryByRole('radiogroup'), status()]).toEqual([null, null, ''])
   })
 
   it('only old ones: says so', async () => {
@@ -223,11 +239,12 @@ describe('Load more', () => {
   const page = (bookings, total) => list(bookings, { total })
   it('the next 20 below; the focus on the first new one; no button at the end', async () => {
     const { f } = await openBookings('', { 'page=1': page(many(1, 20), 25), 'page=2': page(many(21, 5), 25) })
-    expect(status()).toBe('25 bookings · 20 shown')
+    expect(status()).toBe('25 bookings')
+    expect(screen.getByText('Showing 20 of 25')).toBeTruthy()
     await press('Load more')
     expect(names()).toHaveLength(25)
-    expect(status()).toBe('25 bookings')
-    expect(document.activeElement.id).toBe('row-b21')
+    expect(screen.queryByText(/^Showing/)).toBeNull()
+    expect(document.activeElement.id).toBe('booking-b21')
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
     expect(asked(f)).toEqual(['', 'page=2'])
   })
@@ -266,7 +283,7 @@ describe('the drawer', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Priya Shah' })
     await act(async () => { drawer.close() })
     await pass(10)
-    expect(document.activeElement.id).toBe('row-priya')
+    expect(document.activeElement.id).toBe('booking-priya')
     expect(asked(f)).toHaveLength(1)
   })
 
@@ -287,12 +304,12 @@ describe('the drawer', () => {
     expect(document.activeElement.textContent).toBe('Bookings')
   })
 
-  it('"New" opens the walk-in sheet, and gives the focus back', async () => {
+  it('"Add walk-in" opens the walk-in sheet, and gives the focus back', async () => {
     await openBookings('', {}, undefined, { 'GET /owner/services': ok({ services: [] }) })
-    await press('New booking')
+    await press('Add walk-in')
     const sheet = await screen.findByRole('dialog')
     await act(async () => { sheet.close() })
-    expect(document.activeElement.textContent).toBe('New')
+    expect(document.activeElement.textContent).toBe('Add walk-in')
     expect(toast()).toBe('')
   })
 })
