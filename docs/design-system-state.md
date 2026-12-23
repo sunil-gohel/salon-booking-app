@@ -105,7 +105,8 @@ _Last updated: 2026-12-22_
 - Step 9f ✅ (2026-12-23) Figma sync O9, O10 and O2 (05 UI): closed dates with their own row and sheet, O9 at most 720 wide, opening hours in step 1 of the setup, the main button of "Almost there" does what is missing, O3 says "Connected". No new component or token. Open differences: `docs/figma-notes-o2-o9-o10.md`.
 
 - Step 10a ✅ (2026-12-23) "Forgot password": link on O1, `/owner/forgot-password`, `/owner/reset-password`, endpoints 18a and 18b, one-time link by email. Built from the parts of the login page, no new token or component look. Notes: `docs/figma-notes-o1-o3.md`. Next: its UI design in Figma, then the deploy.
-- Step 10b ✅ (2026-12-23) The whole app follows 05 UI: C2, C5 and C7 states; O4 drawer; one menu sheet on every owner page up to 767; O2, O9 and O10; O1 with the `Logo`, and the reset email. New components: `Logo`, `RowCard`, `SalonFields` (`useSalonForm`), `ownerPages`. The label `openNow` of the public salon API now says when a closed salon opens. **Next: "UI · C1 Home" and the demo salon Banner.** Nothing is deployed yet.
+- Step 10b ✅ (2026-12-23) The whole app follows 05 UI: C2, C5 and C7 states; O4 drawer; one menu sheet on every owner page up to 767; O2, O9 and O10; O1 with the `Logo`, and the reset email. New components: `Logo`, `RowCard`, `SalonFields` (`useSalonForm`), `ownerPages`. The label `openNow` of the public salon API now says when a closed salon opens.
+- Step 10c ✅ (2026-12-23) C1 Home, the demo salon with its Banner on C2–C7 and all owner pages, all pages in the phone menu. No new token or component look; `DemoBanner` is the Info Banner. Notes: `docs/figma-notes-c1.md`. Deploy is prepared, not done: `docs/09-deploy.md`. **Next: the deploy, then the case study.**
 
 ## Backlog
 - [x] "Forgot password" (step 10a) and its UI design (step 10b). Still open: a real email through Resend.
