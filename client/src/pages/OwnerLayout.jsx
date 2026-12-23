@@ -78,7 +78,7 @@ export function Component() {
             {place && <p className="text-caption text-text-secondary">{place}</p>}
           </div>
           <Menu />
-          <Account email={me.owner.email} />
+          <Account email={me.owner.email} isDemo={me.salon.isDemo} />
         </div>
       )}
       {/* On a phone room for a Toast below the last row. */}

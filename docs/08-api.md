@@ -29,6 +29,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 401 | `UNAUTHENTICATED` | No/expired access cookie | Client calls `/auth/refresh` once, else → O1 |
 | 401 | `INVALID_CREDENTIALS` | Wrong email or password (one generic message) | O1 error |
 | 403 | `FORBIDDEN` | Resource belongs to another salon; bad jobs secret | Generic error |
+| 403 | `DEMO_LOCKED` | The owner of the shared demo salon changes salon details, hours, closed dates or photos, or wants "Log out everywhere" | Not offered there, with the reason; else the message |
 | 404 | `NOT_FOUND` | Unknown slug / booking / token, or salon not live | "Salon not found" page |
 | 409 | `SLOT_TAKEN` | Time blocks already claimed; `details.nearby` = up to 6 free starts | C5/C7 Banner + new chips |
 | 409 | `EMAIL_TAKEN` | Sign-up with an email that already has an account | O1 "Log in instead" |
@@ -68,6 +69,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | `POST /api/auth/login`, `/signup` | 10 / 10 min, one shared counter for both (plus the per-account lock in `owners`) |
 | `POST /api/auth/forgot-password` | 10 / 10 min per IP **and** 3 / 10 min per email, whether the account exists or not |
 | `POST /api/auth/reset-password` | 10 / 10 min |
+| `POST /api/auth/demo` | 10 / 10 min, its own counter |
 | `POST /api/bookings` | 10 / 10 min |
 | `POST /api/payments/demo/complete` | 30 / 10 min |
 | `GET /api/manage/:token` | 120 / 10 min (C8/C9 polls it) |
@@ -115,9 +117,10 @@ There is deliberately **no** "verify payment" endpoint called by the browser: th
 |---|---|---|---|
 | 13 | `POST /api/auth/signup` | O1 Sign up | Create owner + empty salon (`isLive: false`), set cookies |
 | 14 | `POST /api/auth/login` | O1 Log in | Check password (bcrypt), lockout after 5 tries, set cookies |
+| 14b | `POST /api/auth/demo` | C1 Home | Demo mode only (else 404): logs in to the demo salon, no body, no password (§3.11) |
 | 15 | `POST /api/auth/refresh` | silent | New access cookie if refresh cookie + `tokenVersion` are valid |
 | 16 | `POST /api/auth/logout` | O3 menu | Clear cookies; `?all=true` bumps `tokenVersion` (log out everywhere): the next request of every other device is a 401, open sockets of this owner are closed |
-| 17 | `GET /api/auth/me` | owner pages start | Owner + salon summary (with `timezone`, `area`, `city`), or 401 |
+| 17 | `GET /api/auth/me` | owner pages start | Owner + salon summary (with `timezone`, `area`, `city`, `isDemo`), or 401 |
 | 18 | `GET /api/auth/socket-token` | O3 | 60-second token to open the Socket.io connection |
 | 18a | `POST /api/auth/forgot-password` | O1 Forgot password | `{ email }` → always 200 `{ message }`, before the account is looked up; the link goes out in the background |
 | 18b | `POST /api/auth/reset-password` | O1 New password | `{ token, password }` → 204. One-time token from the email; logs out every device, logs nobody in |
@@ -167,6 +170,7 @@ Rules (built in Phase 4 Step 4b, `server/src/routes/owner.js`):
 | 32 | `POST /jobs/send-reminders` | hourly | The one 24 h reminder |
 | 32 | `POST /jobs/daily-summary` | 8 am IST | Owner summary email |
 | 32 | `POST /jobs/retry-refunds` | every 30 min | Try refunds again that Razorpay refused |
+| 32 | `POST /jobs/reset-demo` | 0:15 IST | Demo mode only (else 404): the demo salon as new (§3.11) |
 
 Each job is **idempotent**: running it twice does nothing extra (e.g. reminders only where `reminderSentAt` is empty), because cron services sometimes retry.
 
@@ -200,6 +204,8 @@ Each job is **idempotent**: running it twice does nothing extra (e.g. reminders 
   "staff": [ { "id": "…b81", "name": "Shreya", "role": "Hair & colour", "serviceIds": ["…b90", "…b91"] } ]
 }
 ```
+The demo salon has `"isDemo": true` in `salon`; for all others the field is missing.
+
 One request loads C2, C3 and C4, so the slow-4G customer waits once. Cache: `Cache-Control: public, max-age=60`.
 
 ### 3.2 `GET /api/salons/:slug/availability/days`
@@ -398,6 +404,15 @@ All owner availability checks use the slot engine with **lead time 0** (`dayAvai
 - `POST /api/owner/bookings/:id/cancel { reason? }`: only `booked` / `waiting` → `cancelled`, `cancelledBy: "salon"`, all blocks deleted (the slot is bookable again at once). If `paidPaise > 0` the response has `refund: { pending: true, amountPaise }`; the Razorpay refund itself comes in step 5. The reason is in the cancellation email to the customer (max 200 characters).
 - `GET /api/owner/free-now?serviceIds=a,b` → `{ time: "10:30", totalMin, staff: [ { staffId, name, free: true } | { staffId, name, free: false, nextTime: "12:15" | null } ] }` for every active stylist. Who cannot do all services has `free: false, nextTime: null` and `cannotDo: ["Hair colour"]`, so O5 can say why.
 - Owner endpoints accept the salon's hidden services; a service or stylist of another salon → 404.
+
+### 3.11 The demo salon: `POST /api/auth/demo` and `POST /jobs/reset-demo`
+One salon that everybody may try, "Glow Unisex Salon" (`/s/glow-unisex`). Only with `DEMO_MODE=true`; otherwise both endpoints answer 404. Code: `services/demoSalon.js`, its content: `seed/glowUnisex.js` (not the seed of the tests, `seed/demoSalon.js`).
+- **Login:** the answer and the cookies of endpoint 14. There is no password anywhere: `passwordHash` is no bcrypt hash, so endpoint 14 never lets anybody in.
+- **Looked after at every demo login and when the server starts:** if the salon is missing, its bookings are not of today, or `setupGaps` is not empty (a visitor hid all services), it is reset first. If not, today's visits only move on to the time of the day: waiting, in the chair, completed. Visits that a visitor has touched (`history.by` = `salon` or `customer`) stay as they are.
+- **Bookings are always around today,** in every status an owner can see. Before 10:40 am and after 7:55 pm the demo shows the state of 10:40 or 7:55, so somebody is always in the chair.
+- **`reset-demo`** → `{ "reset": true }`: deletes and writes only documents of this salon. The ids of the salon, the owner, the services and the stylists stay, and so does `tokenVersion`: links keep working and nobody is logged out. Twice is the same as once. While it runs the salon is not live; if it stops half-way, the next login starts it again.
+- **Locked for the demo owner** (403 `DEMO_LOCKED`): everything in `PATCH /api/owner/salon` except `settings`, and `POST /api/auth/logout?all=true`. "Forgot password" gives its usual answer, but there is no email and no token.
+- **No emails:** the address of a customer is not stored, no booking email or reminder leaves, and the daily summary skips the salon.
 
 ## 4. Real-time events (Socket.io)
 Connect to the Render URL with the token from endpoint 18: `io(API_URL, { auth: (cb) => getSocketToken().then((token) => cb({ token })) })`. A function, because the token lives 60 seconds and every reconnect needs a fresh one. The token must have `typ: "socket"`; missing, wrong or expired → `connect_error` with `UNAUTHENTICATED`. The token carries `tv` too and is checked against the database. The server joins the socket to the rooms `salon:<salonId>` and `owner:<ownerId>` taken from there, never from the client; "log out everywhere" closes everything in the owner's room (the client sees `io server disconnect`, reads Today again and lands on the login). CORS allows `CLIENT_URL` only.

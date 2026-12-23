@@ -2,6 +2,7 @@
 import { Check, Clock, IndianRupee } from 'lucide-react'
 import { useState } from 'react'
 import { ButtonLink } from '../components/Button.jsx'
+import { DemoBanner } from '../components/DemoBanner.jsx'
 import { FooterBar } from '../components/StickyFooter.jsx'
 import { formatPaise, speakDuration, speakPaise } from '../lib/format.js'
 import { Bone, ContactButtons, NoServices, WithSalon } from './WithSalon.jsx'
@@ -52,6 +53,7 @@ function Salon({ salon, categories }) {
   return (
     <main className="flex min-h-dvh flex-col">
       <div className="mx-auto flex w-full max-w-customer flex-1 flex-col gap-4 px-4 py-4 desktop:flex-none">
+        <DemoBanner salon={salon} />
         <Photo src={salon.photos[0]} name={salon.name} />
         <div className="flex flex-col gap-1">
           <h1 className="text-heading-h1 break-words">{salon.name}</h1>

@@ -16,6 +16,7 @@ export async function sendBookingEmail(kind, booking, { refund, payment, from, n
     Staff.findById(booking.staffId, { name: 1 }).lean(),
     otherStylist ? Staff.findById(from.staffId, { name: 1 }).lean() : null,
   ])
+  if (salon.isDemo) return false // strangers try it out: nobody gets an email because of that
   const message = templates[kind]({
     booking, salon, staffName: staff?.name, refund, payment, now,
     oldStart: from?.start, oldStaffName: oldStaff?.name,

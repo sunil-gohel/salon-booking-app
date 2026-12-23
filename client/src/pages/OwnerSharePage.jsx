@@ -1,5 +1,6 @@
 // O10 · Share link. Notes: docs/figma-notes-o2-o9-o10.md.
 import { useOutletContext } from 'react-router'
+import { OwnerDemoBanner } from '../components/DemoBanner.jsx'
 import { Banner } from '../components/Banner.jsx'
 import { ButtonLink } from '../components/Button.jsx'
 import { LoadState } from '../components/OwnerParts.jsx'
@@ -34,6 +35,7 @@ export function Component() {
     <main className={wide ? 'flex flex-col gap-6 p-8' : 'flex flex-col'}>
       <OwnerPageHeader title="Share your link" wide={wide} />
       <div className={`flex max-w-customer flex-col gap-4 ${wide ? '' : 'p-4'}`}>
+        <OwnerDemoBanner />
         <LoadState data={data} error={error} what="your booking link" onRetry={retry} />
         {live === false && <NotLive gaps={data.setupGaps} onLoggedOut={onLoggedOut} />}
         {live && (

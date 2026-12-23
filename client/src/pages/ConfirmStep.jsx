@@ -117,7 +117,7 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
   const focusFirst = (names) => inputs.current[FIELDS.find((f) => names.includes(f))]?.focus()
 
   async function book() {
-    const customer = { name: values.name.trim(), phone: `+91${mobileDigits(values.phone)}`, ...(values.email.trim() && { email: values.email.trim() }) }
+    const customer = { name: values.name.trim(), phone: `+91${mobileDigits(values.phone)}`, ...(!salon.isDemo && values.email.trim() && { email: values.email.trim() }) }
     rememberCustomer({ name: customer.name, phone: values.phone.trim() })
     const { token, state } = await bookAndPay({ salon, visit, serviceIds: ids, slot, date, customer, mode: option.mode, demo, openCheckout })
     onBooked(token, state)
@@ -197,7 +197,7 @@ export function ConfirmStep({ salon, person, picked, date, time, edit, onBack, o
         {wrong.length > 0 && <Banner variant="error" title={`Check ${wrong.length} field${wrong.length === 1 ? '' : 's'}`} message="They are marked in red below." />}
         <Input label="Name" helperText="So the salon knows who is coming" autoComplete="name" {...field('name')} />
         <Input label="Mobile number" prefix="+91" helperText="The salon may call if something changes. No OTP." type="tel" inputMode="tel" autoComplete="tel-national" {...field('phone')} />
-        <Input label="Email (optional)" helperText="We send your booking link and reminder here" placeholder="you@example.com" type="email" autoComplete="email" {...field('email')} />
+        <Input label="Email (optional)" helperText={salon.isDemo ? 'The demo salon sends no emails' : 'We send your booking link and reminder here'} placeholder="you@example.com" type="email" autoComplete="email" {...field('email')} />
 
         <h2 className="text-body-strong">How do you want to pay?</h2>
         {failure && (

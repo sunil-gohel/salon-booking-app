@@ -49,6 +49,7 @@ No `customers` collection in MVP: customers book as guests. "3rd visit" in O4 is
 | salonId | ObjectId → salons | One owner = one salon in MVP |
 | tokenVersion | Number, default 0 | Bump to log out all devices (every access, refresh and socket token carries it) |
 | failedLogins, lockedUntil | Number, Date | "After 5 tries, wait 10 minutes" (O1) |
+| isDemo | Boolean | The shared owner of the demo salon: no password, no reset, no "log out everywhere" |
 | resetTokenHash, resetExpiresAt | String, Date | "Forgot password": SHA-256 of the token in the email (never the token) and its end after 30 minutes. Both are removed when it is used. Sparse index on the hash |
 
 ### 3.2 `salons`
@@ -67,6 +68,7 @@ No `customers` collection in MVP: customers book as guests. "3rd visit" in O4 is
 | settings.payAtSalonAllowed | Boolean | C7 option "Pay at salon" |
 | settings.dailySummaryEmail | Boolean | O9 toggle |
 | photos | `[String]` (URLs, max 3) | C2; small images only (slow 4G) |
+| isDemo, demoDate | Boolean, String "YYYY-MM-DD" | Only the demo salon (docs/08 §3.11): no emails, some settings locked; the day its bookings were written for |
 | lastSummaryDate | String "YYYY-MM-DD" (salon-local) | One daily summary email per day |
 | isLive | Boolean, default false | Link works only after onboarding (O2) |
 

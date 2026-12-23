@@ -2,6 +2,7 @@
 import { Plus, Scissors } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router'
+import { OwnerDemoBanner } from '../components/DemoBanner.jsx'
 import { Button } from '../components/Button.jsx'
 import { EmptyBox, LoadState } from '../components/OwnerParts.jsx'
 import { OwnerPageHeader } from '../components/OwnerPageHeader.jsx'
@@ -70,6 +71,7 @@ export function Component() {
         {services?.length > 0 && <Button ref={addButton} variant="secondary" onClick={(e) => open(e, {})}>Add</Button>}
       </OwnerPageHeader>
       <div className={`flex flex-col gap-6 ${wide ? '' : 'p-4'}`}>
+        <OwnerDemoBanner />
         <SetupWarning version={saves} onLoggedOut={onLoggedOut} />
         <LoadState data={data} error={error} what="your services" onRetry={retry} />
         {services?.length === 0 && (

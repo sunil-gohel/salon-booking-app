@@ -20,7 +20,7 @@ export function OwnerPageHeader({ title, titleRef, wide, children }) {
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {children}
-        {!wide && <AccountMenu salonName={salon.name} email={email} />}
+        {!wide && <AccountMenu salon={salon} email={email} />}
       </div>
     </header>
   )

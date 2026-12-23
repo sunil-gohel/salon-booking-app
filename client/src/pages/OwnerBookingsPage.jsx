@@ -2,6 +2,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useOutletContext, useSearchParams } from 'react-router'
+import { OwnerDemoBanner } from '../components/DemoBanner.jsx'
 import { Banner } from '../components/Banner.jsx'
 import { BookingCard, bookingCardId } from '../components/BookingCard.jsx'
 import { BookingDrawer } from '../components/BookingDrawer.jsx'
@@ -243,6 +244,7 @@ export function Component() {
         <Button ref={newButton} variant={wide ? 'primary' : 'secondary'} onClick={() => { toast.close(); setAdding(true) }}>Add walk-in</Button>
       </OwnerPageHeader>
       <div className={`flex flex-col gap-4 ${wide ? '' : 'p-4'}`}>
+        <OwnerDemoBanner />
         {!none && (
           <form role="search" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); set({}) }}>
             {/* In the order of the screen, so that Tab follows the eye. */}

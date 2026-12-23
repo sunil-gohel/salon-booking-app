@@ -1,6 +1,7 @@
 // O9 · Settings. Every rule a customer sees is set here. Notes: docs/figma-notes-o2-o9-o10.md.
 import { useId, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
+import { OwnerDemoBanner, SHARED } from '../components/DemoBanner.jsx'
 import { LogOut } from '../components/AccountMenu.jsx'
 import { LoadState, useSheet } from '../components/OwnerParts.jsx'
 import { OwnerPageHeader } from '../components/OwnerPageHeader.jsx'
@@ -18,12 +19,13 @@ import { useOwnerData } from '../lib/ownerData.js'
 import { cancelText, placeLine, windowText } from '../lib/settings.js'
 import { shortLink } from '../lib/share.js'
 
-function Group({ title, children }) {
+function Group({ title, note, children }) {
   const id = useId()
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
       <h2 id={id} className="text-body-strong">{title}</h2>
       <RowCard>{children}</RowCard>
+      {note && <p className="text-caption text-text-secondary">{note}</p>}
     </section>
   )
 }
@@ -31,7 +33,7 @@ function Group({ title, children }) {
 const SwitchRow = (props) => <div className="py-2"><Toggle {...props} /></div>
 
 export function Component() {
-  const { salon: { timezone }, wide, onLoggedOut, onSalonSaved } = useOutletContext()
+  const { salon: { timezone, isDemo }, wide, onLoggedOut, onSalonSaved } = useOutletContext()
   const toast = useToast()
   const { date } = useSalonClock(timezone)
   const { data, setData, error, retry } = useOwnerData('/owner/salon', onLoggedOut)
@@ -77,20 +79,22 @@ export function Component() {
   }
   const flipOne = (key, on, off, what) => () => flip(key, { [key]: !settings[key] }, { [key]: settings[key] }, settings[key] ? off : on, what)
 
+  const shared = (action) => (isDemo ? undefined : action) // no button: the row only shows what is set
   const props = { onClose: close, onLoggedOut }
   const advance = settings?.advance
   return (
     <main className={wide ? 'flex flex-col gap-6 p-8' : 'flex flex-col'}>
       <OwnerPageHeader title="Settings" wide={wide} />
       <div className={`flex max-w-[45rem] flex-col gap-4 ${wide ? '' : 'p-4'}`}>
+        <OwnerDemoBanner />
         <SetupWarning version={saves} onLoggedOut={onLoggedOut} />
         <LoadState data={data} error={error} what="your settings" onRetry={retry} />
         {data && (
           <>
-            <Group title="Salon">
-              <SettingRow label="Salon details" text={[salon.name, salon.phone ? formatPhone(salon.phone) : 'No phone number yet', placeLine(salon.address)].filter(Boolean).join(' · ')} onOpen={(e) => openSheet(e, { name: 'salon' })} />
-              <SettingRow label="Opening hours" text={openingLines(salon).join(' · ') || 'Not set yet'} onOpen={(e) => openSheet(e, { name: 'hours' })} />
-              <SettingRow label="Closed dates" text={closedLine(salon, date)} onOpen={(e) => openSheet(e, { name: 'closedDates' })} />
+            <Group title="Salon" note={isDemo && `${SHARED} its details, opening hours and closed dates cannot be changed.`}>
+              <SettingRow label="Salon details" text={[salon.name, salon.phone ? formatPhone(salon.phone) : 'No phone number yet', placeLine(salon.address)].filter(Boolean).join(' · ')} onOpen={shared((e) => openSheet(e, { name: 'salon' }))} />
+              <SettingRow label="Opening hours" text={openingLines(salon).join(' · ') || 'Not set yet'} onOpen={shared((e) => openSheet(e, { name: 'hours' }))} />
+              <SettingRow label="Closed dates" text={closedLine(salon, date)} onOpen={shared((e) => openSheet(e, { name: 'closedDates' }))} />
               <SettingRow label="Booking link" text={`${shortLink(data.bookingLink)} · never changes`} />
             </Group>
             <Group title="Booking rules">
@@ -109,7 +113,7 @@ export function Component() {
             <p className="text-caption text-text-secondary">New rules apply to new bookings only. Customers who already booked keep the rules they saw.</p>
           </>
         )}
-        {!wide && <LogOut noteClass="sr-only" />}
+        {!wide && <LogOut noteClass={isDemo ? '' : 'sr-only'} isDemo={isDemo} />}
       </div>
       {sheet?.name === 'salon' && <SalonSheet salon={salon} link={data.bookingLink} onSaved={saved('Salon details saved')} {...props} />}
       {sheet?.name === 'hours' && <HoursSheet salon={salon} today={date} onSaved={saved('Opening hours saved')} {...props} />}

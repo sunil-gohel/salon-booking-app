@@ -11,6 +11,7 @@ import { registerBookingRoutes } from './ownerBookings.js'
 import {
   cleanDates, cleanOpeningHours, cleanPhotos, cleanService, cleanStaff, isObject, mergeSettings,
 } from '../lib/ownerInput.js'
+import { demoLocked } from '../services/demoSalon.js'
 import { setupGaps } from '../services/setup.js'
 import { bookingsNeedingAttention, bookingsOutsideSalon, mustBeAccepted } from '../services/staffConflicts.js'
 
@@ -71,6 +72,8 @@ export function ownerRouter() {
   // Visits outside new opening hours or on a closed date: 409 and acceptBookings, as for a stylist (25).
   router.patch('/salon', async (req, res) => {
     const body = bodyOf(req)
+    // Name, hours, closed dates and photos stay as they are for everybody. The booking rules can be tried out.
+    if (req.owner.isDemo && Object.keys(body).some((key) => key !== 'settings')) throw demoLocked()
     const salon = await ownSalon(req)
     const bad = []
     const changes = {}

@@ -2,6 +2,7 @@
 import { ChevronLeft } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router'
+import { DemoBanner } from '../components/DemoBanner.jsx'
 import { IconButton } from '../components/IconButton.jsx'
 import { Stepper } from '../components/Stepper.jsx'
 import { formatDuration, speakDuration, speakPaise } from '../lib/format.js'
@@ -37,7 +38,10 @@ export function StepPage({ salon, title, subtitle = [salon.name, salon.address?.
           {step && <Stepper current={step} />}
         </div>
       </header>
-      <div className={`mx-auto flex w-full max-w-customer flex-1 flex-col ${gap} px-4 py-4 desktop:flex-none`}>{children}</div>
+      <div className={`mx-auto flex w-full max-w-customer flex-1 flex-col ${gap} px-4 py-4 desktop:flex-none`}>
+        <DemoBanner salon={salon} />
+        {children}
+      </div>
       {footer}
     </main>
   )

@@ -17,7 +17,7 @@ async function sendLink(email) {
   const token = randomBytes(32).toString('base64url')
   // One field per owner: a new link takes the place of the old one.
   const owner = await Owner.findOneAndUpdate(
-    { email },
+    { email, isDemo: { $ne: true } }, // everybody shares the demo account: nobody may change its password
     { $set: { resetTokenHash: hashOf(token), resetExpiresAt: new Date(Date.now() + RESET_MIN * 60_000) } },
   ).lean()
   if (!owner) return
@@ -33,7 +33,7 @@ export const requestReset = (email) => inBackground(sendLink(email))
 /** @returns {Promise<boolean>} false: the link is wrong, too old, used, or a newer one was asked for */
 export async function resetPassword(token, password) {
   if (typeof token !== 'string') return false
-  const stillGood = () => ({ resetTokenHash: hashOf(token), resetExpiresAt: { $gt: new Date() } })
+  const stillGood = () => ({ resetTokenHash: hashOf(token), resetExpiresAt: { $gt: new Date() }, isDemo: { $ne: true } })
   if (!(await Owner.exists(stillGood()))) return false // before the slow bcrypt
   const passwordHash = await hashPassword(password)
   // Checks and uses up the link in one step, so of two requests at once only one gets through.

@@ -68,11 +68,11 @@ export function clearAuthCookies(res) {
   res.clearCookie('refresh', { ...cookieBase(), path: '/api/auth' })
 }
 
-// Guard for /api/owner/* and /api/auth/me. Sets req.owner = { id, salonId }.
+// Guard for /api/owner/* and /api/auth/me. Sets req.owner = { id, salonId, tokenVersion, isDemo }.
 // Every owner query must filter by req.owner.salonId (docs/08 §1.2 owner scoping).
 export async function requireOwner(req, res, next) {
   const owner = await ownerOf(readToken(req.cookies?.access, 'access'))
   if (!owner) throw new ApiError(401, 'UNAUTHENTICATED', 'Please log in again')
-  req.owner = { id: String(owner._id), salonId: String(owner.salonId), tokenVersion: owner.tokenVersion }
+  req.owner = { id: String(owner._id), salonId: String(owner.salonId), tokenVersion: owner.tokenVersion, isDemo: owner.isDemo === true }
   next()
 }

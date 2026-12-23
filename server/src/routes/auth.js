@@ -1,13 +1,14 @@
 // Owner auth endpoints 13–18b (docs/08 §2.4). Screen O1, app start, O3.
 import { Router } from 'express'
 import { Owner, Salon } from '../models/index.js'
-import { ApiError, badRequest } from '../lib/errors.js'
+import { ApiError, badRequest, notFound } from '../lib/errors.js'
 import {
   burnPasswordTime, checkPassword, clearAuthCookies, hashPassword, ownerOf, readToken,
   requireOwner, setAuthCookies, signSocket,
 } from '../lib/auth.js'
 import { rateLimit } from '../lib/rateLimit.js'
 import { disconnectOwner } from '../services/events.js'
+import { demoLocked, isDemoMode, readyDemo } from '../services/demoSalon.js'
 import { requestReset, resetPassword } from '../services/passwordReset.js'
 
 export const MAX_FAILED_LOGINS = 5
@@ -16,6 +17,7 @@ export const LOCK_MS = 10 * 60 * 1000 // "After 5 tries, wait 10 minutes"
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const goodPassword = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 72 // bcrypt reads max 72 bytes
 const TEN_MIN = 10 * 60 * 1000
+const DEMO_LIMIT = { max: 10, windowMs: TEN_MIN } // its own counter: trying the demo must not lock the real login
 const RESET_LIMITS = { ip: { max: 10, windowMs: TEN_MIN }, email: { max: 3, windowMs: TEN_MIN } }
 const invalidLogin = () => new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is wrong')
 const unauthenticated = () => new ApiError(401, 'UNAUTHENTICATED', 'Please log in again')
@@ -40,10 +42,11 @@ const ownerView = (owner, salon) => ({
   salon: salon && {
     id: String(salon._id), name: salon.name, slug: salon.slug, isLive: salon.isLive,
     timezone: salon.timezone, area: salon.address?.area, city: salon.address?.city, // the frame of every owner page
+    isDemo: salon.isDemo === true, // the banner, and what is locked
   },
 })
 
-export function authRouter({ authLimit = { max: 10, windowMs: TEN_MIN }, resetLimits = RESET_LIMITS } = {}) {
+export function authRouter({ authLimit = { max: 10, windowMs: TEN_MIN }, demoLimit = DEMO_LIMIT, resetLimits = RESET_LIMITS } = {}) {
   const router = Router()
   const limited = rateLimit(authLimit)
 
@@ -102,6 +105,13 @@ export function authRouter({ authLimit = { max: 10, windowMs: TEN_MIN }, resetLi
     res.json(ownerView(owner, await Salon.findById(owner.salonId).lean()))
   })
 
+  // 14b. One tap into the demo salon. No password: there is none, not even in the database.
+  router.post('/demo', (req, res, next) => next(isDemoMode() ? undefined : notFound('No such endpoint')), rateLimit(demoLimit), async (req, res) => {
+    const { owner, salon } = await readyDemo()
+    setAuthCookies(res, owner)
+    res.json(ownerView(owner, salon))
+  })
+
   // 15. New access cookie from the refresh cookie (client calls this once after a 401)
   router.post('/refresh', async (req, res) => {
     const p = readToken(req.cookies?.refresh, 'refresh')
@@ -119,6 +129,7 @@ export function authRouter({ authLimit = { max: 10, windowMs: TEN_MIN }, resetLi
     if (req.query.all === 'true') {
       const p = readToken(req.cookies?.refresh, 'refresh')
       if (!p) throw unauthenticated()
+      if (await Owner.exists({ _id: p.sub, isDemo: true })) throw demoLocked() // all others are logged in with it too
       await Owner.updateOne({ _id: p.sub, tokenVersion: p.tv }, { $inc: { tokenVersion: 1 } })
       disconnectOwner(p.sub)
     }

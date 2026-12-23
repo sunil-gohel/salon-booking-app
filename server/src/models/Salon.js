@@ -31,6 +31,8 @@ const salonSchema = new mongoose.Schema(
       validate: { validator: (list) => list.length <= 3, message: 'Max 3 photos' },
     },
     lastSummaryDate: { ...localDate, required: false }, // salon-local day of the last summary email: one per day
+    isDemo: Boolean, // the one salon everybody may try (services/demoSalon.js): no emails, some settings locked
+    demoDate: { ...localDate, required: false }, // the day its bookings were written for
     isLive: { type: Boolean, default: false }, // link works only after onboarding
   },
   { timestamps: true },

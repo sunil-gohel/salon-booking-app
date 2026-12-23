@@ -2,6 +2,7 @@
 import { Calendar, Plus } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
+import { OwnerDemoBanner } from '../components/DemoBanner.jsx'
 import { AccountMenu } from '../components/AccountMenu.jsx'
 import { Banner } from '../components/Banner.jsx'
 import { BookingCard, bookingCardId } from '../components/BookingCard.jsx'
@@ -213,12 +214,13 @@ export function Component() {
             <h1 ref={heading} tabIndex={-1} className={`rounded-sm ${wide ? 'text-heading-h1' : 'text-heading-h2'} outline-border-focus focused:outline-width-strong focused:outline-offset-2`}>{`Today · ${wide ? formatLongDate(day) : formatDate(day)}`}</h1>
             <p className="flex flex-wrap items-center gap-x-2 text-caption text-text-secondary"><span>{subtitle.join(' · ')}</span><LiveStatus live={live} failed={Boolean(error)} /></p>
           </div>
-          {!wide && <AccountMenu salonName={salon.name} email={email} onOpen={onSheetOpen} onClose={onSheetClosed} />}
+          {!wide && <AccountMenu salon={salon} email={email} onOpen={onSheetOpen} onClose={onSheetClosed} />}
         </div>
         {wide ? <div className="flex flex-wrap gap-3"><Button variant="secondary" icon={Calendar} onClick={openWalkIn}>New booking</Button>{addWalkIn}</div> : addWalkIn}
       </header>
       <p role="status" aria-live="polite" className="sr-only">{said || (!data && !error ? 'Loading…' : '')}</p>
       <div className={`flex flex-col ${wide ? 'gap-6' : 'gap-4 p-4'}`}>
+        <OwnerDemoBanner />
         <SetupWarning onLoggedOut={onLoggedOut} />
         {!data && error && (
           <>

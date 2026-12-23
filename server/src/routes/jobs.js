@@ -2,7 +2,8 @@
 // cron-job.org calls these URLs with the X-Jobs-Secret header instead (CLAUDE.md gotcha).
 import crypto from 'node:crypto'
 import { Router } from 'express'
-import { ApiError } from '../lib/errors.js'
+import { ApiError, notFound } from '../lib/errors.js'
+import { isDemoMode, resetDemo } from '../services/demoSalon.js'
 import { sendDailySummaries, sendReminders } from '../services/emailJobs.js'
 import { retryRefunds } from '../services/payments.js'
 import { releaseExpiredHolds } from '../services/holds.js'
@@ -17,6 +18,9 @@ export function secretMatches(given, expected) {
 
 export function jobsRouter() {
   const router = Router()
+
+  // Without the demo there is no such job, with or without the secret.
+  router.use('/reset-demo', (req, res, next) => next(isDemoMode() ? undefined : notFound('No such endpoint')))
 
   router.use((req, res, next) => {
     if (!secretMatches(req.get('x-jobs-secret'), process.env.JOBS_SECRET)) throw new ApiError(403, 'FORBIDDEN', 'Not allowed')
@@ -41,6 +45,12 @@ export function jobsRouter() {
   // every 30 min: refunds Razorpay refused, at most 5 tries in all
   router.post('/retry-refunds', async (req, res) => {
     res.json({ retried: await retryRefunds(req.app.locals.razorpay, new Date()) })
+  })
+
+  // 0:15 IST, every night: the demo salon as new, with bookings around the new day
+  router.post('/reset-demo', async (req, res) => {
+    await resetDemo(new Date())
+    res.json({ reset: true })
   })
 
   return router

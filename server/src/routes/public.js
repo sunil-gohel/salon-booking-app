@@ -52,6 +52,7 @@ publicRouter.get('/salons/:slug', async (req, res) => {
       paymentProvider: req.app.locals.razorpay.demo ? 'demo' : 'razorpay', // demo: C7 does not load Razorpay's script
       settings: { cancellationHours: salon.settings.cancellationHours, bookingWindowDays: salon.settings.bookingWindowDays, advance: salon.settings.advance, payAtSalonAllowed: salon.settings.payAtSalonAllowed },
       photos: salon.photos ?? [],
+      ...(salon.isDemo && { isDemo: true }), // C2–C7 show the "Demo salon" banner
     },
     categories,
     staff: staffList.map((s) => ({ id: String(s._id), name: s.name, role: s.role, serviceIds: s.serviceIds.map(String) })),
@@ -202,7 +203,7 @@ publicRouter.post('/bookings', async (req, res) => {
   try {
     booking = await createBooking({
       salon, staffId: slot.staffId, services, start, paymentMode: b.paymentMode, now, idempotencyKey,
-      customer: { name: b.customer.name.trim(), phone, ...(b.customer.email && { email: b.customer.email.trim() }) },
+      customer: { name: b.customer.name.trim(), phone, ...(b.customer.email && !salon.isDemo && { email: b.customer.email.trim() }) },
     })
   } catch (err) {
     if (isDuplicateKey(err)) { // sent twice at once, and the other one was faster

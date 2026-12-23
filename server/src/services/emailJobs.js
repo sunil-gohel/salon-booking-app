@@ -51,7 +51,7 @@ export async function sendReminders(now = new Date()) {
 
 // 8 am IST: today's visits for the owner of every live salon that wants it (O9 toggle).
 export async function sendDailySummaries(now = new Date()) {
-  const salons = await Salon.find({ isLive: true, 'settings.dailySummaryEmail': true }).lean()
+  const salons = await Salon.find({ isLive: true, isDemo: { $ne: true }, 'settings.dailySummaryEmail': true }).lean()
   let sent = 0
   for (const salon of salons) {
     const today = utcToZoned(now, salon.timezone).date

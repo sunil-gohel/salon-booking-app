@@ -3,6 +3,7 @@
 import { ChevronLeft, Scissors, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router'
+import { OwnerDemoBanner } from '../components/DemoBanner.jsx'
 import { Banner } from '../components/Banner.jsx'
 import { Button, ButtonLink } from '../components/Button.jsx'
 import { IconButton } from '../components/IconButton.jsx'
@@ -274,6 +275,7 @@ export function Component() {
         {step && !live && <Stepper current={step} steps={STEPS} label="Setup progress" />}
       </header>
       <div className="flex flex-col gap-4 p-4">
+        <OwnerDemoBanner />
         <LoadState data={data} error={error} what="your salon" onRetry={retry} />
         {live && (
           <>
