@@ -7,6 +7,7 @@ import { api } from '../lib/api.js'
 import { Banner } from './Banner.jsx'
 import { Button, ButtonLink } from './Button.jsx'
 import { IconButton } from './IconButton.jsx'
+import { CURRENT_PAGE } from './NavItem.jsx'
 import { OWNER_PAGES } from './ownerPages.js'
 import { Sheet } from './Sheet.jsx'
 
@@ -72,9 +73,11 @@ export function AccountMenu({ salonName, email, onOpen, onClose }) {
             </div>
             <nav aria-label="Salon">
               <ul className="flex flex-col gap-4">
-                {OWNER_PAGES.filter(([to]) => to !== here).map(([to, name, icon]) => (
-                  <li key={to}><ButtonLink variant="ghost" icon={icon} to={to} state={{ fromMenu: true }} className={ROW}>{name}</ButtonLink></li>
-                ))}
+                {OWNER_PAGES.map(([to, name, icon]) => {
+                  const isHere = to === here // a tap on this one only closes the menu: you are there already
+                  const current = isHere && { 'aria-current': 'page', onClick: (e) => { e.preventDefault(); dialog.current.close() } }
+                  return <li key={to}><ButtonLink variant="ghost" icon={icon} to={to} state={{ fromMenu: true }} className={`${ROW} ${isHere ? CURRENT_PAGE : ''}`} {...current}>{name}</ButtonLink></li>
+                })}
               </ul>
             </nav>
             {/* A line between them, so that nobody logs out by mistake. */}

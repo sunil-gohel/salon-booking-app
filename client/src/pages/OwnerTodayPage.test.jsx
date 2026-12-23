@@ -66,8 +66,8 @@ describe('account menu on a phone', () => {
     await openToday()
     expect(screen.queryByRole('button', { name: /^Log out/ })).toBeNull() // not under the list any more
     await press('Account menu')
-    expect(names('link')).toEqual(['Bookings', 'Services', 'Staff', 'Share link', 'Settings'])
-    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/owner/bookings', '/owner/services', '/owner/staff', '/owner/share', '/owner/settings'])
+    expect(names('link')).toEqual(['Today', 'Bookings', 'Services', 'Staff', 'Share link', 'Settings'])
+    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/owner', '/owner/bookings', '/owner/services', '/owner/staff', '/owner/share', '/owner/settings'])
     expect(names('button')).toEqual(['Log out', 'Log out everywhere', 'Close'])
     expect(screen.getByRole('dialog').textContent).toContain('“Log out everywhere” signs out every phone and laptop right away.')
     await press('Close')
@@ -78,18 +78,33 @@ describe('account menu on a phone', () => {
 
   it.each([
     ['/owner/bookings', 'Bookings'], ['/owner/services', 'Services'], ['/owner/staff', 'Staff'], ['/owner/share', 'Share your link'], ['/owner/settings', 'Settings'],
-  ])('%s has the same menu, with the way to every other page, and the focus goes along', async (path, title) => {
+  ])('%s has the same menu, marks the page that is open, and the focus goes along', async (path, title) => {
     answerOwner({ 'GET /owner/salon': ok(salonData()), 'GET /owner/services': ok({ services: [] }), 'GET /owner/staff': ok({ staff: [] }), 'GET /owner/bookings?from=2026-12-14&to=2026-12-14&page=1': ok({ bookings: [], total: 0, pages: 0 }) })
     const router = await openOwner(path)
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(title)
     expect(screen.queryByRole('navigation', { name: 'Salon' })).toBeNull() // not below the page any more
     await press('Account menu')
     const all = ['/owner', '/owner/bookings', '/owner/services', '/owner/staff', '/owner/share', '/owner/settings']
-    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(all.filter((p) => p !== path))
+    const links = within(screen.getByRole('dialog')).getAllByRole('link')
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(all)
+    expect(links.filter((l) => l.getAttribute('aria-current') === 'page').map((l) => l.getAttribute('href'))).toEqual([path])
+    // Highlighted like in the sidebar
+    expect(links.filter((l) => l.classList.contains('bg-brand-primary-muted')).map((l) => l.getAttribute('href'))).toEqual([path])
     await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'Today' })) })
     await waitFor(() => expect(router.state.location.pathname).toBe('/owner'))
     expect(screen.queryByRole('dialog')).toBeNull()
     await waitFor(() => expect(document.activeElement.textContent).toBe('Today · Mon 14 Dec'))
+  })
+
+  it('a tap on the page that is open closes the menu and stays', async () => {
+    const { router } = await openToday()
+    const { key } = router.state.location
+    await press('Account menu')
+    await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'Today' })) })
+    await pass(10)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(router.state.location.key).toBe(key)
+    expect(document.activeElement.getAttribute('aria-label')).toBe('Account menu')
   })
 
   it.each([['Log out', 'POST /auth/logout'], ['Log out everywhere', 'POST /auth/logout?all=true']])('%s', async (name, request) => {
