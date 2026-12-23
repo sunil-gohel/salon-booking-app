@@ -19,7 +19,8 @@ it('/api goes to Render with the same path, everything else to the app', () => {
   expect(isPage('/api/health')).toBe(false) // an address without an answer must not look like a page
 })
 
-it('the Render address is the same everywhere: one search and replace before the deploy', () => {
+it('the Render address is ours and the same everywhere', () => {
+  expect(HOST).toBe('salonbook-api-1req.onrender.com') // with -1req: the shorter name belongs to somebody else
   expect(csp['connect-src']).toEqual(["'self'", `https://${HOST}`, `wss://${HOST}`])
   expect(new Set(text.match(/[\w-]+\.onrender\.com/g))).toEqual(new Set([HOST]))
 })

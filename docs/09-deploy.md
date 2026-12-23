@@ -2,7 +2,7 @@
 
 Client on **Vercel** (Hobby), API on **Render** (free web service), database on **MongoDB Atlas** (free cluster), scheduled jobs from **cron-job.org**. Everything is free. Provider pages checked on 2026-12-23; look again before you deploy, limits and menus change.
 
-Nothing has been deployed yet. What could not be tried on a local machine is marked **measure**.
+The API is live: `https://salonbook-api-1req.onrender.com` (mind the `-1req`, the name without it belongs to somebody else). The client is not deployed yet. What could not be tried on a local machine is marked **measure**.
 
 ```mermaid
 flowchart LR
@@ -17,7 +17,7 @@ flowchart LR
 ## 1. Order
 1. Atlas (§2) → 2. Render (§3) → 3. put the Render address into `client/vercel.json`, commit → 4. Vercel (§4) → 5. correct `CLIENT_URL` on Render if the Vercel address is another one than planned → 6. cron jobs (§6) → 7. checklist (§7).
 
-In `client/vercel.json`, replace `your-api.onrender.com` **everywhere** (three places: the `/api` route, and `https://` and `wss://` in the CSP). `src/vercel.test.js` fails if they differ.
+The Render address stands in `client/vercel.json` three times: in the `/api` route, and with `https://` and `wss://` in the CSP. `src/vercel.test.js` fails if one of them is different.
 
 ## 2. MongoDB Atlas
 1. Database Access → add a new user: a neutral name, a generated password of 24+ letters and digits (no `@ : / ?`, they would need escaping), role `readWrite` on `salon-dev` and `salon-prod` only.
@@ -67,7 +67,7 @@ Add New → Project → this repository.
 |---|---|
 | Root Directory | `client` |
 | Framework | Vite (from `vercel.json`) |
-| `VITE_SOCKET_URL` | the Render address, `https://…onrender.com`, no slash at the end. Read while **building**: redeploy after a change |
+| `VITE_SOCKET_URL` | `https://salonbook-api-1req.onrender.com`, no slash at the end. Read while **building**: redeploy after a change |
 | `ORIGIN_SECRET` | leave it out at first, see §5 |
 
 `VITE_…` values end up in the public JavaScript: never put a secret there. The address in the link preview (Open Graph) comes from Vercel by itself (`VERCEL_PROJECT_PRODUCTION_URL`).
@@ -105,7 +105,7 @@ for i in $(seq 11); do curl -s -o /dev/null -w '%{http_code} ' -X POST https://A
 3. Straight to Render, with an invented address each time:
 
 ```bash
-for i in $(seq 11); do curl -s -o /dev/null -w '%{http_code} ' -X POST -H "x-forwarded-for: 198.51.100.$i" https://API.onrender.com/api/auth/demo; done
+for i in $(seq 11); do curl -s -o /dev/null -w '%{http_code} ' -X POST -H "x-forwarded-for: 198.51.100.$i" https://salonbook-api-1req.onrender.com/api/auth/demo; done
 ```
 
    The last one must be 429. Eleven times 200 means that Render passes the header on as it is: then the limits can be walked around there. (On a local machine it is always 200: no proxy in front.)
@@ -117,15 +117,21 @@ Five jobs, method **POST**, straight to Render (not through Vercel), header `X-J
 
 | Address | When | crontab |
 |---|---|---|
-| `https://API.onrender.com/jobs/release-holds` | every 5 minutes | `*/5 * * * *` |
-| `https://API.onrender.com/jobs/send-reminders` | every hour | `0 * * * *` |
-| `https://API.onrender.com/jobs/daily-summary` | 8:00 am | `0 8 * * *` |
-| `https://API.onrender.com/jobs/retry-refunds` | every 30 minutes | `*/30 * * * *` |
-| `https://API.onrender.com/jobs/reset-demo` | 0:15 am | `15 0 * * *` |
+| `https://salonbook-api-1req.onrender.com/jobs/release-holds` | every 5 minutes, 8:00 am to 9:55 pm | `*/5 8-21 * * *` |
+| `https://salonbook-api-1req.onrender.com/jobs/send-reminders` | every hour, 8:05 am to 9:05 pm | `5 8-21 * * *` |
+| `https://salonbook-api-1req.onrender.com/jobs/daily-summary` | 8:10 am | `10 8 * * *` |
+| `https://salonbook-api-1req.onrender.com/jobs/retry-refunds` | every 30 minutes, 8:00 am to 9:30 pm | `*/30 8-21 * * *` |
+| `https://salonbook-api-1req.onrender.com/jobs/reset-demo` | 0:15 am | `15 0 * * *` |
 
-- The first one also keeps the free server awake (it sleeps after 15 minutes without a visit). That is at most 744 hours a month of the 750 free ones, so **no second free service in the same Render workspace**.
-- cron-job.org gives up after 30 seconds, waking up takes about a minute: the first call after a sleep can show up as failed. All jobs can run twice, the next one catches up. After more than 25 failures in a row it switches a job off: turn on its email for failures.
-- The demo salon also looks after itself at every start of the server and at every demo login, so a missed 0:15 does no harm.
+**Why not at night:** all free services of a Render workspace share 750 hours a month, and three others live in the same one. A service that is awake day and night needs 744. With this schedule the jobs keep the API awake for about 14.5 hours a day, some 450 a month. Visitors at night come on top, and so does every dashboard left open: its live connection counts as traffic and keeps the server awake. When the hours are used up, Render stops **all** free services until the next month.
+
+What happens between 10 pm and 8 am without the jobs (checked in the code):
+- **Holds:** a time is free again after exactly 10 minutes, without the job. Free times and new bookings only look at `expiresAt` of the blocks (`availabilityData.js`, `claimBlocks`), and MongoDB deletes old blocks by itself. The job only changes the status to `expired`. A payment that arrives late works too, it does not wait for the job.
+- **Reminders:** none is lost. A visit is due during the 24 hours before it, and every such window contains a whole day of runs. A visit after 9:05 pm gets its reminder the next morning, so later than 24 hours before.
+- **Refunds** that were refused are tried again from 8 am.
+- **Demo salon:** if the server sleeps at 0:15, the call wakes it up, and the demo is made new at every start of the server if it is from yesterday. Every demo login checks it as well.
+
+cron-job.org gives up after 30 seconds, waking up takes about a minute. So the first call at 8:00 and the one at 0:15 can show up as failed although they did their work: they woke the server. After more than 25 failures **in a row** a job is switched off. That can happen to `reset-demo`; the demo is then made new by the first start after midnight, at 8:00 at the latest.
 
 ## 7. After the deploy
 - [ ] `https://APP.vercel.app/api/health` → `{"ok":true,"db":true}`
