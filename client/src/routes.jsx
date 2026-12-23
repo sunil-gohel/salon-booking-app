@@ -9,6 +9,8 @@ export const routes = [
   page('/m/:token', () => import('./pages/ManagePage.jsx')), // C8–C10
   page('/owner/login', () => import('./pages/OwnerLoginPage.jsx')), // O1
   page('/owner/signup', () => import('./pages/OwnerLoginPage.jsx')), // O1
+  page('/owner/forgot-password', () => import('./pages/ForgotPasswordPage.jsx')), // O1
+  page('/owner/reset-password', () => import('./pages/ResetPasswordPage.jsx')), // O1
   {
     ...page('/owner', () => import('./pages/OwnerLayout.jsx')), // checks the login once for all pages below
     children: [

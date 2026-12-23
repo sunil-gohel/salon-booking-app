@@ -1,19 +1,20 @@
 // O1 · Log in and Sign up: one page, two addresses. Notes: docs/figma-notes-o1-o3.md
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { AuthPage, EMAIL_RULE, NEW_PASSWORD_HELP, PASSWORD_RULE, PasswordInput } from '../components/AuthParts.jsx'
 import { Banner } from '../components/Banner.jsx'
-import { Button } from '../components/Button.jsx'
+import { Button, ButtonLink } from '../components/Button.jsx'
 import { Input } from '../components/Input.jsx'
 import { api } from '../lib/api.js'
 import { formatTime } from '../lib/format.js'
 import { safeNext } from '../lib/owner.js'
 
-// In the order of the page: the first wrong one gets the focus. The same rules as on the server.
+// In the order of the page: the first wrong one gets the focus.
 const FIELDS = {
   name: ['Enter your name', (v) => v.trim()],
   salonName: ['Enter the name of your salon', (v) => v.trim()],
-  email: ['Enter an email like name@example.com', (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())],
-  password: ['Use 8 to 72 characters', (v) => v.length >= 8 && v.length <= 72],
+  email: EMAIL_RULE,
+  password: PASSWORD_RULE,
 }
 const EMPTY = { name: '', salonName: '', email: '', password: '' }
 const MINUTE = 60_000
@@ -43,35 +44,19 @@ function Tab({ to, current, children }) {
   )
 }
 
-function PasswordInput({ shown, onToggle, ...rest }) {
-  return (
-    <Input
-      label="Password"
-      type={shown ? 'text' : 'password'}
-      autoCapitalize="none"
-      spellCheck={false}
-      trailing={
-        <button type="button" aria-label={shown ? 'Hide password' : 'Show password'} onClick={onToggle} className="-mr-3 min-h-[2.75rem] shrink-0 cursor-pointer rounded-sm px-3 text-label-button text-text-brand outline-border-focus focused:outline-width-strong focused:-outline-offset-2">
-          {shown ? 'Hide' : 'Show'}
-        </button>
-      }
-      {...rest}
-    />
-  )
-}
-
 export function Component() {
-  const signup = useLocation().pathname.endsWith('/signup')
-  const { search } = useLocation() // ?next=… goes along when switching between the two
+  const { pathname, search, state } = useLocation() // ?next=… goes along when switching between the two
+  const signup = pathname.endsWith('/signup')
   const next = safeNext(useSearchParams()[0].get('next'))
   const navigate = useNavigate()
   const [values, setValues] = useState(EMPTY)
-  const [shown, setShown] = useState(false)
   const [wrong, setWrong] = useState({}) // field → message
   const [failure, setFailure] = useState(null)
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
   const inputs = useRef({})
+  const changedTitle = useRef(null)
+  useEffect(() => { changedTitle.current?.focus() }, []) // coming from the new password
 
   // Already logged in, e.g. from a bookmark. Any other answer: stay here, the form is right.
   useEffect(() => {
@@ -121,17 +106,14 @@ export function Component() {
     }
   }
 
-  const password = <PasswordInput shown={shown} onToggle={() => setShown(!shown)} autoComplete={signup ? 'new-password' : 'current-password'} helperText={signup ? 'At least 8 characters, so nobody can guess it' : undefined} {...field('password')} />
+  const password = <PasswordInput autoComplete={signup ? 'new-password' : 'current-password'} helperText={signup ? NEW_PASSWORD_HELP : undefined} {...field('password')} />
   return (
-    <main className="mx-auto flex w-full max-w-customer flex-col gap-4 px-4 py-8">
-      <div className="flex flex-col gap-2">
-        <p className="text-text-secondary">SalonBook · for owners</p>
-        <h1 className="text-heading-h1">{signup ? 'Get your salon online' : 'Welcome back'}</h1>
-      </div>
+    <AuthPage title={signup ? 'Get your salon online' : 'Welcome back'}>
       <nav aria-label="Account" className="flex gap-1 rounded-md bg-bg-subtle p-1">
         <Tab to={`/owner/login${search}`} current={!signup}>Log in</Tab>
         <Tab to={`/owner/signup${search}`} current={signup}>Sign up</Tab>
       </nav>
+      {state?.passwordChanged && !failure && <Banner variant="success" titleRef={changedTitle} title="Password changed" message="Log in with your new password." />}
       {failure && <Banner variant="error" title={failure.title} message={failure.message} />}
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         {signup && (
@@ -145,7 +127,8 @@ export function Component() {
         {!signup && <p className="text-caption text-text-secondary">After 5 wrong tries you have to wait 10 minutes.</p>}
         <Button type="submit" loading={busy} loadingLabel={signup ? 'Creating your account…' : 'Logging in…'}>{signup ? 'Create account · free' : 'Log in'}</Button>
       </form>
+      {!signup && <ButtonLink variant="ghost" to="/owner/forgot-password" state={{ email: values.email.trim() }}>Forgot password?</ButtonLink>}
       {signup && <p className="text-caption text-text-secondary">Free, no card needed. Next: your opening hours, services and stylists.</p>}
-    </main>
+    </AuthPage>
   )
 }

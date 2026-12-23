@@ -11,7 +11,7 @@ vi.mock('socket.io-client', () => import('./test/owner.jsx'))
 afterEach(() => vi.unstubAllGlobals())
 
 const open = async (path) => {
-  if (path.startsWith('/owner')) answerOwner(/login|signup/.test(path) ? { 'GET /auth/me': loggedOut } : { 'GET /owner/services': ok({ services: [] }), 'GET /owner/staff': ok({ staff: [] }), 'GET /owner/salon': ok(salonData()) })
+  if (path.startsWith('/owner')) answerOwner(/login|signup|password/.test(path) ? { 'GET /auth/me': loggedOut } : { 'GET /owner/services': ok({ services: [] }), 'GET /owner/staff': ok({ staff: [] }), 'GET /owner/salon': ok(salonData()) })
   else answer(path.startsWith('/m/') ? ok(manageData()) : ok())
   render(<ToastProvider><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></ToastProvider>)
   return (await screen.findByRole('heading', { level: 1 })).textContent
@@ -24,6 +24,8 @@ describe('routes', () => {
     ['/m/some.token', 'Your booking'],
     ['/owner/login', 'Welcome back'],
     ['/owner/signup', 'Get your salon online'],
+    ['/owner/forgot-password', 'Forgot your password?'],
+    ['/owner/reset-password', 'Choose a new password'],
     ['/owner/services', 'Services'],
     ['/owner/staff', 'Staff'],
     ['/owner/settings', 'Salon settings'],

@@ -175,7 +175,7 @@ describe('session', () => {
   })
 
   it('"next" can only be an owner page of this app', () => {
-    for (const bad of [null, '', 'https://evil.example', '//evil.example', '/m/token', '/ownerx', '/owner/login', '/owner/signup?next=/owner', 'javascript:alert(1)']) expect(safeNext(bad), bad).toBe('/owner')
+    for (const bad of [null, '', 'https://evil.example', '//evil.example', '/m/token', '/ownerx', '/owner/login', '/owner/signup?next=/owner', '/owner/forgot-password', '/owner/reset-password', 'javascript:alert(1)']) expect(safeNext(bad), bad).toBe('/owner')
     for (const good of ['/owner', '/owner/staff', '/owner?date=2026-12-14']) expect(safeNext(good)).toBe(good)
     expect(loginUrl({ pathname: '/owner', search: '' })).toBe('/owner/login')
   })

@@ -3,7 +3,7 @@ import { nowIn } from './format.js'
 
 /** Where to go after the login. Only our own owner pages: `next` comes from the address bar. */
 export function safeNext(next) {
-  return next && /^\/owner(?=$|[/?])/.test(next) && !/^\/owner\/(login|signup)/.test(next) ? next : '/owner'
+  return next && /^\/owner(?=$|[/?])/.test(next) && !/^\/owner\/(login|signup|forgot-password|reset-password)/.test(next) ? next : '/owner'
 }
 export const loginUrl = ({ pathname, search }) => {
   const from = safeNext(pathname + search)
