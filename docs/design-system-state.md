@@ -100,6 +100,8 @@ _Last updated: 2026-12-22_
 
 - Step 9d ✅ (2026-12-23) Figma sync: O6 at 360 and 1440, O8 details, Select. New in code: Select, FilterRadio (FilterChip as a radio), sheets for day hours, break and leave, BookingsToCheck. The 409 of a stylist's change now brings whole cards and a finer reason. Notes: `docs/figma-notes-o6.md`, `docs/figma-notes-o7-o8.md`. Next: O9, O10 or "Forgot password".
 
+- Step 9e ✅ (2026-12-23) O9 Settings, O10 Share link, O2 Setup in 4 steps, built from the wireframes on 04 with existing components and tokens. New in code: SettingRow, ShareLink (QR code and A4 poster), SetupToDo, EmptyBox and LoadState (were copied in O7 and O8), `useBookingsToCheck` (O8 and O9), Stepper with other steps. Sign up leads to O2. All owner pages exist now. Notes and open questions: `docs/figma-notes-o2-o9-o10.md`. Next: UI design of O2, O9 and O10 on 05 UI, then sync; "Forgot password".
+
 ## Backlog
 - [ ] **"Forgot password": needed before the deploy.** Email with a reset link (Resend): an endpoint, a one-time token that expires, a page for the new password, the link on O1. Until then an owner who forgets the password cannot get back in.
 
@@ -122,6 +124,7 @@ _Last updated: 2026-12-22_
 - [x] Select is in Figma and built (Default and Focus; Hover, Error, Disabled and helper text are taken from Input).
 - A Toast that stays (X, not an error) is not in Figma.
 - [x] O6 is in Figma at 360 and 1440 and built; what is not drawn: `docs/figma-notes-o6.md`.
+- O2, O9 and O10 have wireframes only (2026-12-23). What the code had to decide: `docs/figma-notes-o2-o9-o10.md`.
 - O1, O4 and O5 have wireframes only; O3 has open questions (page links on a phone, tablet): `docs/figma-notes-o1-o3.md`.
 - [x] `FilterChip` (`118:2998`) and the O5 screens are in Figma and built; the account menu sheet too (05 UI, Overlays).
 - [x] FilterChip Hover, Pressed and Focus are in Figma and match the code (2026-12-23): `docs/figma-notes-o5.md`.
