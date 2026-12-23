@@ -107,10 +107,10 @@ export function openingLines(salon) {
   return [...grouped(working(week), (d) => `${short(d.start)} – ${short(d.end)}`).map((g) => g.join(' ')), ...(off.length ? [`${dayNames(off)} closed`] : [])]
 }
 
-/** O9: "Closed Fri 25 Dec +2 more", or nothing. */
+/** O9: "Fri 25 Dec · 1 day", "Fri 25 Dec +2 more", or "None". */
 export function closedLine(salon, today) {
   const [next, ...more] = salon.closedDates.filter((d) => d >= today).sort()
-  return next && `Closed ${formatDate(next)}${more.length ? ` +${more.length} more` : ''}`
+  return next ? `${formatDate(next)}${more.length ? ` +${more.length} more` : ' · 1 day'}` : 'None'
 }
 
 /** The form: "3–4 pm on working days", or by day where they differ. */

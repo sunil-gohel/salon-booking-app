@@ -1,4 +1,4 @@
-// O8 · Day hours, Daily break and Leave days: sheets on top of "Edit stylist"; O9 uses two of them for the salon. Notes: docs/figma-notes-o7-o8.md.
+// O8 · Day hours, Daily break and Leave days: sheets on top of "Edit stylist"; O9 uses "Day hours" and the list of days for the salon. Notes: docs/figma-notes-o7-o8.md.
 // "Done" only hands the change back to that sheet. Its "Save changes" is the one thing that writes to the server.
 import { Calendar, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -108,36 +108,56 @@ export function BreakSheet({ week, name, onDone, onClose }) {
   )
 }
 
-/** There is no Cancel, so every change counts at once, in the sheet below. A date still in the field counts with "Done". */
-export function LeaveSheet({ leaves, name, today, title = 'Leave days', text = says(name, `Customers cannot book ${name || 'this stylist'} on these days.`), onChange, onClose }) {
+/**
+ * Whole days, for Leave days (O8) and Closed dates (O9): the list from today on, and a field to add one.
+ * @param {{ date: string, reason?: string }[]} days  also past ones: they stay
+ * @returns {{ fields: React.ReactNode, typed: boolean, finish: () => object[]|null }}
+ *   typed: a day is still in the field; finish: it counts too. Gives all days, or null if that day is wrong.
+ */
+export function useDays({ days, today, onChange }) {
   const field = useRef(null)
   const [date, setDate] = useState('')
   const [error, setError] = useState(null)
-  const upcoming = leaves.filter((l) => l.date >= today).sort((a, b) => a.date.localeCompare(b.date))
+  const upcoming = days.filter((d) => d.date >= today).sort((a, b) => a.date.localeCompare(b.date))
   function add() {
     if (!date || date < today) {
       setError(date ? 'Choose today or a later date' : 'Choose a date')
       field.current.focus()
-      return false
+      return null
     }
-    if (!leaves.some((l) => l.date === date)) onChange([...leaves, { date }])
+    const all = days.some((d) => d.date === date) ? days : [...days, { date }]
+    if (all !== days) onChange(all)
     setDate('')
-    return true
+    return all
   }
+  return {
+    typed: Boolean(date),
+    finish: () => (date ? add() : days),
+    fields: (
+      <>
+        {upcoming.length > 0 && (
+          <ul className="flex flex-col">
+            {upcoming.map((d) => (
+              <li key={d.date} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 break-words">{[formatDate(d.date), d.reason].filter(Boolean).join(' · ')}</span>
+                <IconButton icon={X} label={`Remove ${formatDate(d.date)}`} onClick={() => { onChange(days.filter((x) => x.date !== d.date)); field.current.focus() }} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <Input ref={field} type="date" icon={Calendar} label="Add a day" helperText="Whole day" min={today} value={date} error={error} onChange={(e) => { setDate(e.target.value); setError(null) }} />
+        <Button variant="secondary" onClick={add}>Add this day</Button>
+      </>
+    ),
+  }
+}
+
+/** There is no Cancel, so every change counts at once, in the sheet below. A date still in the field counts with "Done". */
+export function LeaveSheet({ leaves, name, today, onChange, onClose }) {
+  const { fields, finish } = useDays({ days: leaves, today, onChange })
   return (
-    <PartSheet title={title} text={text} cancel={false} onClose={onClose} onDone={() => !date || add()}>
-      {upcoming.length > 0 && (
-        <ul className="flex flex-col">
-          {upcoming.map((l) => (
-            <li key={l.date} className="flex items-center justify-between gap-2">
-              <span className="min-w-0 break-words">{[formatDate(l.date), l.reason].filter(Boolean).join(' · ')}</span>
-              <IconButton icon={X} label={`Remove ${formatDate(l.date)}`} onClick={() => { onChange(leaves.filter((x) => x.date !== l.date)); field.current.focus() }} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <Input ref={field} type="date" icon={Calendar} label="Add a day" helperText="Whole day" min={today} value={date} error={error} onChange={(e) => { setDate(e.target.value); setError(null) }} />
-      <Button variant="secondary" onClick={add}>Add this day</Button>
+    <PartSheet title="Leave days" text={says(name, `Customers cannot book ${name || 'this stylist'} on these days.`)} cancel={false} onClose={onClose} onDone={() => Boolean(finish())}>
+      {fields}
     </PartSheet>
   )
 }

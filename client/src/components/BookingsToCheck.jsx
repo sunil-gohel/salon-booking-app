@@ -31,7 +31,8 @@ export function BookingsToCheck({ ref, titleRef, bookings, name, note, busy, onO
   const id = useId()
   useEffect(() => { titleRef.current.focus() }, [titleRef])
   const one = bookings.length === 1
-  const why = name ? `${name} can't do ${one ? 'this' : 'these'} after your change.` : `${one ? 'This does' : 'These do'} not fit your new opening hours.`
+  const what = bookings.every((b) => b.reason === 'closed_date') ? 'closed dates' : 'opening hours'
+  const why = name ? `${name} can't do ${one ? 'this' : 'these'} after your change.` : `${one ? 'This does' : 'These do'} not fit your new ${what}.`
   return (
     <Sheet ref={ref} labelledBy={id} onClose={onClose} onCancel={(e) => { if (busy) e.preventDefault() }}>
       <div className="flex flex-col gap-1">

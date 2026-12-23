@@ -10,7 +10,6 @@ import { EmptyBox, LoadState, useSheet } from '../components/OwnerParts.jsx'
 import { ServiceSheet } from '../components/ServiceSheet.jsx'
 import { HoursSheet, SalonSheet } from '../components/SettingsSheets.jsx'
 import { SettingRow } from '../components/SettingRow.jsx'
-import { SetupToDo } from '../components/SetupToDo.jsx'
 import { ShareLink } from '../components/ShareLink.jsx'
 import { StaffCard } from '../components/StaffCard.jsx'
 import { StaffSheet } from '../components/StaffSheet.jsx'
@@ -19,10 +18,11 @@ import { useToast } from '../components/Toast.jsx'
 import { stillToDo } from '../components/useBookingsToCheck.jsx'
 import { api } from '../lib/api.js'
 import { formatPaise, formatPhone } from '../lib/format.js'
-import { closedLine, openingLines, weekLines } from '../lib/hours.js'
+import { openingLines, weekLines } from '../lib/hours.js'
 import { useSalonClock } from '../lib/owner.js'
 import { useOwnerData, withSaved } from '../lib/ownerData.js'
 import { addressLine } from '../lib/settings.js'
+import { thingsToDo, whyNot } from '../lib/setup.js'
 
 const STEPS = ['Salon', 'Services', 'Staff & hours', 'Share link']
 
@@ -30,26 +30,37 @@ const isOpen = (salon) => salon.openingHours.some((h) => !h.closed)
 const canBeBooked = (services) => (s) => s.isActive && s.weeklyHours.length > 0 && services.some((x) => x.isActive && s.serviceIds.includes(x.id))
 /** Is there enough to go on? Only for the button; whether the salon can go live is for the server to say. */
 const isDone = ({ salon, services, staff }) => [
-  Boolean(salon.phone),
+  Boolean(salon.phone) && isOpen(salon),
   services.some((s) => s.isActive),
-  isOpen(salon) && staff.some(canBeBooked(services)),
+  staff.some(canBeBooked(services)),
   salon.isLive,
 ]
 /** Where to go on: the first step with something missing. The phone number is no gap for the API, but customers need it. */
 function firstOpenStep({ salon, setupGaps: gaps }) {
   if (!gaps.length) return 4
-  if (!salon.phone) return 1
+  if (!salon.phone || gaps.includes('openingHours')) return 1
   return gaps.includes('services') ? 2 : 3
 }
 
 function SalonStep({ salon, onOpen }) {
-  return salon.phone
-    ? <SettingRow label={salon.name} lines={[formatPhone(salon.phone), addressLine(salon.address) || 'No address yet']} onOpen={(e) => onOpen(e, { name: 'salon' })} />
-    : (
-      <EmptyBox heading="h3" title={salon.name} text="Add your phone number and address, so customers can call and find you.">
-        <Button icon={Plus} onClick={(e) => onOpen(e, { name: 'salon' })}>Add phone and address</Button>
-      </EmptyBox>
-    )
+  return (
+    <>
+      {salon.phone
+        ? <SettingRow label={salon.name} lines={[formatPhone(salon.phone), addressLine(salon.address) || 'No address yet']} onOpen={(e) => onOpen(e, { name: 'salon' })} />
+        : (
+          <EmptyBox heading="h3" title={salon.name} text="Add your phone number and address, so customers can call and find you.">
+            <Button icon={Plus} onClick={(e) => onOpen(e, { name: 'salon' })}>Add phone and address</Button>
+          </EmptyBox>
+        )}
+      {salon.openingHours.length > 0
+        ? <SettingRow label="Opening hours" lines={openingLines(salon)} onOpen={(e) => onOpen(e, { name: 'hours' })} />
+        : (
+          <EmptyBox heading="h3" title="When are you open?" text="A new stylist starts with the same hours.">
+            <Button variant={salon.phone ? 'primary' : 'secondary'} icon={Plus} onClick={(e) => onOpen(e, { name: 'hours' })}>Set opening hours</Button>
+          </EmptyBox>
+        )}
+    </>
+  )
 }
 
 function ServicesStep({ services, onOpen, addButton }) {
@@ -72,57 +83,66 @@ function ServicesStep({ services, onOpen, addButton }) {
   )
 }
 
-function StaffStep({ data: { salon, services, staff }, today, onOpen, addButton }) {
-  const set = salon.openingHours.length > 0
+function StaffStep({ data: { salon, services, staff }, onOpen, onHours, addButton }) {
   const working = staff.filter((s) => s.isActive)
   const bookable = canBeBooked(services)
+  if (!isOpen(salon)) {
+    return (
+      <EmptyBox heading="h3" title="Your opening hours come first" text="A new stylist starts with the same hours.">
+        <Button onClick={onHours}>Go to opening hours</Button>
+      </EmptyBox>
+    )
+  }
+  if (!working.length) {
+    return (
+      <EmptyBox heading="h3" title="No stylists yet" text="Customers book the time of a stylist. Add yourself if you work alone.">
+        <Button icon={Plus} onClick={(e) => onOpen(e, { name: 'staff' })}>Add your first stylist</Button>
+      </EmptyBox>
+    )
+  }
   return (
     <>
-      <section aria-labelledby="hours" className="flex flex-col gap-3">
-        <h3 id="hours" className="text-body-strong">Opening hours</h3>
-        {set
-          ? <SettingRow label="Weekly hours" lines={[...openingLines(salon), closedLine(salon, today)]} onOpen={(e) => onOpen(e, { name: 'hours' })} />
-          : (
-            <EmptyBox heading="h4" title="When are you open?" text="Set this first: a new stylist starts with the same hours.">
-              <Button icon={Plus} onClick={(e) => onOpen(e, { name: 'hours' })}>Set opening hours</Button>
-            </EmptyBox>
-          )}
-      </section>
-      {set && (
-        <section aria-labelledby="stylists" className="flex flex-col gap-3">
-          <h3 id="stylists" className="text-body-strong">Stylists</h3>
-          {!working.length && (
-            <EmptyBox heading="h4" title="No stylists yet" text="Customers book the time of a stylist. Add yourself if you work alone.">
-              <Button icon={Plus} onClick={(e) => onOpen(e, { name: 'staff' })}>Add your first stylist</Button>
-            </EmptyBox>
-          )}
-          {working.length > 0 && (
-            <>
-              <ul className="flex flex-col gap-3">
-                {working.map((s) => (
-                  <StaffCard key={s.id} person={s} heading="h4" onEdit={(e) => onOpen(e, { name: 'staff', person: s })}>
-                    {weekLines(s, salon).map((line) => <p key={line} className="text-caption text-text-secondary">{line}</p>)}
-                    {!bookable(s) && <p className="text-caption text-status-warning">Cannot be booked yet. Edit to choose hours and services.</p>}
-                  </StaffCard>
-                ))}
-              </ul>
-              <Button ref={addButton} variant="secondary" icon={Plus} onClick={(e) => onOpen(e, { name: 'staff' })}>Add another stylist</Button>
-            </>
-          )}
-        </section>
-      )}
+      <ul className="flex flex-col gap-3">
+        {working.map((s) => (
+          <StaffCard key={s.id} person={s} heading="h3" onEdit={(e) => onOpen(e, { name: 'staff', person: s })}>
+            {weekLines(s, salon).map((line) => <p key={line} className="text-caption text-text-secondary">{line}</p>)}
+            {!bookable(s) && <p className="text-caption text-status-warning">Cannot be booked yet. Edit to choose hours and services.</p>}
+          </StaffCard>
+        ))}
+      </ul>
+      <Button ref={addButton} variant="secondary" icon={Plus} onClick={(e) => onOpen(e, { name: 'staff' })}>Add another stylist</Button>
     </>
   )
 }
 
-/** The last step. The server decides if everything is there (409 SETUP_INCOMPLETE). */
-function LiveStep({ data, onLive, onLoggedOut }) {
+/**
+ * The last step. The server decides if everything is there (409 SETUP_INCOMPLETE). If not, the main button does what is missing.
+ * @param {number} saves  goes up after every save: what is left?
+ */
+function LiveStep({ data, saves, onOpen, onStep, onLive, onLoggedOut }) {
   const sending = useRef(false)
   const problem = useRef(null)
   const [busy, setBusy] = useState(false)
-  const [missing, setMissing] = useState(null)
+  const [missing, setMissing] = useState(null) // from thingsToDo()
   const [failure, setFailure] = useState(null)
-  useEffect(() => { if (missing || failure) problem.current?.focus() }, [missing, failure])
+  const [tries, setTries] = useState(0)
+  useEffect(() => { if (tries) problem.current?.focus() }, [tries])
+  const latest = useRef(data)
+  useEffect(() => { latest.current = data })
+  const left = (gaps) => { const things = thingsToDo(gaps, latest.current.staff, latest.current.services); return things.length ? things : null }
+
+  const seen = useRef(saves)
+  useEffect(() => {
+    if (seen.current === saves) return
+    seen.current = saves
+    let current = true
+    const show = (things) => { if (current) { setMissing(things); setBusy(false) } }
+    setBusy(true)
+    // Cannot be read: "Go live" asks the server anyway.
+    api.get('/owner/salon').then(({ setupGaps }) => show(left(setupGaps)), (err) => (err.code === 'UNAUTHENTICATED' ? onLoggedOut() : show(null)))
+    return () => { current = false }
+  }, [saves, onLoggedOut])
+
   async function goLive() {
     if (sending.current) return
     sending.current = true
@@ -133,23 +153,24 @@ function LiveStep({ data, onLive, onLoggedOut }) {
       onLive(await api.post('/owner/salon/go-live'))
     } catch (err) {
       if (err.code === 'UNAUTHENTICATED') return onLoggedOut()
-      if (err.code === 'SETUP_INCOMPLETE') setMissing(err.details.missing)
+      const things = err.code === 'SETUP_INCOMPLETE' && left(err.details.missing)
+      if (things) setMissing(things)
       else setFailure(err.message)
+      setTries((n) => n + 1)
     }
     sending.current = false
     setBusy(false)
   }
   if (data.salon.isLive) return <ShareLink salonName={data.salon.name} link={data.bookingLink} />
+  const doIt = (thing) => (e) => (thing.sheet ? onOpen(e, thing.sheet) : onStep(thing.step))
+  const [first, ...more] = missing ?? []
   return (
     <>
-      {missing && (
-        <div className="flex flex-col gap-1">
-          <Banner variant="warning" titleRef={problem} title="Almost there" message="Customers can book once this is done:" />
-          <SetupToDo gaps={missing} />
-        </div>
-      )}
+      {missing && <Banner variant="warning" titleRef={problem} title="Almost there" message={`${whyNot(missing)}. Customers can book once this is done.`} />}
       {failure && <Banner variant="error" titleRef={problem} title="Could not go live" message={failure} />}
-      <Button loading={busy} loadingLabel="Going live…" onClick={goLive}>Go live</Button>
+      {/* One button that changes, so the focus stays on it when the sheet closes. */}
+      <Button loading={busy} loadingLabel={first ? 'Checking what is left…' : 'Going live…'} onClick={first ? doIt(first) : goLive}>{first?.action ?? 'Go live'}</Button>
+      {more.map((thing) => <Button key={thing.gap} variant="secondary" disabled={busy} onClick={doIt(thing)}>{thing.action}</Button>)}
     </>
   )
 }
@@ -171,6 +192,7 @@ export function Component() {
   const [params, setParams] = useSearchParams()
   const heading = useRef(null)
   const addButton = useRef(null)
+  const [saves, setSaves] = useState(0)
   // The button that opened the sheet can be gone: "Add your first …" becomes a list.
   const { sheet, open, close } = useSheet({ get current() { return addButton.current ?? heading.current } })
 
@@ -194,7 +216,8 @@ export function Component() {
 
   const goTo = (n) => { toast.close(); setParams({ step: n }) }
   const openSheet = (e, next) => { toast.close(); open(e, next) }
-  const say = (message, more) => toast.show({ atEnd: true, variant: 'success', message, ...more })
+  /** After a save. */
+  const say = (message, more) => { setSaves((n) => n + 1); toast.show({ atEnd: true, variant: 'success', message, ...more }) }
   const keepSalon = (salon) => { setData((d) => ({ ...d, salon: { ...d.salon, ...salon } })); onSalonSaved(salon) }
   function savedService(service) {
     setData((d) => ({ ...d, services: withSaved(d.services, service) }))
@@ -222,8 +245,8 @@ export function Component() {
             </div>
             {step === 1 && <SalonStep salon={data.salon} onOpen={openSheet} />}
             {step === 2 && <ServicesStep services={data.services} onOpen={openSheet} addButton={addButton} />}
-            {step === 3 && <StaffStep data={data} today={date} onOpen={openSheet} addButton={addButton} />}
-            {step === 4 && <LiveStep data={data} onLive={(r) => keepSalon(r.salon)} onLoggedOut={onLoggedOut} />}
+            {step === 3 && <StaffStep data={data} onOpen={openSheet} onHours={() => goTo(1)} addButton={addButton} />}
+            {step === 4 && <LiveStep data={data} saves={saves} onOpen={openSheet} onStep={goTo} onLive={(r) => keepSalon(r.salon)} onLoggedOut={onLoggedOut} />}
             {step < 4 && <Button variant={done ? 'primary' : 'ghost'} onClick={() => goTo(step + 1)}>{done ? 'Continue' : 'Skip for now'}</Button>}
             {live ? <ButtonLink variant="secondary" to="/owner">Go to Today</ButtonLink> : <ButtonLink variant="ghost" to="/owner">Do this later</ButtonLink>}
           </>

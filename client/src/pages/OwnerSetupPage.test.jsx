@@ -31,8 +31,8 @@ async function save(name = 'Save') { await pass(600); await tap(name); await pas
 describe('where it opens', () => {
   it.each([
     ['a new salon', { }, 1, 'Your salon'],
-    ['phone there, no service', { salon: { ...NEW, phone: '+919825012345' } }, 2, 'Add your services'],
-    ['no hours', { salon: { ...READY, openingHours: [] }, gaps: ['openingHours', 'staff'], services: [CUT] }, 3, 'Staff & hours'],
+    ['no hours', { salon: { ...READY, openingHours: [] }, gaps: ['openingHours', 'staff'], services: [CUT] }, 1, 'Your salon'],
+    ['phone and hours there, no service', { salon: READY, gaps: ['services', 'staff'] }, 2, 'Add your services'],
     ['no stylist', { salon: READY, gaps: ['staff'], services: [CUT] }, 3, 'Staff & hours'],
     ['all there', { salon: READY, gaps: [], services: [CUT], staff: [RAVI] }, 4, 'Go live'],
     ['live', { salon: {}, gaps: [], services: [CUT], staff: [RAVI] }, 4, 'You are live'],
@@ -63,7 +63,7 @@ describe('the steps', () => {
     await waitFor(() => expect(url(router)).toBe('/owner'))
   })
 
-  it('1 Salon: the sheet of the settings saves at once, then Continue', async () => {
+  it('1 Salon: phone and opening hours, both saved at once by the sheets of the settings, then Continue', async () => {
     const { fetch } = await openSetup()
     await tap('Add phone and address')
     expect(sheetName()).toBe('Salon details')
@@ -73,6 +73,11 @@ describe('the steps', () => {
     expect(title()).toBe('Your salon') // no jump by itself
     expect(screen.getByRole('button', { name: /^Glow Studio98250 12345/ })).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 })) // its button is gone
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull() // no hours yet
+    await tap('Set opening hours')
+    expect(sheetName()).toBe('Opening hours')
+    await save()
+    expect(screen.getByRole('button', { name: /^Opening hoursMon–Sun 10 am – 8 pm/ })).toBeTruthy()
     await tap('Continue')
     expect(title()).toBe('Add your services')
   })
@@ -92,13 +97,10 @@ describe('the steps', () => {
     expect(title()).toBe('Staff & hours')
   })
 
-  it('3 Staff & hours: hours first; a new stylist gets them and every service shown online', async () => {
+  it('3 Staff & hours: only the staff; a new stylist gets the opening hours and every service shown online', async () => {
     const sent = vi.fn(ok({ staff: RAVI }))
-    await openSetup({ path: '/owner/setup?step=3', services: [CUT, { ...CUT, id: 'ker', name: 'Keratin', isActive: false }], 'POST /owner/staff': sent })
-    expect(screen.queryByText('No stylists yet')).toBeNull()
-    await tap('Set opening hours')
-    await save()
-    expect(screen.getByText('Mon–Sun 10 am – 8 pm')).toBeTruthy()
+    await openSetup({ path: '/owner/setup?step=3', salon: { ...READY, openingHours: salonData().salon.openingHours.map((h) => ({ ...h, closed: false })) }, services: [CUT, { ...CUT, id: 'ker', name: 'Keratin', isActive: false }], 'POST /owner/staff': sent })
+    expect(screen.queryByText(/opening hours/i)).toBeNull()
     expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy()
     await tap('Add your first stylist')
     type(/name/i, 'Ravi')
@@ -107,6 +109,13 @@ describe('the steps', () => {
     expect(sent.mock.calls[0][0].weeklyHours).toHaveLength(7)
     expect(screen.queryByText(/Cannot be booked yet/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy()
+  })
+
+  it('3 without opening hours: a new stylist would start without hours, so back to step 1 first', async () => {
+    const { router } = await openSetup({ path: '/owner/setup?step=3', services: [CUT] })
+    expect(screen.queryByRole('button', { name: 'Add your first stylist' })).toBeNull()
+    await tap('Go to opening hours')
+    expect(url(router)).toBe('/owner/setup?step=1')
   })
 
   it('a stylist without a service shown online cannot be booked', async () => {
@@ -118,13 +127,65 @@ describe('the steps', () => {
 
 describe('4 Go live', () => {
   const GO = 'POST /owner/salon/go-live'
-  it('409: what is missing, with the way there', async () => {
-    const { router } = await openSetup({ path: '/owner/setup?step=4', [GO]: refuse(409, 'SETUP_INCOMPLETE', 'missing', { missing: ['services', 'staff'] }) })
+  const missing = (...gaps) => refuse(409, 'SETUP_INCOMPLETE', 'missing', { missing: gaps })
+  const buttons = () => within(document.querySelector('main')).getAllByRole('button').map((b) => b.textContent).filter(Boolean)
+  const SHREYA = { ...RAVI, id: 'shreya', name: 'Shreya', weeklyHours: [] }
+
+  it('409: the main button does what is missing, and then it is "Go live" again', async () => {
+    const { fetch } = await openSetup({
+      path: '/owner/setup?step=4', salon: READY, services: [CUT], staff: [SHREYA], [GO]: missing('staff'),
+      'GET /owner/salon': [ok(salonData(READY, ['staff'])), ok(salonData(READY, []))],
+      'PATCH /owner/staff/shreya': ok({ staff: { ...SHREYA, weeklyHours: RAVI.weeklyHours } }),
+    })
     await tap('Go live')
     expect(document.activeElement.textContent).toBe('Almost there')
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Add a service that is shown online', 'Add a stylist whose hours and services can be booked', 'Do this later'])
-    await tap('Add a service that is shown online', 'link')
-    expect(url(router)).toBe('/owner/setup?step=2')
+    expect(screen.getByText('Almost there').parentElement.textContent).toBe('Almost thereShreya has no working hours. Customers can book once this is done.')
+    expect(buttons()).toEqual(['Add hours for Shreya'])
+    await tap('Add hours for Shreya')
+    expect(sheetName()).toBe('Edit Shreya')
+    await save('Save changes')
+    expect(screen.queryByText('Almost there')).toBeNull()
+    expect(buttons()).toEqual(['Go live'])
+    expect(document.activeElement.textContent).toBe('Go live')
+    expect(fetch.count(GO)).toBe(1) // going live stays the decision of the owner
+  })
+
+  it('409 with several things: the first one is the main button, the others are below; one done, the next is first', async () => {
+    const { fetch } = await openSetup({
+      path: '/owner/setup?step=4', [GO]: missing('openingHours', 'services', 'staff'),
+      'GET /owner/salon': [ok(salonData(NEW, ALL)), ok(salonData(READY, ['services', 'staff']))],
+    })
+    await tap('Go live')
+    expect(buttons()).toEqual(['Set opening hours', 'Add a service', 'Add a stylist'])
+    await tap('Set opening hours')
+    expect(sheetName()).toBe('Opening hours')
+    await save()
+    expect(buttons()).toEqual(['Add a service', 'Add a stylist'])
+    expect(fetch.count(GO)).toBe(1)
+    await tap('Add a stylist')
+    expect(sheetName()).toBe('Add stylist')
+  })
+
+  it.each([
+    ['every service hidden', { services: [{ ...CUT, isActive: false }], staff: [RAVI] }, ['services', 'staff'], 'Show a service online', 2],
+    ['hours and services of the stylists do not fit', { services: [CUT], staff: [{ ...RAVI, serviceIds: [] }] }, ['staff'], 'Check your stylists', 3],
+  ])('409, %s: to the list of that step', async (_, options, gaps, action, step) => {
+    const { router } = await openSetup({ path: '/owner/setup?step=4', salon: READY, ...options, [GO]: missing(...gaps) })
+    await tap('Go live')
+    expect(buttons()).toEqual([action])
+    await tap(action)
+    expect(url(router)).toBe(`/owner/setup?step=${step}`)
+  })
+
+  it('what is left cannot be read again: "Go live" asks the server anyway', async () => {
+    await openSetup({
+      path: '/owner/setup?step=4', salon: READY, services: [CUT], staff: [SHREYA], [GO]: missing('staff'),
+      'GET /owner/salon': [ok(salonData(READY, ['staff'])), offline], 'PATCH /owner/staff/shreya': ok({ staff: SHREYA }),
+    })
+    await tap('Go live')
+    await tap('Add hours for Shreya')
+    await save('Save changes')
+    expect(buttons()).toEqual(['Go live'])
   })
 
   it('offline, then live: link, QR code and WhatsApp at once', async () => {

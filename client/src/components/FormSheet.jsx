@@ -7,10 +7,11 @@ import { Sheet } from './Sheet.jsx'
  * A Sheet with a form (O7, O8): title, fields, Cancel at the end, and Save always in reach at the bottom.
  * Closing it with unsaved changes asks once; closing it again throws them away.
  * @param {React.RefObject<HTMLDialogElement>} ref  close it with ref.current.close()
+ * @param {string} [text]  below the title
  * @param {boolean} dirty  @param {boolean} busy  while saving it cannot be closed, or nobody would see how it went
  * @param {{ title: string, message: string } | null} failure  why saving did not work; gets the focus
  */
-export function FormSheet({ ref, title, dirty, busy, failure, saveLabel = 'Save', onSave, onClose, children }) {
+export function FormSheet({ ref, title, text, dirty, busy, failure, saveLabel = 'Save', onSave, onClose, children }) {
   const id = useId()
   const heading = useRef(null)
   const bannerTitle = useRef(null)
@@ -28,7 +29,10 @@ export function FormSheet({ ref, title, dirty, busy, failure, saveLabel = 'Save'
   return (
     <Sheet ref={ref} labelledBy={id} onClose={onClose} onCancel={(e) => { if (!mayClose()) e.preventDefault() }}>
       <form noValidate className="flex flex-col gap-6" onSubmit={(e) => { e.preventDefault(); if (!busy) { setAsked(false); onSave() } }}>
-        <h2 ref={heading} tabIndex={-1} id={id} className="text-heading-h2 break-words outline-none">{title}</h2>
+        <div className="flex flex-col gap-1">
+          <h2 ref={heading} tabIndex={-1} id={id} className="text-heading-h2 break-words outline-none">{title}</h2>
+          {text && <p className="text-caption text-text-secondary">{text}</p>}
+        </div>
         {asked && <Banner variant="warning" title="Your changes are not saved" message="Save them below, or cancel again to discard them." titleRef={bannerTitle} />}
         {failure && !asked && <Banner variant="error" title={failure.title} message={failure.message} titleRef={bannerTitle} />}
         {children}

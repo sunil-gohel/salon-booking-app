@@ -65,7 +65,7 @@ describe('not live yet', () => {
     await openShare({ isLive: false }, ['openingHours', 'services', 'staff'])
     expect(screen.getByText('Your salon is not live yet')).toBeTruthy()
     expect(screen.getAllByRole('link').filter((l) => l.closest('main')).map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['Add a service that is shown online', '/owner/setup?step=2'], ['Set your opening hours', '/owner/setup?step=3'], ['Add a stylist whose hours and services can be booked', '/owner/setup?step=3'],
+      ['Set your opening hours', '/owner/setup?step=1'], ['Add a service that is shown online', '/owner/setup?step=2'], ['Add a stylist whose hours and services can be booked', '/owner/setup?step=3'],
     ])
     await act(async () => {})
     expect([screen.queryByRole('img'), screen.queryByText(LINK), screen.queryByRole('button', { name: /Copy|Print/ })]).toEqual([null, null, null])

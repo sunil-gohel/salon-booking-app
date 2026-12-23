@@ -40,7 +40,7 @@ describe('the page', () => {
   it('every rule with what it is now; fixed ones are no buttons; no photos', async () => {
     await openSettings({ salon: { closedDates: ['2026-12-01', '2026-12-25', '2026-12-31'] } })
     expect(groups()).toEqual([
-      ['Salon', 'Salon detailsGlow Studio98250 1234512 CG Road, Satellite, AhmedabadOpening hoursMon, Wed–Sun 10 am – 8 pmTue closedClosed Fri 25 Dec +1 moreBooking linkhttp://localhost:5180/s/glow-studioNever changes, so shared links and QR codes keep working'],
+      ['Salon', 'Salon detailsGlow Studio98250 1234512 CG Road, Satellite, AhmedabadOpening hoursMon, Wed–Sun 10 am – 8 pmTue closedClosed datesFri 25 Dec +1 moreBooking linkhttp://localhost:5180/s/glow-studioNever changes, so shared links and QR codes keep working'],
       ['Booking rules', 'Free cancellation until2 hours before the visitCustomers can book up to14 days aheadSlot hold during payment10 minutes (fixed)'],
       ['Payment', 'Ask for advance₹200 per bookingAllow “Pay at salon”Customers can book without paying online'],
       ['Notifications', 'Daily summary emailEvery morning at 8 am'],
@@ -54,7 +54,13 @@ describe('the page', () => {
     await openSettings({ salon: { openingHours: [], phone: undefined, address: undefined }, gaps: ['openingHours'] })
     expect(await screen.findByText("Customers can't book right now")).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Set opening hours' })).toBeNull()
-    expect(groups()[0][1]).toMatch(/^Salon detailsGlow StudioNo phone number yetNo address yetOpening hoursNot set yetBooking link/)
+    expect(groups()[0][1]).toMatch(/^Salon detailsGlow StudioNo phone number yetNo address yetOpening hoursNot set yetClosed datesNoneBooking link/)
+  })
+
+  it('one column of at most 720 next to the sidebar', async () => {
+    setWide(true)
+    await openSettings()
+    expect(screen.getByRole('heading', { level: 2, name: 'Salon' }).closest('section').parentElement.className).toContain('max-w-[45rem]')
   })
 
   it('loading fails → Retry; logged out → login and back', async () => {
@@ -102,7 +108,7 @@ describe('salon details', () => {
 })
 
 describe('opening hours', () => {
-  const week = () => within(top().getByRole('region', { name: 'Weekly hours' })).getAllByRole('switch').map((s) => s.closest('li').textContent)
+  const week = () => top().getAllByRole('switch').map((s) => s.closest('li').textContent)
 
   it('a new salon starts with 10 to 8 on every day', async () => {
     const { bodies } = await openSettings({ salon: { openingHours: [] }, gaps: ['openingHours'] })
@@ -112,11 +118,11 @@ describe('opening hours', () => {
     await save()
     expect(bodies()[0].openingHours).toHaveLength(7)
     expect(bodies()[0].openingHours[1]).toEqual({ day: 2, open: '10:00', close: '20:00', closed: true })
-    expect(bodies()[0].closedDates).toEqual([])
+    expect(Object.keys(bodies()[0])).toEqual(['openingHours']) // closed dates have a sheet of their own
   })
 
-  it('the day sheet of O8, about the salon; closed dates are added and removed, past ones stay', async () => {
-    const { bodies, fetch } = await openSettings({ salon: { closedDates: ['2026-12-01', '2026-12-25'] } })
+  it('the day sheet of O8, about the salon', async () => {
+    const { bodies, fetch } = await openSettings()
     const looks = fetch.count(READ)
     await tap(/^Opening hours/)
     expect(week()[1]).toBe('TueClosed')
@@ -132,16 +138,8 @@ describe('opening hours', () => {
     await tap('Done')
     await pass(10)
     await tap('Copy Monday to all open days')
-    await tap('Edit closed dates')
-    expect(sheetName()).toBe('Closed dates')
-    await tap('Remove Fri 25 Dec')
-    type('Add a day', '2026-12-31')
-    await tap('Done')
-    await pass(10)
-    expect(document.activeElement.textContent).toBe('Edit closed dates')
-    expect(top().getByText('Thu 31 Dec')).toBeTruthy()
+    expect(top().queryByText(/closed dates/i)).toBeNull()
     await save()
-    expect(bodies()[0].closedDates).toEqual(['2026-12-01', '2026-12-31'])
     expect(bodies()[0].openingHours.filter((h) => !h.closed).every((h) => h.open === '11:00' && h.close === '21:00')).toBe(true)
     expect(toastText()).toBe('Opening hours saved')
     expect(fetch.count(READ)).toBe(looks + 1) // the warning looked again
@@ -191,6 +189,69 @@ describe('opening hours', () => {
     await act(async () => { drawer.close() })
     await pass(10)
     await waitFor(() => expect(sheetName()).toMatch(/1 booking/))
+  })
+})
+
+describe('closed dates', () => {
+  const row = () => screen.getByRole('button', { name: /^Closed dates/ })
+  it('the row: the next closed day; past ones do not count', async () => {
+    await openSettings({ salon: { closedDates: ['2026-12-01', '2026-12-25'] } })
+    expect(row().textContent).toBe('Closed datesFri 25 Dec · 1 day')
+  })
+
+  it('a sheet of its own: add and remove, past ones stay, and only the dates are sent', async () => {
+    const { bodies, fetch } = await openSettings({ salon: { closedDates: ['2026-12-01', '2026-12-25'] } })
+    const looks = fetch.count(READ)
+    await tap(/^Closed dates/)
+    expect(sheetName()).toBe('Closed dates')
+    expect(top().getByText('The salon takes no bookings on these days.')).toBeTruthy()
+    expect(top().queryByText(/1 Dec$/)).toBeNull()
+    await tap('Remove Fri 25 Dec')
+    expect(document.activeElement).toBe(top().getByLabelText('Add a day'))
+    type('Add a day', '2026-12-31')
+    await tap('Add this day')
+    expect(top().getByText('Thu 31 Dec')).toBeTruthy()
+    type('Add a day', '2027-01-01') // still in the field: counts with Save
+    await save()
+    expect(bodies()).toEqual([{ closedDates: ['2026-12-01', '2026-12-31', '2027-01-01'] }])
+    expect(toastText()).toBe('Closed dates saved')
+    expect(row().textContent).toBe('Closed datesThu 31 Dec +1 more')
+    expect(fetch.count(READ)).toBe(looks + 1)
+    await pass(10)
+    expect(document.activeElement).toBe(row())
+  })
+
+  it('a past day is refused at the field; Cancel asks before it throws a typed day away', async () => {
+    const { sent } = await openSettings()
+    await tap(/^Closed dates/)
+    type('Add a day', '2026-12-13')
+    await save()
+    expect(fieldErrors()).toEqual(['Choose today or a later date'])
+    expect(document.activeElement).toBe(top().getByLabelText('Add a day'))
+    expect(sent).not.toHaveBeenCalled()
+    await tap('Cancel')
+    expect(top().getByText('Your changes are not saved')).toBeTruthy()
+    await tap('Cancel')
+    expect(sheetName()).toBeUndefined()
+  })
+
+  it('visits on that day: the same list, about closed dates; "Save anyway" keeps exactly these', async () => {
+    const { sent, bodies } = await openSettings()
+    sent.mockImplementationOnce(outside([OUT[1]]))
+    await tap(/^Closed dates/)
+    type('Add a day', '2026-12-25')
+    await save()
+    expect(sheetName()).toBe('1 booking needs attention')
+    expect(top().getByText('This does not fit your new closed dates. It stays booked until you move or cancel it.')).toBeTruthy()
+    await pass(600)
+    await tap('Back to editing')
+    await pass(10)
+    expect(top().getByText('1 booking is on a day you will be closed')).toBeTruthy()
+    await tap('Open 1 booking')
+    await pass(600)
+    await tap('Save anyway')
+    expect(bodies()[1]).toEqual({ closedDates: ['2026-12-25'], acceptBookings: ['meera'] })
+    expect(toastText()).toBe('Closed dates saved · 1 booking is still to move or cancel')
   })
 })
 

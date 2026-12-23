@@ -5,7 +5,7 @@ import { Account } from '../components/AccountMenu.jsx'
 import { LoadState, useSheet } from '../components/OwnerParts.jsx'
 import { OwnerPageHeader } from '../components/OwnerPageHeader.jsx'
 import { SettingRow } from '../components/SettingRow.jsx'
-import { AdvanceSheet, HoursSheet, RuleSheet, SalonSheet } from '../components/SettingsSheets.jsx'
+import { AdvanceSheet, ClosedDatesSheet, HoursSheet, RuleSheet, SalonSheet } from '../components/SettingsSheets.jsx'
 import { SetupWarning } from '../components/SetupWarning.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { Toggle, ToggleRow } from '../components/Toggle.jsx'
@@ -79,14 +79,15 @@ export function Component() {
   return (
     <main className={wide ? 'flex flex-col gap-6 p-8' : 'flex flex-col'}>
       <OwnerPageHeader title="Salon settings" wide={wide} />
-      <div className={`flex max-w-customer flex-col gap-6 ${wide ? '' : 'p-4'}`}>
+      <div className={`flex max-w-[45rem] flex-col gap-6 ${wide ? '' : 'p-4'}`}>
         <SetupWarning version={saves} onLoggedOut={onLoggedOut} />
         <LoadState data={data} error={error} what="your settings" onRetry={retry} />
         {data && (
           <>
             <Group title="Salon">
               <SettingRow label="Salon details" lines={[salon.name, salon.phone ? formatPhone(salon.phone) : 'No phone number yet', addressLine(salon.address) || 'No address yet']} onOpen={(e) => openSheet(e, { name: 'salon' })} />
-              <SettingRow label="Opening hours" lines={salon.openingHours.length ? [...openingLines(salon), closedLine(salon, date)] : ['Not set yet']} onOpen={(e) => openSheet(e, { name: 'hours' })} />
+              <SettingRow label="Opening hours" lines={salon.openingHours.length ? openingLines(salon) : ['Not set yet']} onOpen={(e) => openSheet(e, { name: 'hours' })} />
+              <SettingRow label="Closed dates" lines={[closedLine(salon, date)]} onOpen={(e) => openSheet(e, { name: 'closedDates' })} />
               <SettingRow label="Booking link" lines={[data.bookingLink, 'Never changes, so shared links and QR codes keep working']} />
             </Group>
             <Group title="Booking rules">
@@ -116,6 +117,7 @@ export function Component() {
       </div>
       {sheet?.name === 'salon' && <SalonSheet salon={salon} onSaved={saved('Salon details saved')} {...props} />}
       {sheet?.name === 'hours' && <HoursSheet salon={salon} today={date} onSaved={saved('Opening hours saved')} {...props} />}
+      {sheet?.name === 'closedDates' && <ClosedDatesSheet salon={salon} today={date} onSaved={saved('Closed dates saved')} {...props} />}
       {sheet?.name === 'advance' && <AdvanceSheet settings={settings} on={sheet.on} onSaved={saved('Advance saved')} {...props} />}
       {['cancellationHours', 'bookingWindowDays'].includes(sheet?.name) && <RuleSheet rule={sheet.name} settings={settings} onSaved={saved('Booking rule saved')} {...props} />}
     </main>

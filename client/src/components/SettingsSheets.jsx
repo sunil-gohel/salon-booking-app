@@ -1,14 +1,13 @@
-// O9 · the sheets of Salon settings; O2 uses the first two as well. Notes: docs/figma-notes-o2-o9-o10.md.
-import { useId, useRef, useState } from 'react'
+// O9 · the sheets of Salon settings; O2 uses SalonSheet and HoursSheet as well. Notes: docs/figma-notes-o2-o9-o10.md.
+import { useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { mobileDigits } from '../lib/customer.js'
-import { formatDate, paiseToRupees, rupeesToPaise } from '../lib/format.js'
-import { DAY_NAMES, openingHoursOf, salonWeek } from '../lib/hours.js'
+import { paiseToRupees, rupeesToPaise } from '../lib/format.js'
+import { openingHoursOf, salonWeek } from '../lib/hours.js'
 import { CANCEL_HOURS, cancelText, choicesWith, WINDOW_DAYS, windowText } from '../lib/settings.js'
-import { Button } from './Button.jsx'
-import { FormSheet, Part } from './FormSheet.jsx'
+import { FormSheet } from './FormSheet.jsx'
 import { DayFields } from './HoursFields.jsx'
-import { DaySheet, LeaveSheet, usePart } from './HoursSheets.jsx'
+import { DaySheet, useDays, usePart } from './HoursSheets.jsx'
 import { Input } from './Input.jsx'
 import { Select } from './Select.jsx'
 import { Toggle } from './Toggle.jsx'
@@ -77,48 +76,72 @@ export function SalonSheet({ salon, onSaved, onClose, onLoggedOut }) {
   )
 }
 
-/** The salon's week and its closed dates. Booked visits that fall outside come up first (409). */
+const sameTime = (b, x) => b.date === x.date && b.time === x.time // whoever does it: it is the salon that is closed
+
+/** The salon's week. Booked visits that fall outside come up first (409). */
 export function HoursSheet({ salon, today, onSaved, onClose, onLoggedOut }) {
-  const id = useId()
   const dialog = useRef(null)
-  const [first] = useState(() => ({ week: salonWeek(salon), closed: salon.closedDates.map((date) => ({ date })) }))
-  const [form, setForm] = useState(first)
+  const [first] = useState(() => salonWeek(salon))
+  const [week, setWeek] = useState(first)
   const { busy, failure, send } = useSave({
     what: 'the opening hours', onSaved, onLoggedOut,
     close: () => { check.close(); dialog.current?.close() }, asked: (err) => check.asked(err),
   })
-  const check = useBookingsToCheck({
-    today, busy, onSaveAnyway: () => save(true), onLoggedOut,
-    still: (b, x) => b.date === x.date && b.time === x.time, // whoever does it: it is the salon that is closed
-  })
+  const check = useBookingsToCheck({ today, busy, onSaveAnyway: () => save(true), onLoggedOut, still: sameTime })
   const { part, openPart, closePart } = usePart(check.touched)
-  const change = (patch) => { setForm((f) => ({ ...f, ...patch })); check.clear() }
-  const upcoming = form.closed.filter((c) => c.date >= today).sort((a, b) => a.date.localeCompare(b.date))
+  const change = (next) => { setWeek(next); check.clear() }
 
   /** @param {boolean} anyway  the owner has seen the list and keeps exactly these bookings */
   function save(anyway) {
     if (check.tooSoon()) return
     check.clearNote()
-    send({ openingHours: openingHoursOf(form.week), closedDates: form.closed.map((c) => c.date), ...(anyway && { acceptBookings: check.ids }) })
+    send({ openingHours: openingHoursOf(week), ...(anyway && { acceptBookings: check.ids }) })
   }
   return (
     <>
-      <FormSheet ref={dialog} title="Opening hours" dirty={JSON.stringify(form) !== JSON.stringify(first)} busy={busy} failure={failure} onSave={() => save(false)} onClose={onClose}>
-        <Part id={`${id}-week`} title="Weekly hours" text="Customers can book within these hours. Each stylist can work shorter ones.">
-          <DayFields week={form.week} onChange={(week) => change({ week })} onOpen={openPart} />
-        </Part>
-        <Part id={`${id}-closed`} title="Closed dates" text="Holidays and other days when the whole salon is closed.">
-          {upcoming.length > 0 && <ul className="flex flex-wrap gap-2">{upcoming.map((c) => <li key={c.date} className="rounded-full bg-status-warning-subtle px-3 py-1 text-caption">{formatDate(c.date)}</li>)}</ul>}
-          <Button variant="secondary" onClick={(e) => openPart('leave', e.currentTarget)}>Edit closed dates</Button>
-        </Part>
+      <FormSheet
+        ref={dialog} title="Opening hours" text="Customers can book within these hours. Each stylist can work shorter ones."
+        dirty={JSON.stringify(week) !== JSON.stringify(first)} busy={busy} failure={failure} onSave={() => save(false)} onClose={onClose}
+      >
+        <DayFields week={week} onChange={change} onOpen={openPart} />
         {check.inForm}
       </FormSheet>
-      {typeof part === 'number' && (
-        <DaySheet day={form.week.find((d) => d.day === part)} saveLabel="Save" onClose={closePart} onDone={(day) => change({ week: form.week.map((d) => (d.day === day.day ? day : d)) })} />
+      {part !== null && (
+        <DaySheet day={week.find((d) => d.day === part)} saveLabel="Save" onClose={closePart} onDone={(day) => change(week.map((d) => (d.day === day.day ? day : d)))} />
       )}
-      {part === 'leave' && (
-        <LeaveSheet title="Closed dates" text="Nobody can book on these days." leaves={form.closed} today={today} onChange={(closed) => change({ closed })} onClose={closePart} />
-      )}
+      {check.onTop}
+    </>
+  )
+}
+
+/** Days when the whole salon is closed. Past ones stay as they are. The same question about booked visits. */
+export function ClosedDatesSheet({ salon, today, onSaved, onClose, onLoggedOut }) {
+  const dialog = useRef(null)
+  const [first] = useState(() => salon.closedDates.map((date) => ({ date })))
+  const [closed, setClosed] = useState(first)
+  const { busy, failure, send } = useSave({
+    what: 'the closed dates', onSaved, onLoggedOut,
+    close: () => { check.close(); dialog.current?.close() }, asked: (err) => check.asked(err),
+  })
+  const check = useBookingsToCheck({ today, busy, onSaveAnyway: () => save(true), onLoggedOut, still: sameTime })
+  const { fields, typed, finish } = useDays({ days: closed, today, onChange: (next) => { setClosed(next); check.clear() } })
+
+  /** @param {boolean} anyway  as in HoursSheet */
+  function save(anyway) {
+    if (check.tooSoon()) return
+    check.clearNote()
+    const all = anyway ? closed : finish() // the list was about the days without the one in the field
+    if (all) send({ closedDates: all.map((d) => d.date), ...(anyway && { acceptBookings: check.ids }) })
+  }
+  return (
+    <>
+      <FormSheet
+        ref={dialog} title="Closed dates" text="The salon takes no bookings on these days."
+        dirty={typed || JSON.stringify(closed) !== JSON.stringify(first)} busy={busy} failure={failure} onSave={() => save(false)} onClose={onClose}
+      >
+        <div className="flex flex-col gap-4">{fields}</div>
+        {check.inForm}
+      </FormSheet>
       {check.onTop}
     </>
   )

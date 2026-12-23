@@ -25,7 +25,7 @@ function LiveStatus({ live, failed }) {
   return (
     <span className={`inline-flex shrink-0 items-center gap-2 text-caption ${ok ? 'text-status-success' : 'text-status-warning'}`}>
       <span aria-hidden="true" className={`rounded-full p-1 ${ok ? 'bg-status-success' : 'bg-status-warning'}`} />
-      {ok ? 'Live' : 'Reconnecting…'}
+      {ok ? 'Connected' : 'Reconnecting…'}
     </span>
   )
 }

@@ -130,11 +130,11 @@ describe('O3 on a desktop', () => {
 })
 
 describe('live', () => {
-  it('connected: "Live", events read the day again, and there is no polling', async () => {
+  it('connected: "Connected", events read the day again, and there is no polling', async () => {
     const { fetch } = await openToday()
-    expect(screen.queryByText('Live')).toBeNull()
+    expect(screen.queryByText('Connected')).toBeNull()
     await socket.emit('connect')
-    expect(screen.getByText('Live')).toBeTruthy()
+    expect(screen.getByText('Connected')).toBeTruthy()
     const before = fetch.count(TODAY)
     await pass(120_000)
     expect(fetch.count(TODAY)).toBe(before)
@@ -152,7 +152,7 @@ describe('live', () => {
     expect(fetch.count(TODAY)).toBeGreaterThanOrEqual(before + 2)
     const down = fetch.count(TODAY)
     await socket.emit('connect')
-    expect(screen.getByText('Live')).toBeTruthy()
+    expect(screen.getByText('Connected')).toBeTruthy()
     expect(fetch.count(TODAY)).toBe(down + 1) // what we missed
   })
 
@@ -189,7 +189,7 @@ describe('live', () => {
     const before = fetch.count(TODAY)
     await pass(31_000)
     expect(fetch.count(TODAY)).toBeGreaterThan(before)
-    expect(screen.getByText('Live')).toBeTruthy()
+    expect(screen.getByText('Connected')).toBeTruthy()
   })
 
   it('new booking → Toast, "View" opens it; the same day again → silence', async () => {
