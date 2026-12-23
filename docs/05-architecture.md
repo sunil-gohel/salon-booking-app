@@ -104,7 +104,7 @@ Each booking or hold claims 15-minute blocks for one stylist (`staffId + blockSt
 
 ### 4.6 Scheduled jobs on a sleeping free server
 Render's free web service sleeps after 15 minutes without traffic and needs about a minute to wake up, so an in-process cron is not reliable.
-- cron-job.org calls protected endpoints (secret header): `/jobs/release-holds` (every 5 min), `/jobs/send-reminders` (hourly), `/jobs/daily-summary` (8 am IST), `/jobs/retry-refunds` (every 30 min).
+- cron-job.org calls protected endpoints (secret header): `/jobs/release-holds` (every 5 min), `/jobs/send-reminders` (hourly), `/jobs/daily-summary` (8 am IST), `/jobs/retry-refunds` (every 30 min), `/jobs/reset-demo` (0:15 IST). Details: [docs/09 §6](09-deploy.md).
 - These calls also keep the API awake during salon hours, so customers rarely hit the ~1 min cold start. One always-on service fits inside the 750 free instance hours per month.
 - The client shows a friendly "Waking up the salon…" skeleton if the first request is slow.
 
@@ -166,10 +166,13 @@ RESEND_API_KEY=
 EMAIL_FROM="SalonBook <onboarding@resend.dev>"
 EMAIL_TEST_TO=
 CLIENT_URL=http://localhost:5180
+ORIGIN_SECRET=            # only behind Vercel, docs/09 §5
+DEMO_MODE=false
 ```
 
 - `EMAIL_TRANSPORT`: `log` (default, nothing is sent) or `resend`. Production needs `resend` + `RESEND_API_KEY`.
-- `EMAIL_TEST_TO`: if set, every email goes to this one address, with `[to: real@address]` in the subject. Resend's `onboarding@resend.dev` sender only delivers to your own address, so keep it set until a domain is verified.
+- `EMAIL_TEST_TO`: if set, every email goes to this one address, with `[to: real@address]` in the subject. Resend's `onboarding@resend.dev` sender only delivers to your own address, so keep it set until a domain is verified. A password reset is not sent at all then, unless the account has this address.
+- A missing value stops the server at the start; only its name is printed (`src/lib/env.js`).
 - `CLIENT_URL`: links in emails and the only origin Socket.io accepts.
 
 ### 6.1 Client (`client/`)
@@ -187,7 +190,7 @@ CLIENT_URL=http://localhost:5180
 
 | Service | Limit that matters | How we live with it |
 |---|---|---|
-| Render free web service | Sleeps after 15 min idle, ~1 min wake-up; 750 instance hours / month; filesystem is wiped | cron pings in salon hours; no files on disk (photos as small URLs or skipped in MVP) |
+| Render free web service | Sleeps after 15 min idle, ~1 min wake-up; 750 instance hours / month; filesystem is wiped | `release-holds` every 5 min keeps it awake (at most 744 h, so only one service); no files on disk (photos as small URLs or skipped in MVP) |
 | MongoDB Atlas free cluster | 512 MB storage, ~100 operations / second, 3-node replica set | Tiny documents, indexes on every query, delete old time blocks |
 | Resend free | 3,000 emails / month, 100 / day | Max 3 emails per normal booking (confirm, reminder, cancel), 1 more for a late payment, 1 per move by the salon + 1 daily summary per salon |
 | Vercel Hobby | Personal, non-commercial use | Fine for a portfolio demo |

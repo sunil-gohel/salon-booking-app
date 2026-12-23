@@ -24,7 +24,7 @@ async function sendLink(email) {
   // After the #: browsers never send that part to a server, so it is in no access log and no Referer.
   // From CLIENT_URL, never from the Host header: anyone can send another Host and would get the token.
   const link = `${clientUrl()}/owner/reset-password#token=${token}`
-  await sendEmail({ ...passwordReset({ email: owner.email, link, minutes: RESET_MIN }), to: owner.email })
+  await sendEmail({ ...passwordReset({ email: owner.email, link, minutes: RESET_MIN }), to: owner.email, personal: true })
 }
 
 /** Does all its work after the answer: neither the answer nor its time says if the account exists. */

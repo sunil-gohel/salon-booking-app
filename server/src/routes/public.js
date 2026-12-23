@@ -45,7 +45,7 @@ publicRouter.get('/salons/:slug', async (req, res) => {
     if (!cat) categories.push((cat = { name, services: [] }))
     cat.services.push({ id: String(s._id), name: s.name, durationMin: s.durationMin, pricePaise: s.pricePaise, staffNames: namesFor(s._id) })
   }
-  res.set('Cache-Control', 'public, max-age=60').json({
+  res.json({
     salon: {
       name: salon.name, slug: salon.slug, address: salon.address, phone: salon.phone, timezone: salon.timezone,
       openNow: openNow(salon, new Date()),

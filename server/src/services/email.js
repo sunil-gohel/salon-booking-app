@@ -35,12 +35,14 @@ const transports = {
   },
 }
 
-export async function sendEmail({ to, subject, html, text, idempotencyKey }) {
+/** @param {boolean} [personal]  opens an account (password reset): never goes to another inbox than its own */
+export async function sendEmail({ to, subject, html, text, idempotencyKey, personal = false }) {
   try {
     const name = process.env.EMAIL_TRANSPORT || 'log'
-    if (!Object.hasOwn(transports, name)) throw new Error(`Unknown EMAIL_TRANSPORT "${name}"`)
+    if (!Object.hasOwn(transports, name)) throw new Error('EMAIL_TRANSPORT must be log or resend')
     // Resend's free test sender only delivers to our own address, so all emails can go to one inbox.
-    const testTo = process.env.EMAIL_TEST_TO
+    const testTo = process.env.EMAIL_TEST_TO?.trim()
+    if (personal && testTo && testTo.toLowerCase() !== to.toLowerCase()) throw new Error('EMAIL_TEST_TO is another inbox')
     await transports[name]({
       from: process.env.EMAIL_FROM || DEFAULT_FROM,
       to: testTo || to,

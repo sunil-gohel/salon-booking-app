@@ -63,6 +63,20 @@ describe('sendEmail', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ to: ['me@test.dev'], subject: '[to: priya@example.com] Hello' })
   })
 
+  it('EMAIL_TEST_TO and a personal email: only to its own inbox, otherwise it is not sent at all', async () => {
+    useResend()
+    vi.stubEnv('EMAIL_TEST_TO', 'me@test.dev')
+    expect(await sendEmail({ ...mail, personal: true })).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+    const logged = console.error.mock.calls.flat().join(' ')
+    expect(logged).not.toMatch(/priya|me@test/)
+    expect(await sendEmail({ ...mail, to: 'Me@Test.dev', personal: true })).toBe(true)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).to).toEqual(['me@test.dev'])
+    vi.stubEnv('EMAIL_TEST_TO', '')
+    expect(await sendEmail({ ...mail, personal: true })).toBe(true)
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).to).toEqual(['priya@example.com'])
+  })
+
   it('never throws: network error, refusal, missing key, unknown transport → false + log without the key', async () => {
     useResend()
     fetchMock.mockRejectedValueOnce(new Error('offline'))

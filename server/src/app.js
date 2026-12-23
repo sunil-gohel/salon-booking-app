@@ -19,7 +19,10 @@ import { createPaymentProvider } from './services/paymentProvider.js'
 export function createApp(options = {}) {
   const app = express()
   app.locals.razorpay = options.razorpay ?? createPaymentProvider() // Razorpay or the demo, same methods
-  app.set('trust proxy', 1) // Render/Vercel sit in front: req.ip = the real visitor for rate limits
+  app.set('trust proxy', 1) // measure before changing it: docs/09 §5
+  // First of all, so that errors have it too. Vercel keeps answers of our API if they allow it, and most of
+  // them belong to one person. Free times and today's bookings must be fresh anyway.
+  app.use(['/api', '/jobs'], (req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   // Before express.json(): the webhook needs the raw bytes to check the signature.
   app.use('/api/payments/razorpay/webhook', webhookRouter())
   // After the webhook (never limited: Razorpay retries) and before any parsing work. /jobs has its secret.

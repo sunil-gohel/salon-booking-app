@@ -59,7 +59,6 @@ describe('GET /api/salons/:slug', () => {
   it('returns salon, active services by category and staff names', async () => {
     const r = await get('/salons/glow-studio')
     expect(r.status).toBe(200)
-    expect(r.headers.get('cache-control')).toContain('max-age=60')
     expect(r.body.salon.name).toBe('Glow Studio')
     expect(r.body.categories.map((c) => c.name)).toEqual(['Hair', 'Grooming']) // Facial is hidden
     const cut = r.body.categories[0].services.find((s) => s.name === 'Haircut')

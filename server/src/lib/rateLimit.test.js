@@ -6,7 +6,7 @@ describe('rateLimit', () => {
     const limit = rateLimit({ max: 2, windowMs: 60_000 })
     const headers = {}
     const res = { set: (k, v) => { headers[k] = v } }
-    const call = (ip) => { let ok = false; limit({ ip }, res, () => { ok = true }); return ok }
+    const call = (ip) => { let ok = false; limit({ ip, get() {} }, res, () => { ok = true }); return ok }
     expect(call('1.1.1.1')).toBe(true)
     expect(call('1.1.1.1')).toBe(true)
     expect(() => call('1.1.1.1')).toThrow(expect.objectContaining({ status: 429, code: 'RATE_LIMITED' }))

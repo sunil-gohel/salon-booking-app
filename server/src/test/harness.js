@@ -46,6 +46,7 @@ export const TEST_ENV = {
   PAYMENT_PROVIDER: '', // = demo; never a real payment from a test
   EMAIL_TRANSPORT: 'log', // never a real email from a test
   EMAIL_TEST_TO: '',
+  ORIGIN_SECRET: '',
 }
 
 // An empty database with all indexes, before every test. Indexes are built once per file and only

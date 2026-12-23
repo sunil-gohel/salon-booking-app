@@ -240,3 +240,17 @@ describe('rate limits (the real numbers)', () => {
     }
   })
 })
+
+it('EMAIL_TEST_TO: no reset link ever lands in another inbox, and the answer stays the same', async () => {
+  vi.stubEnv('EMAIL_TEST_TO', 'tester@example.com')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const other = await forgot()
+  await emailsSettled()
+  expect(outbox).toEqual([])
+  vi.stubEnv('EMAIL_TEST_TO', EMAIL)
+  const own = await forgot()
+  await emailsSettled()
+  expect(outbox).toHaveLength(1)
+  expect([other.status, other.text]).toEqual([own.status, own.text])
+  vi.stubEnv('EMAIL_TEST_TO', '')
+})

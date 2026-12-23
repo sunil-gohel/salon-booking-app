@@ -8,7 +8,7 @@ import { createRazorpay } from './razorpay.js'
  */
 export function createPaymentProvider(name = process.env.PAYMENT_PROVIDER || 'demo') {
   if (name === 'demo') return createDemoPayments()
-  if (name !== 'razorpay') throw new Error(`PAYMENT_PROVIDER must be "demo" or "razorpay", not "${name}"`)
+  if (name !== 'razorpay') throw new Error('PAYMENT_PROVIDER must be demo or razorpay')
   if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) console.warn('PAYMENT_PROVIDER=razorpay, but the keys are missing: online payment will not work')
   return createRazorpay()
 }

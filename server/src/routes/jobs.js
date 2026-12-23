@@ -1,20 +1,12 @@
 // Scheduled jobs (docs/08 §2.7). Render free instances sleep, so node-cron is unreliable:
 // cron-job.org calls these URLs with the X-Jobs-Secret header instead (CLAUDE.md gotcha).
-import crypto from 'node:crypto'
 import { Router } from 'express'
 import { ApiError, notFound } from '../lib/errors.js'
+import { secretMatches } from '../lib/secrets.js'
 import { isDemoMode, resetDemo } from '../services/demoSalon.js'
 import { sendDailySummaries, sendReminders } from '../services/emailJobs.js'
 import { retryRefunds } from '../services/payments.js'
 import { releaseExpiredHolds } from '../services/holds.js'
-
-// Constant-time compare: hashing both first gives two buffers of equal length,
-// so timingSafeEqual works and the time taken never hints how many characters matched.
-const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest()
-export function secretMatches(given, expected) {
-  if (!expected || typeof given !== 'string' || !given) return false
-  return crypto.timingSafeEqual(sha256(given), sha256(expected))
-}
 
 export function jobsRouter() {
   const router = Router()

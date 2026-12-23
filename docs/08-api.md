@@ -45,6 +45,8 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 | 503 | `STILL_WORKING` | The same booking request is still being carried out | C7 "try again in a moment" (same key) |
 | 502 | `PAYMENT_UNAVAILABLE` | Razorpay order could not be created; nothing was kept | C7 "Try again or pay at salon" |
 
+**Caching:** every answer under `/api` and `/jobs`, errors included, has `Cache-Control: no-store`. Vercel may keep the answers of a rewrite otherwise.
+
 ### 1.2 Auth
 | Who | How | Details |
 |---|---|---|
@@ -78,7 +80,7 @@ Every error has the same shape, so the client can show one Banner/Toast componen
 
 A request counts in one counter only. The Razorpay webhook and `/jobs/*` are never limited (they have a signature / a secret). Over the limit → 429 `RATE_LIMITED` with `Retry-After`. `createApp({ limits })` overrides the numbers in tests.
 - C8 polling of endpoint 6 (every 2 s for 30 s, then every 10 s while a payment is confirmed) is at most 72 requests in 10 minutes, which fits in the 120. Polling never uses up the limit of the actions.
-- **Check at deploy:** the limit is per `req.ip` with `trust proxy = 1`. Behind Vercel's rewrite **and** Render there may be two proxies; then every customer would share one IP and one counter. Log `req.ip` once in production and set the number of proxies to match.
+- **Whose address:** behind Vercel the first address of `X-Forwarded-For`, if `x-origin-secret` proves that Vercel wrote it (`ORIGIN_SECRET`); otherwise `req.ip` with `trust proxy = 1`. What to measure after the deploy: [docs/09 §5](09-deploy.md).
 
 An in-memory counter resets when Render restarts; good enough for a single free instance.
 
@@ -206,7 +208,7 @@ Each job is **idempotent**: running it twice does nothing extra (e.g. reminders 
 ```
 The demo salon has `"isDemo": true` in `salon`; for all others the field is missing.
 
-One request loads C2, C3 and C4, so the slow-4G customer waits once. Cache: `Cache-Control: public, max-age=60`.
+One request loads C2, C3 and C4, so the slow-4G customer waits once. The client keeps it for 5 minutes; nobody else does (`no-store`, §1.1).
 
 ### 3.2 `GET /api/salons/:slug/availability/days`
 Query: `serviceIds=a,b` (required) · `staffId=<id>|any` (default `any`) · `from=YYYY-MM-DD` (default today).
