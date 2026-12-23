@@ -1,5 +1,5 @@
 // O7 · Services. Notes: docs/figma-notes-o7-o8.md.
-import { Plus } from 'lucide-react'
+import { Plus, Scissors } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router'
 import { Button } from '../components/Button.jsx'
@@ -73,7 +73,7 @@ export function Component() {
         <SetupWarning version={saves} onLoggedOut={onLoggedOut} />
         <LoadState data={data} error={error} what="your services" onRetry={retry} />
         {services?.length === 0 && (
-          <EmptyBox title="No services yet" text="Customers choose from this list and see the price before they book.">
+          <EmptyBox icon={Scissors} title="No services yet" text="Customers choose from this list and see the price before they book.">
             <Button icon={Plus} onClick={(e) => open(e, {})}>Add your first service</Button>
           </EmptyBox>
         )}

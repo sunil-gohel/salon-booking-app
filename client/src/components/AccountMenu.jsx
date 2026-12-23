@@ -10,7 +10,8 @@ import { IconButton } from './IconButton.jsx'
 import { OWNER_PAGES } from './ownerPages.js'
 import { Sheet } from './Sheet.jsx'
 
-function LogOut({ buttonClass = '', noteClass = '' }) {
+/** Both ways to log out. The parent sets the layout. */
+export function LogOut({ buttonClass = '', noteClass = '' }) {
   const navigate = useNavigate()
   const noteId = useId()
   const sending = useRef(false)

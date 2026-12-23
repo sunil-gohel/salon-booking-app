@@ -1,35 +1,37 @@
-// O9 · Salon settings. Every rule a customer sees is set here. Notes: docs/figma-notes-o2-o9-o10.md.
+// O9 · Settings. Every rule a customer sees is set here. Notes: docs/figma-notes-o2-o9-o10.md.
 import { useId, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
-import { Account } from '../components/AccountMenu.jsx'
+import { LogOut } from '../components/AccountMenu.jsx'
 import { LoadState, useSheet } from '../components/OwnerParts.jsx'
 import { OwnerPageHeader } from '../components/OwnerPageHeader.jsx'
-import { SettingRow } from '../components/SettingRow.jsx'
+import { RowCard, SettingRow } from '../components/SettingRow.jsx'
 import { AdvanceSheet, ClosedDatesSheet, HoursSheet, RuleSheet, SalonSheet } from '../components/SettingsSheets.jsx'
 import { SetupWarning } from '../components/SetupWarning.jsx'
 import { useToast } from '../components/Toast.jsx'
-import { Toggle, ToggleRow } from '../components/Toggle.jsx'
+import { Toggle } from '../components/Toggle.jsx'
 import { stillToDo } from '../components/useBookingsToCheck.jsx'
 import { api } from '../lib/api.js'
 import { formatPaise, formatPhone } from '../lib/format.js'
 import { closedLine, openingLines } from '../lib/hours.js'
 import { useSalonClock } from '../lib/owner.js'
 import { useOwnerData } from '../lib/ownerData.js'
-import { addressLine, cancelText, windowText } from '../lib/settings.js'
+import { cancelText, placeLine, windowText } from '../lib/settings.js'
+import { shortLink } from '../lib/share.js'
 
 function Group({ title, children }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-body-strong text-text-secondary">{title}</h2>
-      {children}
+    <section aria-labelledby={id} className="flex flex-col gap-4">
+      <h2 id={id} className="text-body-strong">{title}</h2>
+      <RowCard>{children}</RowCard>
     </section>
   )
 }
-const Box = ({ children }) => <div className="rounded-md border border-border-strong bg-bg-surface px-4 py-2">{children}</div>
+/** A switch as a row of the card: as high as the others. */
+const SwitchRow = (props) => <div className="py-2"><Toggle {...props} /></div>
 
 export function Component() {
-  const { salon: { timezone }, email, wide, onLoggedOut, onSalonSaved } = useOutletContext()
+  const { salon: { timezone }, wide, onLoggedOut, onSalonSaved } = useOutletContext()
   const toast = useToast()
   const { date } = useSalonClock(timezone)
   const { data, setData, error, retry } = useOwnerData('/owner/salon', onLoggedOut)
@@ -67,58 +69,52 @@ export function Component() {
       sending.current.delete(key)
     }
   }
+  /** On: the amount first, in its sheet. Saving that turns it on. */
   function flipAdvance(e) {
     const { advance } = settings
-    if (!advance.enabled && !advance.amountPaise) return openSheet(e, { name: 'advance', on: true }) // needs an amount
-    flip('advance', { advance: { ...advance, enabled: !advance.enabled } }, { advance }, advance.enabled ? 'No advance for new bookings' : `New bookings ask for ${formatPaise(advance.amountPaise)}`, 'the advance')
+    if (!advance.enabled) return openSheet(e, { name: 'advance' })
+    flip('advance', { advance: { ...advance, enabled: false } }, { advance }, 'No advance for new bookings', 'the advance')
   }
   const flipOne = (key, on, off, what) => () => flip(key, { [key]: !settings[key] }, { [key]: settings[key] }, settings[key] ? off : on, what)
 
   const props = { onClose: close, onLoggedOut }
-  const advanceNow = settings?.advance.enabled ? `${formatPaise(settings.advance.amountPaise)} per booking` : 'Off'
+  const advance = settings?.advance
   return (
     <main className={wide ? 'flex flex-col gap-6 p-8' : 'flex flex-col'}>
-      <OwnerPageHeader title="Salon settings" wide={wide} />
-      <div className={`flex max-w-[45rem] flex-col gap-6 ${wide ? '' : 'p-4'}`}>
+      <OwnerPageHeader title="Settings" wide={wide} />
+      <div className={`flex max-w-[45rem] flex-col gap-4 ${wide ? '' : 'p-4'}`}>
         <SetupWarning version={saves} onLoggedOut={onLoggedOut} />
         <LoadState data={data} error={error} what="your settings" onRetry={retry} />
         {data && (
           <>
             <Group title="Salon">
-              <SettingRow label="Salon details" lines={[salon.name, salon.phone ? formatPhone(salon.phone) : 'No phone number yet', addressLine(salon.address) || 'No address yet']} onOpen={(e) => openSheet(e, { name: 'salon' })} />
-              <SettingRow label="Opening hours" lines={salon.openingHours.length ? openingLines(salon) : ['Not set yet']} onOpen={(e) => openSheet(e, { name: 'hours' })} />
-              <SettingRow label="Closed dates" lines={[closedLine(salon, date)]} onOpen={(e) => openSheet(e, { name: 'closedDates' })} />
-              <SettingRow label="Booking link" lines={[data.bookingLink, 'Never changes, so shared links and QR codes keep working']} />
+              <SettingRow label="Salon details" text={[salon.name, salon.phone ? formatPhone(salon.phone) : 'No phone number yet', placeLine(salon.address)].filter(Boolean).join(' · ')} onOpen={(e) => openSheet(e, { name: 'salon' })} />
+              <SettingRow label="Opening hours" text={openingLines(salon).join(' · ') || 'Not set yet'} onOpen={(e) => openSheet(e, { name: 'hours' })} />
+              <SettingRow label="Closed dates" text={closedLine(salon, date)} onOpen={(e) => openSheet(e, { name: 'closedDates' })} />
+              <SettingRow label="Booking link" text={`${shortLink(data.bookingLink)} · never changes`} />
             </Group>
             <Group title="Booking rules">
-              <SettingRow label="Free cancellation until" lines={[cancelText(settings.cancellationHours)]} onOpen={(e) => openSheet(e, { name: 'cancellationHours' })} />
-              <SettingRow label="Customers can book up to" lines={[windowText(settings.bookingWindowDays)]} onOpen={(e) => openSheet(e, { name: 'bookingWindowDays' })} />
-              <SettingRow label="Slot hold during payment" lines={['10 minutes (fixed)']} />
+              <SettingRow label="Free cancellation" text={cancelText(settings.cancellationHours)} onOpen={(e) => openSheet(e, { name: 'cancellationHours' })} />
+              <SettingRow label="Book ahead" text={windowText(settings.bookingWindowDays)} onOpen={(e) => openSheet(e, { name: 'bookingWindowDays' })} />
+              <SettingRow label="Slot hold while paying" text="10 minutes (fixed)" />
             </Group>
             <Group title="Payment">
-              <Box>
-                <ToggleRow
-                  label="Ask for advance" description={advanceNow} openLabel={`Ask for advance, ${advanceNow}, change amount`} switchLabel="Ask for advance"
-                  checked={settings.advance.enabled} onOpen={(e) => openSheet(e, { name: 'advance' })} onToggle={flipAdvance}
-                />
-              </Box>
-              <Box>
-                <Toggle label="Allow “Pay at salon”" description="Customers can book without paying online" checked={settings.payAtSalonAllowed} onToggle={flipOne('payAtSalonAllowed', 'Customers can pay at the salon', 'New bookings are paid online', '“Pay at salon”')} />
-              </Box>
+              <SwitchRow label="Ask for an advance" description={advance.enabled ? `${formatPaise(advance.amountPaise)} per booking` : 'Customers pay a part when they book'} checked={advance.enabled} onToggle={flipAdvance} />
+              {advance.enabled && <SettingRow label="Advance amount" text={formatPaise(advance.amountPaise)} onOpen={(e) => openSheet(e, { name: 'advance' })} />}
+              <SwitchRow label="Allow “Pay at salon”" description="Customers can book without paying" checked={settings.payAtSalonAllowed} onToggle={flipOne('payAtSalonAllowed', 'Customers can pay at the salon', 'New bookings are paid online', '“Pay at salon”')} />
             </Group>
-            <Group title="Notifications">
-              <Box>
-                <Toggle label="Daily summary email" description="Every morning at 8 am" checked={settings.dailySummaryEmail} onToggle={flipOne('dailySummaryEmail', 'You get the summary every morning', 'No more summary emails', 'the summary email')} />
-              </Box>
+            <Group title="Emails">
+              <SwitchRow label="Daily summary" description="Today's bookings, every morning at 8 am" checked={settings.dailySummaryEmail} onToggle={flipOne('dailySummaryEmail', 'You get the summary every morning', 'No more summary emails', 'the daily summary')} />
             </Group>
+            <p className="text-caption text-text-secondary">New rules apply to new bookings only. Customers who already booked keep the rules they saw.</p>
           </>
         )}
-        {!wide && <Account email={email} />}
+        {!wide && <LogOut noteClass="sr-only" />}
       </div>
-      {sheet?.name === 'salon' && <SalonSheet salon={salon} onSaved={saved('Salon details saved')} {...props} />}
+      {sheet?.name === 'salon' && <SalonSheet salon={salon} link={data.bookingLink} onSaved={saved('Salon details saved')} {...props} />}
       {sheet?.name === 'hours' && <HoursSheet salon={salon} today={date} onSaved={saved('Opening hours saved')} {...props} />}
       {sheet?.name === 'closedDates' && <ClosedDatesSheet salon={salon} today={date} onSaved={saved('Closed dates saved')} {...props} />}
-      {sheet?.name === 'advance' && <AdvanceSheet settings={settings} on={sheet.on} onSaved={saved('Advance saved')} {...props} />}
+      {sheet?.name === 'advance' && <AdvanceSheet settings={settings} onSaved={saved('Advance saved')} {...props} />}
       {['cancellationHours', 'bookingWindowDays'].includes(sheet?.name) && <RuleSheet rule={sheet.name} settings={settings} onSaved={saved('Booking rule saved')} {...props} />}
     </main>
   )

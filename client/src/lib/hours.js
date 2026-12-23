@@ -98,13 +98,15 @@ export function weekLines(staff, salon) {
   return grouped(days, (d) => [`${short(d.start)} – ${short(d.end)}`, d.breaks.length && `Break ${d.breaks.map(shortRange).join(', ')}`].filter(Boolean).join(' · ')).map((g) => g.join(' · '))
 }
 
-/** O9: "Mon–Sat 10 am – 9 pm", "Sun closed". Never set: nothing. */
+/** O2, O9: "Mon–Sat 10 am – 9 pm", "Sun closed", or "Every day · 10 am – 8 pm". Never set: nothing. */
 export function openingLines(salon) {
   if (!salon.openingHours.length) return []
   const week = salonWeek(salon)
+  const byHours = grouped(working(week), (d) => `${short(d.start)} – ${short(d.end)}`)
   const off = week.filter((d) => !d.on).map((d) => d.day)
   if (off.length === week.length) return ['Closed on every day']
-  return [...grouped(working(week), (d) => `${short(d.start)} – ${short(d.end)}`).map((g) => g.join(' ')), ...(off.length ? [`${dayNames(off)} closed`] : [])]
+  if (!off.length && byHours.length === 1) return [`Every day · ${byHours[0][1]}`]
+  return [...byHours.map((g) => g.join(' ')), ...(off.length ? [`${dayNames(off)} closed`] : [])]
 }
 
 /** O9: "Fri 25 Dec · 1 day", "Fri 25 Dec +2 more", or "None". */

@@ -114,7 +114,7 @@ export function BreakSheet({ week, name, onDone, onClose }) {
  * @returns {{ fields: React.ReactNode, typed: boolean, finish: () => object[]|null }}
  *   typed: a day is still in the field; finish: it counts too. Gives all days, or null if that day is wrong.
  */
-export function useDays({ days, today, onChange }) {
+export function useDays({ days, today, onChange, label = 'Add a day', helperText = 'Whole day' }) {
   const field = useRef(null)
   const [date, setDate] = useState('')
   const [error, setError] = useState(null)
@@ -145,7 +145,7 @@ export function useDays({ days, today, onChange }) {
             ))}
           </ul>
         )}
-        <Input ref={field} type="date" icon={Calendar} label="Add a day" helperText="Whole day" min={today} value={date} error={error} onChange={(e) => { setDate(e.target.value); setError(null) }} />
+        <Input ref={field} type="date" icon={Calendar} label={label} helperText={helperText} min={today} value={date} error={error} onChange={(e) => { setDate(e.target.value); setError(null) }} />
         <Button variant="secondary" onClick={add}>Add this day</Button>
       </>
     ),

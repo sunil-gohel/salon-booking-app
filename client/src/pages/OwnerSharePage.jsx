@@ -4,21 +4,25 @@ import { Banner } from '../components/Banner.jsx'
 import { ButtonLink } from '../components/Button.jsx'
 import { LoadState } from '../components/OwnerParts.jsx'
 import { OwnerPageHeader } from '../components/OwnerPageHeader.jsx'
-import { SetupToDo } from '../components/SetupToDo.jsx'
+import { RowCard, SettingRow } from '../components/SettingRow.jsx'
 import { SetupWarning } from '../components/SetupWarning.jsx'
 import { ShareLink } from '../components/ShareLink.jsx'
 import { useOwnerData } from '../lib/ownerData.js'
+import { thingsToDo } from '../lib/setup.js'
 
-/** Before that the link leads nowhere: nothing to share yet. */
-function NotLive({ gaps }) {
+/** Before that the link leads nowhere: nothing to share yet, only what is left. */
+function NotLive({ gaps, onLoggedOut }) {
+  const { data } = useOwnerData('/owner/services /owner/staff', onLoggedOut) // to name the stylist; without it "Finish setup" is enough
+  const left = data ? thingsToDo(gaps, data.staff, data.services) : []
   return (
-    <div className="flex flex-col gap-3">
+    <>
       <Banner
-        variant="warning" title="Your salon is not live yet"
-        message={gaps.length ? 'Your link and QR code are ready to share once this is done:' : 'Everything is ready. Go live, then share your link.'}
+        variant="warning" title="Your booking page is not live yet"
+        message={gaps.length ? 'Finish setup first, so customers do not open an empty page.' : 'Everything is ready. Go live, then share your link.'}
       />
-      {gaps.length > 0 ? <SetupToDo gaps={gaps} /> : <ButtonLink to="/owner/setup?step=4" className="self-start">Go to the last step</ButtonLink>}
-    </div>
+      {left.length > 0 && <RowCard>{left.map((t) => <SettingRow key={t.gap} label={t.action} text={t.hint} to={`/owner/setup?step=${t.step}`} />)}</RowCard>}
+      <ButtonLink to="/owner/setup">Finish setup</ButtonLink>
+    </>
   )
 }
 
@@ -28,15 +32,15 @@ export function Component() {
   const live = data?.salon.isLive
   return (
     <main className={wide ? 'flex flex-col gap-6 p-8' : 'flex flex-col'}>
-      <OwnerPageHeader title="Share your booking link" wide={wide} />
+      <OwnerPageHeader title="Share your link" wide={wide} />
       <div className={`flex max-w-customer flex-col gap-4 ${wide ? '' : 'p-4'}`}>
         <LoadState data={data} error={error} what="your booking link" onRetry={retry} />
-        {live === false && <NotLive gaps={data.setupGaps} />}
+        {live === false && <NotLive gaps={data.setupGaps} onLoggedOut={onLoggedOut} />}
         {live && (
           <>
             <SetupWarning onLoggedOut={onLoggedOut} />
-            <p className="text-text-secondary">Customers book from this link. No app needed.</p>
-            <ShareLink salonName={data.salon.name} link={data.bookingLink} />
+            <p className="text-text-secondary">Customers book from this link. No app, no login.</p>
+            <ShareLink salonName={data.salon.name} link={data.bookingLink} tip />
           </>
         )}
       </div>

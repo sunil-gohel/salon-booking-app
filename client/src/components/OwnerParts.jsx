@@ -23,11 +23,12 @@ export function LoadState({ data, error, what, onRetry }) {
   )
 }
 
-/** Nothing here yet: what it is for, and the button that starts it. */
-export const EmptyBox = ({ title, text, heading: Heading = 'h2', children }) => (
-  <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border-strong px-4 py-8 text-center">
+/** Nothing here yet: what it is for. The button that starts it is inside (O7, O8) or below (O2). */
+export const EmptyBox = ({ title, text, icon: Icon, heading: Heading = 'h2', children }) => (
+  <div className="flex flex-col items-center gap-2 rounded-lg border border-border-default bg-bg-surface px-4 py-6 text-center">
+    <Icon aria-hidden="true" className="size-icon-lg text-text-secondary" />
     <Heading className="text-body-strong">{title}</Heading>
-    <p className="text-text-secondary">{text}</p>
+    <p className="text-caption text-text-secondary">{text}</p>
     {children}
   </div>
 )

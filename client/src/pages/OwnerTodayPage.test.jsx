@@ -77,7 +77,7 @@ describe('account menu on a phone', () => {
   })
 
   it.each([
-    ['/owner/bookings', 'Bookings'], ['/owner/services', 'Services'], ['/owner/staff', 'Staff'], ['/owner/share', 'Share your booking link'], ['/owner/settings', 'Salon settings'],
+    ['/owner/bookings', 'Bookings'], ['/owner/services', 'Services'], ['/owner/staff', 'Staff'], ['/owner/share', 'Share your link'], ['/owner/settings', 'Settings'],
   ])('%s has the same menu, with the way to every other page, and the focus goes along', async (path, title) => {
     answerOwner({ 'GET /owner/salon': ok(salonData()), 'GET /owner/services': ok({ services: [] }), 'GET /owner/staff': ok({ staff: [] }), 'GET /owner/bookings?from=2026-12-14&to=2026-12-14&page=1': ok({ bookings: [], total: 0, pages: 0 }) })
     const router = await openOwner(path)

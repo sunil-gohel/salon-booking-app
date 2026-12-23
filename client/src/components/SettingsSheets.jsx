@@ -1,16 +1,16 @@
-// O9 · the sheets of Salon settings; O2 uses SalonSheet and HoursSheet as well. Notes: docs/figma-notes-o2-o9-o10.md.
+// O9 · the sheets of Settings; O2 uses HoursSheet and useSave as well. Notes: docs/figma-notes-o2-o9-o10.md.
 import { useRef, useState } from 'react'
 import { api } from '../lib/api.js'
-import { mobileDigits } from '../lib/customer.js'
 import { paiseToRupees, rupeesToPaise } from '../lib/format.js'
 import { openingHoursOf, salonWeek } from '../lib/hours.js'
-import { CANCEL_HOURS, cancelText, choicesWith, WINDOW_DAYS, windowText } from '../lib/settings.js'
+import { CANCEL_HOURS, cancelChoice, cancelExample, choicesWith, WINDOW_DAYS, windowChoice } from '../lib/settings.js'
+import { shortLink } from '../lib/share.js'
 import { FormSheet } from './FormSheet.jsx'
 import { DayFields } from './HoursFields.jsx'
 import { DaySheet, useDays, usePart } from './HoursSheets.jsx'
 import { Input } from './Input.jsx'
+import { useSalonForm } from './SalonFields.jsx'
 import { Select } from './Select.jsx'
-import { Toggle } from './Toggle.jsx'
 import { useBookingsToCheck } from './useBookingsToCheck.jsx'
 
 /**
@@ -19,7 +19,7 @@ import { useBookingsToCheck } from './useBookingsToCheck.jsx'
  * @param {() => void} close  closes the sheet: a toast under an open dialog is neither seen nor heard
  * @param {(err: Error) => boolean} [asked]  true: the server wants an answer first, that is no failure
  */
-function useSave({ what, close, asked, onSaved, onLoggedOut }) {
+export function useSave({ what, close, asked, onSaved, onLoggedOut }) {
   const sending = useRef(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
@@ -43,35 +43,18 @@ function useSave({ what, close, asked, onSaved, onLoggedOut }) {
 }
 
 /** Name, phone and address. The booking link stays: it is in shared messages and on printed posters. */
-export function SalonSheet({ salon, onSaved, onClose, onLoggedOut }) {
+export function SalonSheet({ salon, link, onSaved, onClose, onLoggedOut }) {
   const dialog = useRef(null)
-  const fields = useRef({})
-  const [first] = useState(() => ({
-    name: salon.name, phone: mobileDigits(salon.phone ?? '') ?? salon.phone ?? '',
-    line: salon.address?.line ?? '', area: salon.address?.area ?? '', city: salon.address?.city ?? '',
-  }))
-  const [form, setForm] = useState(first)
-  const [checked, setChecked] = useState(false)
+  const { fields, dirty, check } = useSalonForm(salon)
   const { busy, failure, send } = useSave({ what: 'your salon', close: () => dialog.current?.close(), onSaved, onLoggedOut })
-  const wrong = { name: !form.name.trim() && 'Enter the name of your salon', phone: !mobileDigits(form.phone) && 'Enter a 10-digit phone number' }
-  const field = (key) => ({
-    value: form[key], error: checked && wrong[key], ref: (el) => { fields.current[key] = el },
-    onChange: (e) => setForm({ ...form, [key]: e.target.value }),
-  })
   function save() {
-    setChecked(true)
-    const bad = Object.keys(wrong).find((key) => wrong[key])
-    if (bad) return fields.current[bad].focus()
-    const { name, phone, line, area, city } = form
-    send({ name: name.trim(), phone: `+91${mobileDigits(phone)}`, address: { line: line.trim(), area: area.trim(), city: city.trim() } })
+    const body = check()
+    if (body) send(body)
   }
   return (
-    <FormSheet ref={dialog} title="Salon details" dirty={JSON.stringify(form) !== JSON.stringify(first)} busy={busy} failure={failure} onSave={save} onClose={onClose}>
-      <Input label="Salon name" maxLength={80} autoComplete="organization" helperText="Your booking link stays the same, so shared links and QR codes keep working" {...field('name')} />
-      <Input label="Phone" prefix="+91" type="tel" inputMode="tel" autoComplete="tel-national" helperText="Customers call this number" {...field('phone')} />
-      <Input label="Shop and street" maxLength={120} autoComplete="address-line1" {...field('line')} />
-      <Input label="Area" maxLength={120} autoComplete="address-level3" {...field('area')} />
-      <Input label="City" maxLength={120} autoComplete="address-level2" {...field('city')} />
+    <FormSheet ref={dialog} title="Salon details" dirty={dirty} busy={busy} failure={failure} onSave={save} onClose={onClose}>
+      {fields}
+      <p className="text-caption break-words text-text-secondary">{`Booking link: ${shortLink(link)}. It never changes, so shared links and printed QR codes keep working.`}</p>
     </FormSheet>
   )
 }
@@ -100,14 +83,14 @@ export function HoursSheet({ salon, today, onSaved, onClose, onLoggedOut }) {
   return (
     <>
       <FormSheet
-        ref={dialog} title="Opening hours" text="Customers can book within these hours. Each stylist can work shorter ones."
+        ref={dialog} title="Opening hours" text="Tap a day to change its hours." saveLabel="Save hours"
         dirty={JSON.stringify(week) !== JSON.stringify(first)} busy={busy} failure={failure} onSave={() => save(false)} onClose={onClose}
       >
         <DayFields week={week} onChange={change} onOpen={openPart} />
         {check.inForm}
       </FormSheet>
       {part !== null && (
-        <DaySheet day={week.find((d) => d.day === part)} saveLabel="Save" onClose={closePart} onDone={(day) => change(week.map((d) => (d.day === day.day ? day : d)))} />
+        <DaySheet day={week.find((d) => d.day === part)} saveLabel="Save hours" onClose={closePart} onDone={(day) => change(week.map((d) => (d.day === day.day ? day : d)))} />
       )}
       {check.onTop}
     </>
@@ -124,7 +107,10 @@ export function ClosedDatesSheet({ salon, today, onSaved, onClose, onLoggedOut }
     close: () => { check.close(); dialog.current?.close() }, asked: (err) => check.asked(err),
   })
   const check = useBookingsToCheck({ today, busy, onSaveAnyway: () => save(true), onLoggedOut, still: sameTime })
-  const { fields, typed, finish } = useDays({ days: closed, today, onChange: (next) => { setClosed(next); check.clear() } })
+  const { fields, typed, finish } = useDays({
+    days: closed, today, onChange: (next) => { setClosed(next); check.clear() },
+    label: 'Add a closed date', helperText: 'A holiday or a day off for everybody',
+  })
 
   /** @param {boolean} anyway  as in HoursSheet */
   function save(anyway) {
@@ -149,53 +135,51 @@ export function ClosedDatesSheet({ salon, today, onSaved, onClose, onLoggedOut }
 
 const RULES = {
   cancellationHours: {
-    title: 'Free cancellation', label: 'Customers can cancel for free', list: CANCEL_HOURS, words: cancelText,
-    text: 'Only for new bookings. Visits that are already booked keep the rule they were booked with.',
+    title: 'Free cancellation', text: 'After this time customers have to call you.', label: 'Customers can cancel until',
+    list: CANCEL_HOURS, words: cancelChoice, note: cancelExample,
   },
   bookingWindowDays: {
-    title: 'How far ahead', label: 'Customers can book up to', list: WINDOW_DAYS, words: windowText,
-    text: 'Visits that are already booked stay, also later ones.',
+    title: 'Book ahead', text: 'Customers see free times for this many days.', label: 'Customers can book up to',
+    list: WINDOW_DAYS, words: windowChoice, note: () => 'Visits that are already booked stay, also later ones.',
   },
 }
 /** One booking rule. @param {'cancellationHours'|'bookingWindowDays'} rule */
 export function RuleSheet({ rule, settings, onSaved, onClose, onLoggedOut }) {
-  const { title, label, text, list, words } = RULES[rule]
+  const { title, label, text, list, words, note } = RULES[rule]
   const dialog = useRef(null)
   const [value, setValue] = useState(settings[rule])
   const { busy, failure, send } = useSave({ what: 'this rule', close: () => dialog.current?.close(), onSaved, onLoggedOut })
   return (
-    <FormSheet ref={dialog} title={title} dirty={value !== settings[rule]} busy={busy} failure={failure} onSave={() => send({ settings: { [rule]: value } })} onClose={onClose}>
-      <Select label={label} helperText={text} value={value} onChange={(e) => setValue(Number(e.target.value))}>
+    <FormSheet ref={dialog} title={title} text={text} dirty={value !== settings[rule]} busy={busy} failure={failure} onSave={() => send({ settings: { [rule]: value } })} onClose={onClose}>
+      <Select label={label} helperText={note(value)} value={value} onChange={(e) => setValue(Number(e.target.value))}>
         {choicesWith(list, settings[rule]).map((n) => <option key={n} value={n}>{words(n)}</option>)}
       </Select>
     </FormSheet>
   )
 }
 
-/** @param {boolean} on  the switch starts like this: on, when the owner has just switched it on without an amount */
-export function AdvanceSheet({ settings, on, onSaved, onClose, onLoggedOut }) {
+/** Saving it also turns the advance on: the switch opens this sheet first, so nobody asks for an advance of nothing. */
+export function AdvanceSheet({ settings, onSaved, onClose, onLoggedOut }) {
   const dialog = useRef(null)
   const field = useRef(null)
-  const { enabled, amountPaise } = settings.advance
-  const [first] = useState({ enabled, amount: amountPaise ? paiseToRupees(amountPaise) : '' })
-  const [form, setForm] = useState({ ...first, enabled: on ?? enabled })
+  const { amountPaise } = settings.advance
+  const [first] = useState(amountPaise ? paiseToRupees(amountPaise) : '')
+  const [amount, setAmount] = useState(first)
   const [checked, setChecked] = useState(false)
   const { busy, failure, send } = useSave({ what: 'the advance', close: () => dialog.current?.close(), onSaved, onLoggedOut })
-  const paise = rupeesToPaise(form.amount)
+  const paise = rupeesToPaise(amount)
+  const good = paise > 0 && paise % 100 === 0 // whole rupees
   function save() {
     setChecked(true)
-    if (form.enabled && !paise) return field.current.focus()
-    send({ settings: { advance: { enabled: form.enabled, ...(paise && { amountPaise: paise }) } } })
+    if (good) send({ settings: { advance: { enabled: true, amountPaise: paise } } })
+    else field.current.focus()
   }
   return (
-    <FormSheet ref={dialog} title="Advance" dirty={JSON.stringify(form) !== JSON.stringify(first)} busy={busy} failure={failure} onSave={save} onClose={onClose}>
-      <Toggle label="Ask for advance" description="Customers can pay a part when they book, so fewer forget to come" checked={form.enabled} onToggle={() => setForm({ ...form, enabled: !form.enabled })} />
-      {form.enabled && (
-        <Input
-          ref={field} label="Amount per booking" prefix="₹" inputMode="decimal" value={form.amount} error={checked && !paise && 'Enter an amount in ₹, e.g. 200'}
-          helperText="Only for new bookings. If a visit costs less, only its price is asked." onChange={(e) => setForm({ ...form, amount: e.target.value })}
-        />
-      )}
+    <FormSheet ref={dialog} title="Advance amount" text="Customers pay this when they book. The rest is paid at the salon." dirty={amount !== first} busy={busy} failure={failure} onSave={save} onClose={onClose}>
+      <Input
+        ref={field} label="Amount in ₹" inputMode="numeric" value={amount} error={checked && !good && 'Enter whole rupees, e.g. 200'}
+        helperText="Goes back in full if the visit is cancelled in time." onChange={(e) => setAmount(e.target.value)}
+      />
     </FormSheet>
   )
 }

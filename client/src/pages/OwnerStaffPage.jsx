@@ -1,5 +1,5 @@
 // O8 · Staff. Notes: docs/figma-notes-o7-o8.md.
-import { Plus } from 'lucide-react'
+import { Plus, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { Button } from '../components/Button.jsx'
@@ -50,7 +50,7 @@ export function Component() {
         <SetupWarning version={saves} onLoggedOut={onLoggedOut} />
         <LoadState data={data} error={error} what="your staff" onRetry={retry} />
         {staff?.length === 0 && (
-          <EmptyBox title="No stylists yet" text="Customers book the time of a stylist. Add yourself if you work alone.">
+          <EmptyBox icon={Users} title="No stylists yet" text="Customers book the time of a stylist. Add yourself if you work alone.">
             <Button icon={Plus} onClick={(e) => open(e, {})}>Add your first stylist</Button>
           </EmptyBox>
         )}
